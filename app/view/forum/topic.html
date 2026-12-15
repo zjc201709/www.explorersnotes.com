@@ -78,7 +78,7 @@
 
         <div class="reply-list">
             {volist name="replies" id="r" key="k"}
-            <div class="reply{if $r.depth > 0} is-child depth-{$r.depth}{/if}" id="reply-{$r.id}"{if $r.depth > 0} style="margin-left:{:min($r['depth'],4)*34}px"{/if}>
+            <div class="reply{if $r.depth > 0} is-child depth-{$r.depth}{/if}" id="reply-{$r.id}"{if $r.depth > 0} style="margin-left:{:intval($r['depth']) * 34}px"{/if}>
                 <a href="{:author_url($r.username, $r.user_id)}">
                     <img class="avatar" src="{$r.avatar|default='/assets/img/avatar.svg'}" alt="{$r.nickname}">
                 </a>

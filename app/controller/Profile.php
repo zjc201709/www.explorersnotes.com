@@ -58,8 +58,9 @@ class Profile extends BaseController
             'views'    => (int) Db::name('articles')->where('user_id', $uid)->where('status', 1)->sum('views'),
             'topics'   => (int) Db::name('topics')->where('user_id', $uid)->where('status', 1)->count(),
             'replies'  => (int) Db::name('replies')->where('user_id', $uid)->where('status', 1)->count(),
-            'comments' => (int) Db::name('comments')->alias('c')->join('articles a', 'a.id = c.article_id')
-                ->where('a.user_id', $uid)->where('c.status', 1)->count(),
+            // comments = 这个人写出去的评论（和下方列表口径一致）
+            'comments' => (int) Db::name('comments')->where('user_id', $uid)->where('status', 1)->count(),
+            // received = 别人在他文章下的评论
             'received' => (int) Db::name('comments')->alias('c')->join('articles a', 'a.id = c.article_id')
                 ->where('a.user_id', $uid)->where('c.status', 1)->where('c.user_id', '<>', $uid)->count(),
             'board_posts' => (int) Db::name('topics')->where('user_id', $uid)->where('status', 1)->sum('replies'),

@@ -59,6 +59,17 @@
                         <option value="select" {if $settings.forum_sort_style == 'select'}selected{/if}>下拉框（含陈年旧帖）</option>
                     </select>
                 </div>
+                <div class="form-row">
+                    <label>回复树最多层级 <span class="tip">超过后不再往右缩进</span></label>
+                    <select class="input" name="reply_depth_max">
+                        <option value="1" {if $settings.reply_depth_max == 1}selected{/if}>1 级（全部平铺）</option>
+                        <option value="2" {if $settings.reply_depth_max == 2}selected{/if}>2 级</option>
+                        <option value="3" {if $settings.reply_depth_max == 3}selected{/if}>3 级</option>
+                        <option value="4" {if !isset($settings.reply_depth_max) || $settings.reply_depth_max == 4 || $settings.reply_depth_max == ''}selected{/if}>4 级（默认）</option>
+                        <option value="5" {if $settings.reply_depth_max == 5}selected{/if}>5 级</option>
+                        <option value="6" {if $settings.reply_depth_max == 6}selected{/if}>6 级</option>
+                    </select>
+                </div>
             </div>
             <div class="form-row">
                 <label class="tip" style="font-weight:400;">选「加载更多」时页面底部只显示一个按钮，点一次拉一页；选「分页页码」显示页码条。</label>

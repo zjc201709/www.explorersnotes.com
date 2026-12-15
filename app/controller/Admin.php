@@ -795,7 +795,7 @@ class Admin extends BaseController
     {
         $fields = ['site_name', 'site_slogan', 'forum_name', 'site_notice', 'site_icp',
                    'notice_modal_title', 'notice_modal_body', 'notice_modal_link_text', 'notice_modal_link_url',
-                   'list_mode_blog', 'list_mode_forum', 'forum_sort_style'];
+                   'list_mode_blog', 'list_mode_forum', 'forum_sort_style', 'reply_depth_max'];
         foreach ($fields as $f) {
             $value = trim((string) $this->request->post($f, ''));
             $exists = Db::name('settings')->where('name', $f)->find();

@@ -223,15 +223,17 @@ class Forum extends BaseController
             }
         }
 
+        $maxDepth = (int) setting('reply_depth_max', '4');
+        $maxDepth = $maxDepth > 0 ? $maxDepth : 4;
         $replies = [];
         $seen    = [];
-        $walk    = function ($i, $depth) use (&$walk, &$replies, &$seen, $rawReplies, $children) {
+        $walk    = function ($i, $depth) use (&$walk, &$replies, &$seen, $rawReplies, $children, $maxDepth) {
             if (isset($seen[$i])) {
                 return;
             }
             $seen[$i] = 1;
             $row            = $rawReplies[$i];
-            $row['depth']   = min($depth, 4);
+            $row['depth']   = min($depth, $maxDepth - 1);
             $replies[]      = $row;
             $cid            = (int) $row['id'];
             if (!empty($children[$cid])) {
