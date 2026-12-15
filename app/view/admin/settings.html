@@ -101,16 +101,12 @@
                 <span>开启访问弹窗 <em>访客进入站点时弹出欢迎提示，可手动关闭</em></span>
             </label>
             <div class="form-row">
-                <label>弹窗标题</label>
-                <input class="input" type="text" name="notice_modal_title" value="{$settings.notice_modal_title|default=''}" maxlength="60" placeholder="欢迎来到 探索论坛">
-            </div>
-            <div class="form-row">
-                <label>弹窗内容 <span class="tip">支持换行</span></label>
-                <textarea class="textarea" name="notice_modal_body" maxlength="500" style="min-height:90px;" placeholder="在这里，你可以分享你的经历与奇遇，畅聊心中所想">{$settings.notice_modal_body|default=''}</textarea>
+                <label>弹窗内容 <span class="tip">富文本编辑，标题、正文、图片、链接都在这里一次写完</span></label>
+                <textarea class="rte-source" name="notice_modal_body" data-rte placeholder="欢迎来到 探索论坛&#10;&#10;在这里，你可以分享你的经历与奇遇，畅聊心中所想">{$settings.notice_modal_body|default=''}</textarea>
             </div>
             <div class="two-col">
                 <div class="form-row">
-                    <label>按钮文字 <span class="tip">留空不显示按钮</span></label>
+                    <label>按钮文字 <span class="tip">可留空，留空则不显示按钮</span></label>
                     <input class="input" type="text" name="notice_modal_link_text" value="{$settings.notice_modal_link_text|default=''}" maxlength="20" placeholder="收藏我，给自己一个家">
                 </div>
                 <div class="form-row">

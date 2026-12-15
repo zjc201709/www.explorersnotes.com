@@ -85,6 +85,7 @@ abstract class BaseController
                 'on'        => setting('notice_modal_enable', '0') === '1',
                 'title'     => setting('notice_modal_title', ''),
                 'body'      => setting('notice_modal_body', ''),
+                'body_html' => strpos((string) setting('notice_modal_body', ''), '<') !== false,
                 'link_text' => setting('notice_modal_link_text', ''),
                 'link_url'  => setting('notice_modal_link_url', ''),
                 'freq'      => setting('notice_modal_freq', 'day') ?: 'day',
