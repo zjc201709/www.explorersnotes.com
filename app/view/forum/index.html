@@ -1,0 +1,90 @@
+{extend name="layout/base" /}
+
+{block name="title"}{$pageTitle} · {$site.forum}{/block}
+
+{block name="content"}
+{if $noticeModal.on && ($noticeModal.title || $noticeModal.body)}
+<section class="forum-hero notice-bar" id="notice-bar" data-freq="{$noticeModal.freq}" hidden>
+    <button class="notice-x" type="button" data-notice-close aria-label="关闭">×</button>
+    <div class="wrap notice-inner">
+        {if $noticeModal.title}<h1 class="notice-title">{$noticeModal.title}</h1>{/if}
+        {if $noticeModal.body}<p class="notice-body">{$noticeModal.body|nl2br|raw}</p>{/if}
+        {if $noticeModal.link_text}
+        <a class="notice-link" href="{$noticeModal.link_url|default='/'}">{$noticeModal.link_text}</a>
+        {/if}
+    </div>
+</section>
+{/if}
+
+<div class="wrap forum-body">
+    <aside class="sidebar">
+        <a class="btn-new" href="/bbs/new" data-composer-open>发布主题</a>
+
+        <ul class="fnav">
+            <li><a href="/bbs" class="{if !$boardRow}is-active{/if}">{:icon('chat')}<span>全部主题</span></a></li>
+            <li><a href="/bbs/tags">{:icon('grid')}<span>标签</span></a></li>
+            <li class="sep"></li>
+            {volist name="boards" id="b"}
+            <li>
+                <a href="/bbs/t/{$b.slug}" class="{if $boardRow && $boardRow.id == $b.id}is-active{/if}">
+                    <span style="color:{$b.color};display:flex;">{:icon(board_icon($b['slug']))}</span>
+                    <span>{$b.name}</span>
+                </a>
+            </li>
+            {/volist}
+        </ul>
+
+        <div class="card" style="margin-top:20px;">
+            <h3 class="card-title"><span>站内动态</span></h3>
+            <ul class="cat-list">
+                <li><span>主题</span><small>{$stats.topics}</small></li>
+                <li><span>回复</span><small>{$stats.replies}</small></li>
+                <li><span>成员</span><small>{$stats.users}</small></li>
+                <li><span>最新加入</span><small>{$latestUser.nickname|default='—'}</small></li>
+            </ul>
+        </div>
+
+        {:render_widgets('forum-sidebar')}
+    </aside>
+
+    <div class="main-col">
+        {if $kw}
+        <div class="search-tip">
+            搜索「<b>{$kw}</b>」，找到 {$total} 个主题 · <a href="/bbs">清除</a>
+        </div>
+        {/if}
+        <div class="toolbar">
+            <div class="sorts">
+                <a class="{if $sort == 'latest'}is-active{/if}" href="/bbs{if $boardRow}/t/{$boardRow.slug}{/if}{if $kw}?kw={$kw}{/if}">最新回复</a>
+                <a class="{if $sort == 'hot'}is-active{/if}" href="/bbs{if $boardRow}/t/{$boardRow.slug}{/if}?sort=hot{if $kw}&kw={$kw}{/if}">热门</a>
+                <a class="{if $sort == 'new'}is-active{/if}" href="/bbs{if $boardRow}/t/{$boardRow.slug}{/if}?sort=new{if $kw}&kw={$kw}{/if}">新鲜出炉</a>
+            </div>
+            <a href="/bbs{if $boardRow}/t/{$boardRow.slug}{/if}" class="hint" title="刷新">{:icon('reply')} 刷新</a>
+        </div>
+
+        <div class="topic-list">
+            {if $pinned}
+            <div class="pin-group">
+                {volist name="pinned" id="t"}
+                {include file="forum/topic_row" /}
+                {/volist}
+            </div>
+            {/if}
+
+            {volist name="topics" id="t"}
+            {include file="forum/topic_row" /}
+            {/volist}
+
+            {if !$topics && !$pinned}
+            <div class="empty">这里还没有主题，来发第一帖吧。</div>
+            {/if}
+        </div>
+
+        {$pager|raw}
+    </div>
+</div>
+
+{if $me}
+{include file="forum/composer" /}
+{/if}
+{/block}

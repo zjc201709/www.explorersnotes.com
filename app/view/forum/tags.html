@@ -1,0 +1,23 @@
+{extend name="layout/base" /}
+
+{block name="title"}标签 · {$site.forum}{/block}
+
+{block name="content"}
+<div class="wrap" style="padding: 36px 0 72px;">
+    <div class="breadcrumb"><a href="/bbs">{$site.forum}</a> <span>/</span> <span>标签</span></div>
+
+    <div class="section-head">
+        <h2>全部标签</h2>
+        <span>共 {:$tags ? count($tags) : 0} 个</span>
+    </div>
+
+    <div class="board-bar" style="margin-top:14px;">
+        {volist name="tags" id="t"}
+        <a class="chip" href="/bbs/tag/{$t.slug}">#{$t.name} <small>{$t.count}</small></a>
+        {/volist}
+        {empty name="tags"}
+        <div class="empty" style="width:100%;">还没有标签，发帖时填写即可自动创建。</div>
+        {/empty}
+    </div>
+</div>
+{/block}

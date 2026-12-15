@@ -1,0 +1,85 @@
+{extend name="admin/layout" /}
+
+{block name="title"}举报处理{/block}
+
+{block name="content"}
+<div class="admin-head">
+    <div><h1>举报处理</h1><p>用户提交的内容举报，可查看原文后决定隐藏或忽略</p></div>
+</div>
+
+<div class="stat-switch">
+    <a class="{if $state == 'pending'}is-on{/if}" href="/admin/reports?state=pending">待处理 {$counts.pending}</a>
+    <a class="{if $state == 'done'}is-on{/if}" href="/admin/reports?state=done">已处理 {$counts.done}</a>
+    <a class="{if $state == 'ignored'}is-on{/if}" href="/admin/reports?state=ignored">已忽略 {$counts.ignored}</a>
+    <a class="{if $state == 'all'}is-on{/if}" href="/admin/reports?state=all">全部</a>
+</div>
+
+<div class="panel">
+    <table class="table">
+        <thead>
+            <tr>
+                <th style="width:60px;">ID</th>
+                <th style="width:90px;">类型</th>
+                <th>被举报内容</th>
+                <th style="width:130px;">举报人</th>
+                <th style="width:120px;">原因</th>
+                <th style="width:120px;">时间</th>
+                <th style="width:190px;">操作</th>
+            </tr>
+        </thead>
+        <tbody>
+        {volist name="list" id="r"}
+        <tr>
+            <td>{$r.id}</td>
+            <td><span class="badge">{$r.target_label}</span></td>
+            <td style="max-width:460px;">
+                {if $r.target_alive}
+                    <a href="{$r.target_url}" target="_blank">{$r.target_title|default='（无标题）'|excerpt_of=28}</a>
+                    {if $r.target_hidden}<span class="badge red">已隐藏</span>{/if}
+                    <small style="display:block;color:#8b96a5;margin-top:2px;">
+                        作者：{$r.target_author|default='未知'} · {$r.target_text|excerpt_of=60}
+                    </small>
+                {else /}
+                    <span style="color:#9aa1ad;">内容已被删除</span>
+                {/if}
+                {if $r.detail}
+                <small style="display:block;color:#b32d2e;margin-top:2px;">补充说明：{$r.detail|excerpt_of=60}</small>
+                {/if}
+            </td>
+            <td>
+                {$r.reporter_name|default='已注销'}
+                <small style="display:block;color:#8b96a5;">{$r.reporter_email|excerpt_of=18}</small>
+            </td>
+            <td>{$r.reason}</td>
+            <td>{$r.created_at}</td>
+            <td>
+                {if $r.status == 0}
+                <div class="actions">
+                    <form action="/admin/report/handle" method="post" data-confirm="确认已处理？勾选「同时隐藏」会一并隐藏被举报内容。">
+                        {:csrf_field()}
+                        <input type="hidden" name="id" value="{$r.id}">
+                        <input type="hidden" name="act" value="done">
+                        <label class="mini-check"><input type="checkbox" name="hide" value="1"> 同时隐藏</label>
+                        <button type="submit">处理</button>
+                    </form>
+                    <form action="/admin/report/handle" method="post">
+                        {:csrf_field()}
+                        <input type="hidden" name="id" value="{$r.id}">
+                        <input type="hidden" name="act" value="ignore">
+                        <button type="submit">忽略</button>
+                    </form>
+                </div>
+                {else /}
+                <span class="badge {if $r.status == 1}ok{else}off{/if}">{if $r.status == 1}已处理{else}已忽略{/if}</span>
+                <small style="display:block;color:#8b96a5;">{$r.handled_at}</small>
+                {/if}
+            </td>
+        </tr>
+        {/volist}
+        {empty name="list"}<tr><td colspan="7" style="color:#646970;">暂无举报</td></tr>{/empty}
+        </tbody>
+    </table>
+</div>
+
+{$pager|raw}
+{/block}

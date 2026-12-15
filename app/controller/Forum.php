@@ -1,0 +1,841 @@
+<?php
+declare (strict_types = 1);
+
+namespace app\controller;
+
+use app\BaseController;
+use think\facade\Db;
+
+class Forum extends BaseController
+{
+    /** 论坛首页 / 版块列表 */
+    public function index(string $board = '')
+    {
+        $page  = max(1, (int) $this->request->param('page', 1));
+        $sort  = (string) $this->request->param('sort', 'latest');
+        $kw    = trim((string) $this->request->param('kw', ''));
+        $per   = 15;
+
+        $boardRow = null;
+        $query    = Db::name('topics')->alias('t')
+            ->leftJoin('users u', 'u.id = t.user_id')
+            ->leftJoin('users r', 'r.id = t.last_reply_uid')
+            ->leftJoin('boards b', 'b.id = t.board_id')
+            ->field('t.*,u.nickname,u.username,u.avatar,b.name as board_name,b.slug as board_slug,b.color as board_color,r.nickname as last_reply_name')
+            ->where('t.status', 1);
+
+        if ($board !== '') {
+            $boardRow = Db::name('boards')->where('slug', $board)->find();
+            if (!$boardRow) {
+                abort(404, '版块不存在');
+            }
+            $query->where('t.board_id', $boardRow['id']);
+        }
+
+        if ($kw !== '') {
+            $query->where('t.title', 'like', '%' . $kw . '%');
+        }
+
+        $total = (clone $query)->count();
+        $order = match ($sort) {
+            'hot'  => 't.replies desc,t.views desc',
+            'new'  => 't.created_at desc,t.id desc',
+            default => 't.last_reply_at desc,t.id desc',
+        };
+
+        // 置顶主题：始终固定在列表顶部，不参与翻页
+        $pinned = [];
+        if ($sort === 'latest') {
+            $pinned = (clone $query)->where('t.is_top', 1)
+                ->order('t.last_reply_at desc,t.id desc')->select()->toArray();
+            if ($pinned) {
+                $query->where('t.is_top', 0);
+                $total = (clone $query)->count();
+            }
+        }
+
+        $topics = $query->order($order)->page($page, $per)->select()->toArray();
+
+        $latestReplies = Db::name('replies')->alias('r')
+            ->leftJoin('users u', 'u.id = r.user_id')
+            ->leftJoin('topics t', 't.id = r.topic_id')
+            ->field('r.*,u.nickname,u.avatar,t.title as topic_title')
+            ->where('r.status', 1)->where('t.status', 1)
+            ->order('r.id desc')->limit(6)->select()->toArray();
+
+        $hotTopics = Db::name('topics')->where('status', 1)
+            ->order('replies desc,views desc')->limit(6)->select()->toArray();
+
+        $newTopics = Db::name('topics')->where('status', 1)
+            ->order('created_at desc,id desc')->limit(6)->select()->toArray();
+
+        $stats = [
+            'users'   => Db::name('users')->where('status', 1)->count(),
+            'topics'  => Db::name('topics')->where('status', 1)->count(),
+            'replies' => Db::name('replies')->where('status', 1)->count(),
+        ];
+        $latestUser = Db::name('users')->where('status', 1)->order('id desc')->find();
+
+        $qs = [];
+        if ($sort !== 'latest') {
+            $qs[] = 'sort=' . $sort;
+        }
+        if ($kw !== '') {
+            $qs[] = 'kw=' . urlencode($kw);
+        }
+        $pagerBase = '/bbs' . ($boardRow ? '/t/' . $boardRow['slug'] : '') . ($qs ? '?' . implode('&', $qs) : '');
+
+        return view('forum/index', [
+            'topics'        => $topics,
+            'pinned'        => $pinned,
+            'boards'        => $this->boardsWithCount(),
+            'identities'    => identity_options(),
+            'boardRow'      => $boardRow,
+            'sort'          => $sort,
+            'pager'         => pager($page, $total, $per, $pagerBase),
+            'total'         => $total,
+            'latestReplies' => $latestReplies,
+            'hotTopics'     => $hotTopics,
+            'newTopics'     => $newTopics,
+            'stats'         => $stats,
+            'latestUser'    => $latestUser,
+            'active'        => 'forum',
+            'kw'            => $kw,
+            'pageTitle'     => $kw !== '' ? '搜索：' . $kw : ($boardRow ? $boardRow['name'] : '全部主题'),
+        ]);
+    }
+
+    /** 帖子详情 */
+    public function topic($id)
+    {
+        $topic = Db::name('topics')->alias('t')
+            ->leftJoin('users u', 'u.id = t.user_id')
+            ->leftJoin('boards b', 'b.id = t.board_id')
+            ->field('t.*,u.nickname,u.username,u.avatar,u.bio,u.role,b.name as board_name,b.slug as board_slug,b.color as board_color')
+            ->where('t.id', (int) $id)->find();
+
+        if (!$topic || (!(int) $topic['status'] && !is_admin())) {
+            abort(404, '主题不存在或已删除');
+        }
+
+        Db::name('topics')->where('id', $topic['id'])->inc('views')->update();
+        if ($viewer = current_user()) {
+            recent_touch((int) $viewer['id'], (int) $topic['user_id'], 'visit');
+        }
+
+        // 正文字数与预计阅读时长
+        $plain = preg_replace('/\s+/u', ' ', trim(strip_tags(render_content((string) $topic['content']))));
+        $topic['chars']    = mb_strlen((string) $plain);
+        $topic['read_min'] = max(1, (int) ceil($topic['chars'] / 400));
+
+        $page  = max(1, (int) $this->request->param('page', 1));
+        $per   = 20;
+        $total = Db::name('replies')->where('topic_id', $topic['id'])->where('status', 1)->count();
+
+        // 楼层树需要父子同页，回复数不多的主题一次性载入
+        $allInOne = $total <= 300;
+
+        $baseQuery = Db::name('replies')->alias('r')
+            ->leftJoin('users u', 'u.id = r.user_id')
+            ->field('r.*,u.nickname,u.username,u.avatar,u.role')
+            ->where('r.topic_id', $topic['id'])->where('r.status', 1);
+
+        $rawReplies = $allInOne
+            ? $baseQuery->order('r.id asc')->select()->toArray()
+            : $baseQuery->order('r.id asc')->page($page, $per)->select()->toArray();
+
+        // 父楼层昵称（同页取不到的单独查）
+        $parentIds = array_values(array_unique(array_filter(array_map(fn($r) => (int) $r['parent_id'], $rawReplies))));
+        $parentMap = [];
+        if ($parentIds) {
+            foreach (Db::name('replies')->alias('r')->leftJoin('users u', 'u.id = r.user_id')
+                         ->field('r.id,u.nickname')->whereIn('r.id', $parentIds)->select()->toArray() as $p) {
+                $parentMap[(int) $p['id']] = (string) $p['nickname'];
+            }
+        }
+
+        foreach ($rawReplies as &$rr) {
+            $pid = (int) $rr['parent_id'];
+            $rr['parent_nick'] = $pid && isset($parentMap[$pid]) ? $parentMap[$pid] : '';
+            // 正文里已经带了 @某人（旧站迁移数据），就不再重复显示一行
+            $plain = ltrim(strip_tags((string) $rr['content']));
+            $rr['has_mention'] = strpos($plain, '@') === 0 ? 1 : 0;
+            $rr['depth']       = 0;
+        }
+        unset($rr);
+
+        // 按 parent_id 组装成树，再拍平成带缩进层级的有序列表
+        $idx = [];
+        foreach ($rawReplies as $i => $r) {
+            $idx[(int) $r['id']] = $i;
+        }
+        $children = [];
+        $roots    = [];
+        foreach ($rawReplies as $i => $r) {
+            $pid = (int) $r['parent_id'];
+            if ($pid && isset($idx[$pid]) && $idx[$pid] !== $i) {
+                $children[$pid][] = $i;
+            } else {
+                $roots[] = $i;
+            }
+        }
+
+        $replies = [];
+        $seen    = [];
+        $walk    = function ($i, $depth) use (&$walk, &$replies, &$seen, $rawReplies, $children) {
+            if (isset($seen[$i])) {
+                return;
+            }
+            $seen[$i] = 1;
+            $row            = $rawReplies[$i];
+            $row['depth']   = min($depth, 4);
+            $replies[]      = $row;
+            $cid            = (int) $row['id'];
+            if (!empty($children[$cid])) {
+                foreach ($children[$cid] as $c) {
+                    $walk($c, $depth + 1);
+                }
+            }
+        };
+        foreach ($roots as $i) {
+            $walk($i, 0);
+        }
+        // 父子成环等异常情况兜底
+        foreach (array_keys($rawReplies) as $i) {
+            if (!isset($seen[$i])) {
+                $walk($i, 0);
+            }
+        }
+
+        // 引用关系（保留字段，兼容历史 quote_id）
+        $quoteIds = array_values(array_filter(array_map(fn($r) => (int) $r['quote_id'], $replies)));
+        $quotes   = [];
+        if ($quoteIds) {
+            $qRows = Db::name('replies')->alias('r')
+                ->leftJoin('users u', 'u.id = r.user_id')
+                ->field('r.id,r.content,r.user_id,r.created_at,u.nickname')
+                ->whereIn('r.id', $quoteIds)->select()->toArray();
+            foreach ($qRows as $q) {
+                $quotes[(int) $q['id']] = $q;
+            }
+        }
+
+        // 把被引用楼层的信息挂到回复上，便于模板直接渲染
+        foreach ($replies as &$rr) {
+            $qid = (int) $rr['quote_id'];
+            $rr['quote_nick'] = '';
+            $rr['quote_text'] = '';
+            if ($qid && isset($quotes[$qid])) {
+                $rr['quote_nick'] = $quotes[$qid]['nickname'] ?: '该用户';
+                $rr['quote_text'] = excerpt_of((string) $quotes[$qid]['content'], 60);
+            }
+        }
+        unset($rr);
+
+        // 树状展示时楼层号按拍平后的顺序连续编号
+        $floorBase = $allInOne ? 0 : ($page - 1) * $per;
+
+        $related = Db::name('topics')
+            ->where('board_id', $topic['board_id'])->where('id', '<>', $topic['id'])
+            ->where('status', 1)->order('last_reply_at desc')->limit(5)->select()->toArray();
+
+        return view('forum/topic', [
+            'topic'     => $topic,
+            'replies'   => $replies,
+            'quotes'    => $quotes,
+            'floorBase' => $floorBase,
+            'pager'     => $allInOne ? '' : pager($page, $total, $per, '/bbs/d/' . $topic['id']),
+            'related'   => $related,
+            'identities' => identity_options(),
+            'active'    => 'forum',
+        ]);
+    }
+
+    /** 发布主题页 */
+    public function create()
+    {
+        $this->needLogin();
+
+        return view('forum/create', [
+            'boards'    => $this->boardsWithCount(),
+            'boardId'   => (int) $this->request->param('board', 0),
+            'identities' => identity_options(),
+            'active'    => 'forum',
+        ]);
+    }
+
+    /** 保存主题 */
+    public function save()
+    {
+        $this->needLogin();
+        $me = current_user();
+
+        $boardId = (int) $this->request->post('board_id');
+        $title   = trim((string) $this->request->post('title'));
+        $content = trim((string) $this->request->post('content'));
+        $tags    = trim((string) $this->request->post('tags', ''));
+        $needLogin = (int) $this->request->post('need_login', 0) ? 1 : 0;
+        $content = render_content($content);
+
+        if (!Db::name('boards')->where('id', $boardId)->find()) {
+            return $this->back('请选择版块');
+        }
+        if (mb_strlen($title) < 4 || mb_strlen($title) > 90) {
+            return $this->back('标题需在 4–90 字之间');
+        }
+        if (mb_strlen(trim(strip_tags($content))) < 10) {
+            return $this->back('正文太短了，至少 10 个字');
+        }
+
+        $now = date('Y-m-d H:i:s');
+        $as  = resolve_identity($this->request->post('as_user_id', 0), $me);
+        $id  = Db::name('topics')->insertGetId([
+            'board_id'       => $boardId,
+            'user_id'        => $as['id'],
+            'title'          => $title,
+            'content'        => $content,
+            'need_login'     => $needLogin,
+            'views'          => 0,
+            'replies'        => 0,
+            'status'         => 1,
+            'last_reply_at'  => $now,
+            'last_reply_uid' => $as['id'],
+            'created_at'     => $now,
+            'updated_at'     => $now,
+        ]);
+
+        $this->syncTags($id, $tags);
+        Db::name('users')->where('id', $as['id'])->inc('posts')->update();
+
+        // @ 提及通知
+        notify_mentions((int) $as['id'], $content, [
+            'topic_id' => $id,
+            'excerpt'  => mb_substr(trim(strip_tags($content)), 0, 100),
+            'url'      => '/bbs/d/' . $id,
+        ]);
+
+        if ($this->request->isAjax()) {
+            return json(['code' => 0, 'redirect' => '/bbs/d/' . $id, 'msg' => '发布成功']);
+        }
+
+        return redirect('/bbs/d/' . $id);
+    }
+
+    /** 回复主题 */
+    public function reply()
+    {
+        $this->needLogin();
+        $me = current_user();
+
+        $topicId = (int) $this->request->post('topic_id');
+        $content = trim((string) $this->request->post('content'));
+        $quoteId = (int) $this->request->post('quote_id', 0);
+        // 回复某一层跟帖时挂到父楼层下，前台按树状缩进显示
+        $parentId = (int) $this->request->post('parent_id', 0);
+        $content = render_content($content);
+
+        $topic = Db::name('topics')->where('id', $topicId)->find();
+        if (!$topic) {
+            return redirect('/bbs');
+        }
+        if ((int) $topic['is_closed']) {
+            return $this->back('该主题已关闭回复');
+        }
+        if ($content === '' || mb_strlen($content) > 2000) {
+            return $this->back('回复内容需在 1–2000 字之间');
+        }
+
+        $now = date('Y-m-d H:i:s');
+        if ($parentId) {
+            $p = Db::name('replies')->where('id', $parentId)->where('topic_id', $topicId)
+                ->where('status', 1)->find();
+            $parentId = $p ? $parentId : 0;
+        }
+        $as = resolve_identity($this->request->post('as_user_id', 0), $me);
+        $replyId = Db::name('replies')->insertGetId([
+            'topic_id'   => $topicId,
+            'user_id'    => $as['id'],
+            'quote_id'   => $quoteId,
+            'parent_id'  => $parentId,
+            'content'    => $content,
+            'status'     => 1,
+            'created_at' => $now,
+        ]);
+
+        Db::name('topics')->where('id', $topicId)->update([
+            'replies'        => Db::raw('replies + 1'),
+            'last_reply_at'  => $now,
+            'last_reply_uid' => $as['id'],
+            'updated_at'     => $now,
+        ]);
+        Db::name('users')->where('id', $as['id'])->inc('replies')->update();
+
+        $excerpt = mb_substr(trim(strip_tags($content)), 0, 100);
+        $url     = '/bbs/d/' . $topicId . '#reply-' . $replyId;
+
+        // 被 @ 的人收到提及通知
+        notify_mentions((int) $as['id'], $content, [
+            'topic_id' => $topicId,
+            'reply_id' => $replyId,
+            'excerpt'  => $excerpt,
+            'url'      => $url,
+        ]);
+        // 楼主收到回复通知（同一人同一天同一链接只发一次，notification_add 内去重）
+        notification_add((int) $topic['user_id'], (int) $as['id'], 'reply', [
+            'topic_id' => $topicId,
+            'reply_id' => $replyId,
+            'excerpt'  => $excerpt,
+            'url'      => $url,
+        ]);
+        // 被回复的那一层作者也收到通知
+        if ($parentId) {
+            $pRow = Db::name('replies')->where('id', $parentId)->field('user_id')->find();
+            if ($pRow) {
+                notification_add((int) $pRow['user_id'], (int) $as['id'], 'replyed', [
+                    'topic_id' => $topicId,
+                    'reply_id' => $replyId,
+                    'excerpt'  => $excerpt,
+                    'url'      => $url,
+                ]);
+                recent_touch((int) $as['id'], (int) $pRow['user_id'], 'reply');
+            }
+        }
+        recent_touch((int) $as['id'], (int) $topic['user_id'], 'reply');
+
+        $count = Db::name('replies')->where('topic_id', $topicId)->where('status', 1)->count();
+        $lastPage = max(1, (int) ceil($count / 20));
+
+        return redirect('/bbs/d/' . $topicId . ($lastPage > 1 ? '?page=' . $lastPage : '') . '#reply-' . $replyId);
+    }
+
+    /** 标签广场 */
+    public function tags()
+    {
+        $tags = Db::name('tags')->order('id asc')->select()->toArray();
+        foreach ($tags as &$t) {
+            $t['count'] = Db::name('topic_tags')->where('tag_id', $t['id'])->count();
+        }
+        unset($t);
+
+        return view('forum/tags', [
+            'tags'   => $tags,
+            'active' => 'forum',
+        ]);
+    }
+
+    /** 标签下的主题 */
+    public function tag(string $slug = '')
+    {
+        $tag = Db::name('tags')->where('slug', $slug)->find();
+        if (!$tag) {
+            abort(404, '标签不存在');
+        }
+
+        $page = max(1, (int) $this->request->param('page', 1));
+        $per  = 15;
+        $ids  = Db::name('topic_tags')->where('tag_id', $tag['id'])->column('topic_id') ?: [0];
+
+        $query = Db::name('topics')->alias('t')
+            ->leftJoin('users u', 'u.id = t.user_id')
+            ->leftJoin('boards b', 'b.id = t.board_id')
+            ->field('t.*,u.nickname,u.username,u.avatar,b.name as board_name,b.slug as board_slug,b.color as board_color')
+            ->whereIn('t.id', $ids)->where('t.status', 1);
+
+        $total = (clone $query)->count();
+        $topics = $query->order('t.last_reply_at desc')->page($page, $per)->select()->toArray();
+
+        return view('forum/tag', [
+            'tag'    => $tag,
+            'topics' => $topics,
+            'pager'  => pager($page, $total, $per, '/bbs/tag/' . $tag['slug']),
+            'active' => 'forum',
+        ]);
+    }
+
+    /** 用户主页 */
+    public function user($id)
+    {
+        $user = Db::name('users')->where('id', (int) $id)->find();
+        if (!$user) {
+            abort(404, '用户不存在');
+        }
+        // 记录「浏览过某人主页」，@ 时优先出现
+        if ($me = current_user()) {
+            recent_touch((int) $me['id'], (int) $user['id'], 'visit');
+        }
+
+        $topics = Db::name('topics')->alias('t')
+            ->leftJoin('boards b', 'b.id = t.board_id')
+            ->field('t.*,b.name as board_name,b.color as board_color')
+            ->where('t.user_id', $user['id'])->where('t.status', 1)
+            ->order('t.last_reply_at desc')->limit(20)->select()->toArray();
+
+        $replies = Db::name('replies')->alias('r')
+            ->leftJoin('topics t', 't.id = r.topic_id')
+            ->field('r.*,t.title as topic_title')
+            ->where('r.user_id', $user['id'])->where('r.status', 1)
+            ->order('r.id desc')->limit(20)->select()->toArray();
+
+        return view('forum/user', [
+            'user'    => $user,
+            'topics'  => $topics,
+            'replies' => $replies,
+            'active'  => 'forum',
+        ]);
+    }
+
+    /** 我的主题 */
+    public function my()
+    {
+        $this->needLogin();
+        $me = current_user();
+
+        $topics = Db::name('topics')->alias('t')
+            ->leftJoin('boards b', 'b.id = t.board_id')
+            ->field('t.*,b.name as board_name,b.color as board_color')
+            ->where('t.user_id', $me['id'])
+            ->order('t.id desc')->select()->toArray();
+
+        return view('forum/my', [
+            'topics' => $topics,
+            'active' => 'forum',
+        ]);
+    }
+
+    /** 取主题原始内容（编辑弹窗用） */
+    public function raw($id)
+    {
+        $this->needLogin();
+        $me = current_user();
+
+        $topic = Db::name('topics')->field('id,user_id,title,content,need_login,board_id')->where('id', (int) $id)->find();
+        if (!$topic) {
+            return json(['code' => 1, 'msg' => '主题不存在']);
+        }
+        if ((int) $topic['user_id'] !== (int) $me['id'] && !can('forum.topic.rename')) {
+            return json(['code' => 1, 'msg' => '没有编辑权限']);
+        }
+
+        return json([
+            'code' => 0,
+            'data' => [
+                'id'         => (int) $topic['id'],
+                'title'      => $topic['title'],
+                'content'    => render_content((string) $topic['content']),
+                'need_login' => (int) $topic['need_login'],
+            ],
+        ]);
+    }
+
+    /** 主题快捷操作：关注 / 重命名 / 编辑内容 / 标签 / 锁定 / 置顶 / 移动 / 删除 */
+    public function action()
+    {
+        $this->needLogin();
+        $me  = current_user();
+        $id  = (int) $this->request->post('id');
+        $act = (string) $this->request->post('act');
+
+        $topic = Db::name('topics')->where('id', $id)->find();
+        if (!$topic) {
+            return json(['code' => 1, 'msg' => '主题不存在']);
+        }
+        $isOwner = (int) $topic['user_id'] === (int) $me['id'];
+
+        switch ($act) {
+            case 'follow':
+                $has = Db::name('topic_follows')->where('topic_id', $id)->where('user_id', $me['id'])->find();
+                if ($has) {
+                    Db::name('topic_follows')->where('id', $has['id'])->delete();
+                    return json(['code' => 0, 'followed' => 0, 'msg' => '已取消关注']);
+                }
+                Db::name('topic_follows')->insert([
+                    'topic_id' => $id, 'user_id' => $me['id'], 'created_at' => date('Y-m-d H:i:s'),
+                ]);
+                return json(['code' => 0, 'followed' => 1, 'msg' => '已关注']);
+
+            case 'rename':
+                if (!$isOwner && !can('forum.topic.rename')) {
+                    return json(['code' => 1, 'msg' => '没有重命名权限']);
+                }
+                $title = trim((string) $this->request->post('value'));
+                if (mb_strlen($title) < 4 || mb_strlen($title) > 90) {
+                    return json(['code' => 1, 'msg' => '标题需在 4–90 字之间']);
+                }
+                Db::name('topics')->where('id', $id)->update(['title' => $title, 'updated_at' => date('Y-m-d H:i:s')]);
+                return json(['code' => 0, 'msg' => '标题已更新']);
+
+            case 'edit':
+                if (!$isOwner && !can('forum.topic.rename')) {
+                    return json(['code' => 1, 'msg' => '没有编辑内容权限']);
+                }
+                $content = trim((string) $this->request->post('value'));
+                if (mb_strlen(trim(strip_tags($content))) < 5) {
+                    return json(['code' => 1, 'msg' => '正文太短，至少 5 个字']);
+                }
+                $content = render_content($content);
+                $needLogin = $this->request->post('need_login');
+                $update = ['content' => $content, 'updated_at' => date('Y-m-d H:i:s')];
+                if ($needLogin !== null) {
+                    $update['need_login'] = (int) $needLogin ? 1 : 0;
+                }
+                Db::name('topics')->where('id', $id)->update($update);
+                return json(['code' => 0, 'msg' => '正文已更新', 'need_login' => (int) ($update['need_login'] ?? $topic['need_login'])]);
+
+            case 'tags':
+                if (!$isOwner && !can('forum.topic.rename')) {
+                    return json(['code' => 1, 'msg' => '没有编辑标签权限']);
+                }
+                $tags = trim((string) $this->request->post('value'));
+                Db::name('topic_tags')->where('topic_id', $id)->delete();
+                $this->syncTags($id, $tags);
+                return json(['code' => 0, 'msg' => '标签已更新']);
+
+            case 'lock':
+                if (!can('forum.topic.lock')) {
+                    return json(['code' => 1, 'msg' => '没有锁定权限']);
+                }
+                $v = (int) $topic['is_closed'] ? 0 : 1;
+                Db::name('topics')->where('id', $id)->update(['is_closed' => $v]);
+                return json(['code' => 0, 'state' => $v, 'msg' => $v ? '主题已锁定' : '主题已解锁']);
+
+            case 'pin':
+                if (!can('forum.topic.pin')) {
+                    return json(['code' => 1, 'msg' => '没有置顶权限']);
+                }
+                $v = (int) $topic['is_top'] ? 0 : 1;
+                Db::name('topics')->where('id', $id)->update(['is_top' => $v]);
+                return json(['code' => 0, 'state' => $v, 'msg' => $v ? '已置顶' : '已取消置顶']);
+
+            case 'move':
+                if (!can('forum.topic.move')) {
+                    return json(['code' => 1, 'msg' => '没有移动版块权限']);
+                }
+                $bid = (int) $this->request->post('value');
+                if (!Db::name('boards')->where('id', $bid)->find()) {
+                    return json(['code' => 1, 'msg' => '版块不存在']);
+                }
+                Db::name('topics')->where('id', $id)->update(['board_id' => $bid]);
+                return json(['code' => 0, 'msg' => '版块已更新']);
+
+            case 'delete':
+                if (!$isOwner && !can('forum.topic.delete')) {
+                    return json(['code' => 1, 'msg' => '没有删除权限']);
+                }
+                Db::name('topics')->where('id', $id)->update(['status' => 0]);
+                Db::name('replies')->where('topic_id', $id)->update(['status' => 0]);
+                return json(['code' => 0, 'redirect' => '/bbs', 'msg' => '主题已删除']);
+        }
+
+        return json(['code' => 1, 'msg' => '未知操作']);
+    }
+
+    /** 取回复原始内容（编辑弹窗用） */
+    public function replyRaw($id)
+    {
+        $this->needLogin();
+        $me = current_user();
+
+        $row = Db::name('replies')->field('id,user_id,topic_id,content,status')->where('id', (int) $id)->find();
+        if (!$row) {
+            return json(['code' => 1, 'msg' => '回复不存在']);
+        }
+        if ((int) $row['user_id'] !== (int) $me['id'] && !can('forum.reply.edit')) {
+            return json(['code' => 1, 'msg' => '没有编辑权限']);
+        }
+
+        return json([
+            'code' => 0,
+            'data' => [
+                'id'       => (int) $row['id'],
+                'topic_id' => (int) $row['topic_id'],
+                'content'  => render_content((string) $row['content']),
+            ],
+        ]);
+    }
+
+    /** 回复快捷操作：编辑 / 隐藏 / 恢复 / 删除 */
+    public function replyAction()
+    {
+        $this->needLogin();
+        $me  = current_user();
+        $id  = (int) $this->request->post('id');
+        $act = (string) $this->request->post('act');
+
+        $row = Db::name('replies')->where('id', $id)->find();
+        if (!$row) {
+            return json(['code' => 1, 'msg' => '回复不存在']);
+        }
+        $isOwner = (int) $row['user_id'] === (int) $me['id'];
+        $topicId = (int) $row['topic_id'];
+
+        switch ($act) {
+            case 'edit':
+                if (!$isOwner && !can('forum.reply.edit')) {
+                    return json(['code' => 1, 'msg' => '没有编辑回复权限']);
+                }
+                $content = trim((string) $this->request->post('value'));
+                if (mb_strlen(trim(strip_tags($content))) < 2) {
+                    return json(['code' => 1, 'msg' => '内容太短，至少 2 个字']);
+                }
+                Db::name('replies')->where('id', $id)->update([
+                    'content' => render_content($content),
+                ]);
+                return json(['code' => 0, 'msg' => '回复已更新']);
+
+            case 'hide':
+            case 'show':
+                if (!can('forum.reply.hide')) {
+                    return json(['code' => 1, 'msg' => '没有隐藏回复权限']);
+                }
+                $v = $act === 'hide' ? 0 : 1;
+                Db::name('replies')->where('id', $id)->update(['status' => $v]);
+                $this->recountTopic($topicId);
+                $this->recountUserReplies((int) $row['user_id'], $v ? 1 : -1);
+                return json(['code' => 0, 'state' => $v, 'msg' => $v ? '回复已恢复' : '回复已隐藏']);
+
+            case 'delete':
+                if (!$isOwner && !can('forum.reply.delete')) {
+                    return json(['code' => 1, 'msg' => '没有删除回复权限']);
+                }
+                Db::name('replies')->where('id', $id)->delete();
+                if ((int) $row['status']) {
+                    $this->recountUserReplies((int) $row['user_id'], -1);
+                }
+                $this->recountTopic($topicId);
+                return json(['code' => 0, 'redirect' => '/bbs/d/' . $topicId, 'msg' => '回复已删除']);
+        }
+
+        return json(['code' => 1, 'msg' => '未知操作']);
+    }
+
+    // ---------------- 内部方法 ----------------
+
+    /** 重算主题的回复数与最后回复人 */
+    private function recountTopic(int $topicId): void
+    {
+        $topic = Db::name('topics')->where('id', $topicId)->find();
+        if (!$topic) {
+            return;
+        }
+        $count = Db::name('replies')->where('topic_id', $topicId)->where('status', 1)->count();
+        $last  = Db::name('replies')->where('topic_id', $topicId)->where('status', 1)
+            ->order('id desc')->find();
+
+        Db::name('topics')->where('id', $topicId)->update([
+            'replies'        => $count,
+            'last_reply_at'  => $last ? $last['created_at'] : $topic['created_at'],
+            'last_reply_uid' => $last ? (int) $last['user_id'] : (int) $topic['user_id'],
+        ]);
+    }
+
+    /** 用户的回复数增减（不为负） */
+    private function recountUserReplies(int $userId, int $delta): void
+    {
+        if ($delta < 0) {
+            Db::name('users')->where('id', $userId)->where('replies', '>', 0)->dec('replies')->update();
+        } elseif ($delta > 0) {
+            Db::name('users')->where('id', $userId)->inc('replies')->update();
+        }
+    }
+
+    protected function boardsWithCount(): array
+    {
+        $boards = Db::name('boards')->order('sort asc,id asc')->select()->toArray();
+        foreach ($boards as &$b) {
+            $b['count'] = Db::name('topics')->where('board_id', $b['id'])->where('status', 1)->count();
+        }
+        return $boards;
+    }
+
+    protected function syncTags(int $topicId, string $tags): void
+    {
+        if ($tags === '') {
+            return;
+        }
+        $names = array_filter(array_map('trim', preg_split('/[,，\s]+/u', $tags)));
+        $names = array_slice(array_unique($names), 0, 5);
+        foreach ($names as $name) {
+            if (mb_strlen($name) > 12) {
+                continue;
+            }
+            $tag = Db::name('tags')->where('name', $name)->find();
+            if (!$tag) {
+                $slug = 'tag' . bin2hex(random_bytes(3));
+                $tagId = Db::name('tags')->insertGetId([
+                    'name' => $name, 'slug' => $slug, 'created_at' => date('Y-m-d H:i:s'),
+                ]);
+            } else {
+                $tagId = $tag['id'];
+            }
+            $exists = Db::name('topic_tags')->where('topic_id', $topicId)->where('tag_id', $tagId)->find();
+            if (!$exists) {
+                Db::name('topic_tags')->insert(['topic_id' => $topicId, 'tag_id' => $tagId]);
+            }
+        }
+    }
+
+    private function back(string $msg)
+    {
+        if ($this->request->isAjax()) {
+            return $this->api(1, $msg);
+        }
+        return redirect(back_url())->with('error', $msg);
+    }
+
+    /** @ 输入时的用户候选（支持昵称 / 用户名模糊搜索） */
+    public function mentionSearch()
+    {
+        $q    = trim((string) $this->request->param('q', ''));
+        $me   = current_user();
+        $meId = $me ? (int) $me['id'] : 0;
+
+        $list = [];
+        if ($q === '') {
+            $list = mention_recent_users($meId, 8);
+        } else {
+            $query = Db::name('users')->where('status', 1)->where('id', '<>', $meId)
+                ->where(function ($w) use ($q) {
+                    $w->whereLike('nickname', '%' . $q . '%')->whereOr('username', 'like', '%' . $q . '%');
+                })
+                ->field('id,nickname,avatar,bio')->orderRaw('id asc')->limit(8);
+            $list = $query->select()->toArray();
+        }
+
+        $out = [];
+        foreach ($list as $u) {
+            $out[] = [
+                'id'       => (int) $u['id'],
+                'nickname' => (string) $u['nickname'],
+                'avatar'   => (string) ($u['avatar'] ?: '/assets/img/avatar.svg'),
+                'bio'      => (string) mb_substr((string) ($u['bio'] ?? ''), 0, 24),
+            ];
+        }
+
+        return json(['code' => 0, 'data' => $out]);
+    }
+
+    /** 消息通知列表 */
+    public function notify()
+    {
+        $this->needLogin();
+        $me = current_user();
+
+        // 打开页面即标记已读
+        Db::name('notifications')->where('user_id', $me['id'])->where('is_read', 0)->update(['is_read' => 1]);
+
+        $total  = Db::name('notifications')->where('user_id', $me['id'])->count();
+        $page   = max(1, (int) $this->request->param('page', 1));
+        $per    = 20;
+        $rows   = Db::name('notifications')->alias('n')
+            ->leftJoin('users u', 'u.id = n.actor_id')
+            ->field('n.*,u.nickname,u.avatar')
+            ->where('n.user_id', $me['id'])
+            ->order('n.id desc')->page($page, $per)->select()->toArray();
+
+        return view('forum/notify', [
+            'rows'   => $rows,
+            'pager'  => pager($page, $total, $per, '/bbs/notify'),
+            'active' => 'forum',
+        ]);
+    }
+}

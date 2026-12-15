@@ -1,0 +1,39 @@
+{extend name="layout/base" /}
+
+{block name="title"}消息通知 · {$site.forum}{/block}
+
+{block name="content"}
+<div class="wrap forum-wrap">
+    <div class="forum-crumb"><a href="/bbs">探索论坛</a> <span>/</span> 消息通知</div>
+
+    <section class="card" style="padding:0;background:none;border:0;">
+        <h2 class="card-title" style="margin:6px 0 14px;"><span>消息通知</span></h2>
+
+        {empty name="rows"}
+        <div class="empty">还没有收到通知。有人 @ 你 或回复你时，会出现在这里。</div>
+        {else /}
+        <div class="notify-list">
+            {volist name="rows" id="n"}
+            <div class="notify-item{if !$n.is_read} is-unread{/if}">
+                <a href="/bbs/u/{$n.actor_id}"><img src="{$n.avatar|default='/assets/img/avatar.svg'}" alt=""></a>
+                <div class="notify-body">
+                    <a href="/bbs/u/{$n.actor_id}">{$n.nickname|default='某位用户'}</a>
+                    {switch name="n.type"}
+                    {case value="mention"} 在帖子里提到了你{/case}
+                    {case value="reply"} 回复了你的主题{/case}
+                    {case value="replyed"} 回复了你的跟帖{/case}
+                    {case value="comment"} 评论了你的文章{/case}
+                    {default /} 给你发了条消息
+                    {/switch}
+                    {if $n.url}<a href="{$n.url}" class="notify-go" style="font-weight:400;">查看 ›</a>{/if}
+                    {if $n.excerpt}<div class="notify-excerpt">{$n.excerpt}</div>{/if}
+                </div>
+                <div class="notify-time">{$n.created_at|time_ago}</div>
+            </div>
+            {/volist}
+        </div>
+        {$pager|raw}
+        {/empty}
+    </section>
+</div>
+{/block}

@@ -1,0 +1,51 @@
+{if $me}
+<div class="composer" id="composer" hidden>
+    <div class="composer-inner">
+        <div class="composer-head">
+            <button type="button" class="c-chip" id="c-tag-btn">选择标签</button>
+            <span class="c-tag-view" id="c-tag-view"></span>
+            <div class="c-winctl">
+                <button type="button" id="c-min" title="最小化">{:icon('minus')}</button>
+                <button type="button" id="c-full" title="全屏">⛶</button>
+                <button type="button" id="c-close" title="关闭">×</button>
+            </div>
+        </div>
+
+        <div class="c-tag-pop" id="c-tag-pop" hidden>
+            <div class="c-pop-title">选择版块</div>
+            <div class="c-boards">
+                {volist name="boards" id="b"}
+                <label class="c-board">
+                    <input type="radio" name="composer_board" value="{$b.id}" data-name="{$b.name}">
+                    <span>{$b.name}</span>
+                </label>
+                {/volist}
+            </div>
+            <div class="c-pop-title">标签（用逗号分隔，最多 5 个）</div>
+            <input type="text" id="c-tags" class="c-input" placeholder="例如：经验, 新手">
+            {if !empty($identities)}
+            <div class="c-pop-title">发布身份</div>
+            <select id="c-identity" class="c-input">
+                <option value="0">本人 · {$me.nickname|default=''}</option>
+                {volist name="identities" id="it"}
+                <option value="{$it.id}">{$it.nickname}</option>
+                {/volist}
+            </select>
+            {/if}
+            <div class="c-pop-foot">
+                <label class="c-check"><input type="checkbox" id="c-need-login"> 正文仅登录可见</label>
+                <button type="button" class="c-ok" id="c-tag-ok">完成</button>
+            </div>
+        </div>
+
+        <div class="composer-main">
+            <div class="c-avatar">{$me.nickname|default='U'|substr=0,1}</div>
+            <div class="c-fields">
+                <input type="text" id="c-title" class="c-title" placeholder="标题" maxlength="90">
+                <textarea id="c-content" data-rte placeholder="说点什么吧…"></textarea>
+            </div>
+        </div>
+        <div class="c-err" id="c-err"></div>
+    </div>
+</div>
+{/if}

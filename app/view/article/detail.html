@@ -1,0 +1,289 @@
+{extend name="layout/base" /}
+
+{block name="title"}{$article.meta_title} · {$site.name}{/block}
+{block name="desc"}{$article.meta_desc}{/block}
+{block name="seo"}
+    <link rel="canonical" href="{$article.canonical}">
+    {if $article.seo_keywords}<meta name="keywords" content="{$article.seo_keywords}">{/if}
+    {if $article.seo_noindex}<meta name="robots" content="noindex,follow">{else /}<meta name="robots" content="index,follow">{/if}
+    <meta property="og:type" content="article">
+    <meta property="og:title" content="{$article.meta_title}">
+    <meta property="og:description" content="{$article.meta_desc}">
+    <meta property="og:url" content="{$article.canonical}">
+    {if $article.og_image}<meta property="og:image" content="{$article.og_image}">{/if}
+{/block}
+
+{block name="content"}
+<div class="wrap layout{if $article.hide_sidebar} no-side{/if}">
+    <div class="main-col">
+    <div class="breadcrumb">
+        <a href="/">首页</a> <span>/</span>
+        <a href="/archives/category/{$article.category_slug}">{$article.category_name}</a> <span>/</span>
+        <span>{$article.title|excerpt_of=24}</span>
+    </div>
+
+    <article class="article">
+        <div class="article-head">
+            <a class="cat-link" data-slug="{$article.category_slug}" href="/archives/category/{$article.category_slug}">{$article.category_name}</a>
+            <h1>{$article.title}</h1>
+            <div class="article-meta">
+                <span class="m-item">{:icon('user')} 作者：{$article.author_name}</span>
+                <span class="m-item">{:icon('calendar')} 发布：{$article.created_at}</span>
+                <span class="m-item">{:icon('eye')} 阅读：{$article.views|fmt_num}次</span>
+                <span class="m-item">{:icon('file')} 共计 {$article.chars} 个字符，阅读完成需要 {$article.read_min} 分钟。</span>
+            </div>
+        </div>
+
+        {if $article.cover}
+        <div class="article-cover"><img src="{$article.cover}" alt="{$article.title}"></div>
+        {/if}
+
+        <div class="prose">
+            {if $article.need_login && !$me}
+            <div class="login-gate">
+                <h3>本文仅登录用户可见</h3>
+                <p>登录后即可阅读全文，还可以评论、收藏与关注作者。</p>
+                <button type="button" class="btn btn-primary" data-login-open>登录后阅读</button>
+            </div>
+            {else /}
+            {:render_content($article['content'])}
+            {/if}
+        </div>
+
+        <div class="article-foot">
+            <div>
+                最后更新：{$article.updated_at}
+                {if $article.source_name || $article.source_url}
+                <div class="article-source">
+                    出处：
+                    {if $article.source_url}
+                    <a href="{$article.source_url}" target="_blank" rel="nofollow noopener">{$article.source_name|default=$article.source_url}</a>
+                    {else /}
+                    <span>{$article.source_name}</span>
+                    {/if}
+                </div>
+                {/if}
+            </div>
+            <div class="tags">
+                {volist name="articleTags" id="tg"}
+                <span class="chip">#{$tg}</span>
+                {/volist}
+                <a class="chip" href="/archives/author/{$article.author_username}">更多作者文章</a>
+                <a class="chip" href="/archives/category/{$article.category_slug}">{$article.category_name}</a>
+            </div>
+        </div>
+    </article>
+
+    <div class="post-nav">
+        {if $prev}
+        <a href="/archives/{$prev.id}"><span>上一篇</span>{$prev.title|excerpt_of=30}</a>
+        {else /}
+        <a href="/"><span>上一篇</span>已经是第一篇了</a>
+        {/if}
+        {if $next}
+        <a href="/archives/{$next.id}"><span>下一篇</span>{$next.title|excerpt_of=30}</a>
+        {else /}
+        <a href="/"><span>下一篇</span>已经是最新一篇了</a>
+        {/if}
+    </div>
+
+    <section class="comments" id="comments">
+        <h3>评论（{$article.comments}）</h3>
+
+        {if $article.comment_author_only && !$canSeeAllComments}
+        <div class="empty" style="border:0;padding:26px 0;">该文章的评论仅作者可见。</div>
+        {else /}
+
+        {volist name="comments" id="cm"}
+        <div class="comment">
+            <img class="avatar avatar-sm" src="{$cm.avatar|default='/assets/img/avatar.svg'}" alt="">
+            <div>
+                <div class="head">
+                    <strong>{$cm.nickname}</strong>
+                    {if $cm.role == 'admin'}<span class="badge-admin">站长</span>{/if}
+                    <span>{$cm.created_at|time_ago}</span>
+                    <button class="reply-btn" type="button" data-parent="{$cm.id}" data-name="{$cm.nickname}">回复</button>
+                    {if $me}
+                    <button class="reply-btn" type="button" data-report data-type="comment" data-id="{$cm.id}">举报</button>
+                    {/if}
+                </div>
+                <p class="text">{$cm.content}</p>
+
+                {notempty name="cm.children"}
+                <div class="children">
+                    {volist name="cm.children" id="child"}
+                    <div class="comment">
+                        <img class="avatar avatar-sm" src="{$child.avatar|default='/assets/img/avatar.svg'}" alt="">
+                        <div>
+                            <div class="head">
+                                <strong>{$child.nickname}</strong>
+                                {if $child.role == 'admin'}<span class="badge-admin">站长</span>{/if}
+                                <span>{$child.created_at|time_ago}</span>
+                            </div>
+                            <p class="text">{$child.content}</p>
+                        </div>
+                    </div>
+                    {/volist}
+                </div>
+                {/notempty}
+            </div>
+        </div>
+        {/volist}
+
+        {empty name="comments"}
+        <div class="empty" style="border:0;padding:26px 0;">还没有评论，来说两句？</div>
+        {/empty}
+        {/if}
+
+        {if $me}
+        <form class="comment-form" action="/archives/{$article.id}/comment" method="post">
+            {:csrf_field()}
+            <input type="hidden" name="article_id" value="{$article.id}">
+            <input type="hidden" name="parent_id" id="parent_id" value="0">
+            <div id="reply-to" class="hint" style="margin-bottom:8px;"></div>
+            <textarea name="content" maxlength="1000" placeholder="说点什么…（支持换行，最多 1000 字）" required></textarea>
+            <div class="actions">
+                <span class="hint">请保持友善与尊重，禁止人身攻击。</span>
+                <button class="btn btn-ghost cmt-emoji-btn" type="button" id="cmt-emoji-btn" title="插入表情">😊 表情</button>
+                <button class="btn btn-primary" type="submit">发表评论</button>
+            </div>
+            <div class="cmt-emoji-pop" id="cmt-emoji-pop" hidden></div>
+        </form>
+        {else /}
+        <div class="empty" style="border:0;padding:26px 0;">
+            登录后即可参与讨论 · <a href="/login?redirect={:urlencode('/archives/' . $article['id'])}" style="color:#1c60f3;">立即登录</a>
+        </div>
+        {/if}
+    </section>
+
+    {notempty name="related"}
+    <section class="card" style="margin-top:22px;">
+        <h3 class="card-title"><span>相关阅读</span></h3>
+        {volist name="related" id="r"}
+        <div class="mini-post">
+            <a href="/archives/{$r.id}">
+                <span class="t">{$r.title}</span>
+                <span class="m">{$r.views|fmt_num} 次阅读 · {$r.created_at|substr=0,10}</span>
+            </a>
+        </div>
+        {/volist}
+    </section>
+    {/notempty}
+    </div>
+
+    <aside class="sidebar">
+        <div class="author-card">
+            <div class="author-cover"></div>
+            <img class="author-avatar" src="{$article.author_avatar|default='/assets/img/avatar.svg'}" alt="{$article.author_name}">
+            <div class="author-name">{$article.author_name}</div>
+            <div class="author-stats">
+                <div><b>{$authorStats.articles}</b><span>文章数</span></div>
+                <div><b>{$authorStats.views|fmt_num}</b><span>阅读量</span></div>
+                <div><b>{$authorStats.comments}</b><span>收到评论</span></div>
+            </div>
+            <a class="author-more" href="/archives/author/{$article.author_username}">查看 TA 的全部文章</a>
+        </div>
+
+        {if $site.notice}
+        <div class="notice">{$site.notice}</div>
+        {/if}
+        {:render_widgets('sidebar')}
+        {:render_widgets('single-sidebar')}
+    </aside>
+</div>
+
+<div class="article-side-tools">
+    <a class="tool-btn" href="#comments" title="跳到评论">{:icon('chat')}<span>{$article.comments}</span></a>
+    <button class="tool-btn" type="button" data-share title="复制链接">{:icon('share')}</button>
+    {if $me}
+    <button class="tool-btn" type="button" data-report data-type="article" data-id="{$article.id}" title="举报文章">{:icon('shield')}</button>
+    {/if}
+    <button class="tool-btn" type="button" data-top title="回到顶部">{:icon('arrow-up')}</button>
+</div>
+{/block}
+
+{block name="script"}
+<script>
+document.querySelectorAll('.reply-btn').forEach(function (btn) {
+  if (btn.hasAttribute('data-report')) return;
+  btn.addEventListener('click', function () {
+    var box = document.getElementById('parent_id');
+    var tip = document.getElementById('reply-to');
+    if (box) box.value = btn.dataset.parent;
+    if (tip) tip.innerHTML = '正在回复 <b>' + btn.dataset.name + '</b> <a href="#" id="cancel-reply">取消</a>';
+    var cancel = document.getElementById('cancel-reply');
+    if (cancel) {
+      cancel.addEventListener('click', function (e) {
+        e.preventDefault();
+        box.value = 0;
+        tip.innerHTML = '';
+      });
+    }
+  });
+});
+
+document.querySelectorAll('[data-share]').forEach(function (btn) {
+  btn.addEventListener('click', function () {
+    var url = location.href.split('#')[0];
+    var done = function () {
+      btn.classList.add('is-done');
+      btn.title = '链接已复制';
+      setTimeout(function () { btn.classList.remove('is-done'); }, 1500);
+    };
+    if (navigator.clipboard) {
+      navigator.clipboard.writeText(url).then(done).catch(done);
+    } else {
+      done();
+    }
+  });
+});
+
+document.querySelectorAll('[data-top]').forEach(function (btn) {
+  btn.addEventListener('click', function () {
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  });
+});
+
+/* 评论区表情 */
+(function () {
+  var btn = document.getElementById('cmt-emoji-btn');
+  var pop = document.getElementById('cmt-emoji-pop');
+  var box = document.querySelector('.comment-form textarea[name="content"]');
+  if (!btn || !pop || !box) return;
+
+  var list = '😀😃😄😁😆😅😂🤣😊😇🙂😉😍🥰😘😋😜🤪😎😏😒😞😔😟😢😭😤😠😡😱🤔😳😴👍👎👌✌️👏🙏💪👋❤️🧡💛💚💙💜💔💯🔥✨⭐🎉🎁🏆👀';
+
+  function splitEmoji(str) {
+    try {
+      if (window.Intl && Intl.Segmenter) {
+        return Array.from(new Intl.Segmenter('zh', { granularity: 'grapheme' }).segment(str), function (s) { return s.segment; });
+      }
+    } catch (err) {}
+    return Array.from(str);
+  }
+
+  splitEmoji(list).forEach(function (ch) {
+    if (!ch.trim()) return;
+    var b = document.createElement('button');
+    b.type = 'button';
+    b.textContent = ch;
+    b.addEventListener('click', function () {
+      var s = box.selectionStart || 0;
+      var e = box.selectionEnd || 0;
+      box.value = box.value.slice(0, s) + ch + box.value.slice(e);
+      box.selectionStart = box.selectionEnd = s + ch.length;
+      box.focus();
+    });
+    pop.appendChild(b);
+  });
+
+  btn.addEventListener('click', function (e) {
+    e.stopPropagation();
+    pop.hidden = !pop.hidden;
+  });
+  document.addEventListener('click', function (e) {
+    if (!pop.hidden && !pop.contains(e.target) && e.target !== btn) pop.hidden = true;
+  });
+})();
+</script>
+{/block}

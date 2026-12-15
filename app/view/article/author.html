@@ -1,0 +1,120 @@
+{extend name="layout/base" /}
+
+{block name="title"}{$author.display} 的主页 · {$site.name}{/block}
+
+{block name="content"}
+<div class="wrap author-page">
+
+    <section class="author-hero">
+        <div class="author-hero-bg"></div>
+        <div class="author-hero-main">
+            <img class="author-hero-avatar" src="{$author.avatar|default='/assets/img/avatar.svg'}" alt="{$author.display}">
+            <div class="author-hero-info">
+                <h1 class="author-hero-name">{$author.display}
+                    {if $author.role == 'admin'}<span class="author-badge">站长</span>{/if}
+                </h1>
+                <div class="author-hero-handle">@{$author.username}</div>
+                <p class="author-hero-bio">{$author.bio|default='这个人很安静，还没有写简介。'}</p>
+                <div class="author-hero-meta">
+                    <span>{:icon('calendar')} 加入于 {$author.created_at|substr=0,10}</span>
+                    {if $author.last_active_at}<span>{:icon('clock')} 最近活跃 {$author.last_active_at|substr=5,11}</span>{/if}
+                </div>
+            </div>
+            <div class="author-hero-stats">
+                <div><b>{$stats.articles}</b><span>文章</span></div>
+                <div><b>{$stats.views|fmt_num}</b><span>阅读</span></div>
+                <div><b>{$stats.comments}</b><span>收到评论</span></div>
+                <div><b>{$stats.topics}</b><span>论坛主题</span></div>
+                <div><b>{$stats.replies}</b><span>论坛回复</span></div>
+            </div>
+        </div>
+    </section>
+
+    <div class="layout author-body">
+        <div class="main-col">
+            <div class="section-head">
+                <h2>TA 的文章</h2>
+                <span>共 {$stats.articles} 篇</span>
+            </div>
+
+            <div class="post-list">
+                {volist name="articles" id="post"}
+                <article class="post-card">
+                    <a class="thumb" href="/archives/{$post.id}">
+                        {if $post.cover}
+                        <img src="{$post.cover}" alt="{$post.title}" loading="lazy">
+                        {else /}
+                        <span class="ph">{$post.category_name}</span>
+                        {/if}
+                    </a>
+                    <div class="body">
+                        <h3 class="post-title">
+                            <a class="cat-link" data-slug="{$post.category_slug}" href="/archives/category/{$post.category_slug}">{$post.category_name}</a>
+                            <a href="/archives/{$post.id}">{$post.title}</a>
+                        </h3>
+                        <p class="post-excerpt">{$post.excerpt}</p>
+                        <div class="post-meta">
+                            <span class="stat">{:icon('eye')} {$post.views|fmt_num}次阅读</span>
+                            <span class="stat">{:icon('chat')} {$post.comments}个评论</span>
+                            <span class="time">{:icon('clock')} {$post.created_at|substr=0,16}</span>
+                        </div>
+                    </div>
+                </article>
+                {/volist}
+
+                {empty name="articles"}
+                <div class="empty">这位作者还没有发布文章。</div>
+                {/empty}
+            </div>
+
+            {$pager|raw}
+        </div>
+
+        <aside class="sidebar">
+            <div class="card author-side-card">
+                <h3 class="card-title"><span>关于 TA</span></h3>
+                <div class="author-side-row"><span>用户名</span><b>@{$author.username}</b></div>
+                <div class="author-side-row"><span>加入时间</span><b>{$author.created_at|substr=0,10}</b></div>
+                <div class="author-side-row"><span>文章</span><b>{$stats.articles} 篇</b></div>
+                <div class="author-side-row"><span>总阅读</span><b>{$stats.views|fmt_num}</b></div>
+            </div>
+
+            {if count($catDist)}
+            <div class="card">
+                <h3 class="card-title"><span>常写分类</span></h3>
+                <ul class="cat-list">
+                    {volist name="catDist" id="c"}
+                    <li><a href="/archives/category/{$c.slug}">{$c.name}</a><small>{$c.cnt} 篇</small></li>
+                    {/volist}
+                </ul>
+            </div>
+            {/if}
+
+            {if count($hotArticles)}
+            <div class="card">
+                <h3 class="card-title"><span>TA 的热门文章</span></h3>
+                <ul class="widget-links">
+                    {volist name="hotArticles" id="h"}
+                    <li><a href="/archives/{$h.id}">{$h.title}</a><span>{$h.views|fmt_num}</span></li>
+                    {/volist}
+                </ul>
+            </div>
+            {/if}
+
+            {if count($topics)}
+            <div class="card">
+                <h3 class="card-title"><span>TA 在论坛</span></h3>
+                {volist name="topics" id="t"}
+                <div class="mini-post"><a href="/bbs/d/{$t.id}">
+                    <span class="t">{$t.title}</span>
+                    <span class="m"><em class="dot" style="background:{$t.board_color}"></em>{$t.board_name} · {$t.replies} 回复</span>
+                </a></div>
+                {/volist}
+            </div>
+            {/if}
+
+            {:render_widgets('author-sidebar')}
+        </aside>
+    </div>
+</div>
+{/block}

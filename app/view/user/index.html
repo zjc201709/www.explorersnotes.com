@@ -1,0 +1,146 @@
+{extend name="layout/base" /}
+
+{block name="title"}个人中心 · {$site.name}{/block}
+
+{block name="content"}
+<div class="wrap" style="padding: 34px 0 72px; max-width: 960px;">
+    <div class="breadcrumb"><a href="/">首页</a> <span>/</span> <span>个人中心</span></div>
+
+    <div class="profile-hero">
+        <img class="avatar avatar-xl" src="{$user.avatar|default='/assets/img/avatar.svg'}" alt="{$user.nickname}">
+        <div class="info">
+            <h1>{$user.nickname}</h1>
+            <p>{$user.bio|default='还没有写简介。'}</p>
+            <p style="margin-top:6px;font-size:13px;color:#9a9a9a;">@{$user.username} · 注册于 {$user.created_at|substr=0,10}</p>
+        </div>
+        <div class="nums">
+            <div><b>{$user.posts}</b><span>主题</span></div>
+            <div><b>{$user.replies}</b><span>回复</span></div>
+        </div>
+    </div>
+
+    <div class="layout" style="grid-template-columns: minmax(0,1fr) 340px; gap: 24px; margin-top: 26px; padding-bottom: 0;">
+        <div>
+            <div class="section-head"><h2>我的主题</h2><a href="/bbs/my">全部</a></div>
+            <div class="simple-list" style="margin-top:12px;">
+                {volist name="topics" id="t"}
+                <div class="simple-row">
+                    <span class="tag-board" style="color:{$t.board_color};background:rgba(20,20,20,.05);">{$t.board_name}</span>
+                    <div class="grow"><a href="/bbs/d/{$t.id}">{$t.title}</a></div>
+                    <span class="time">{$t.replies} 回复</span>
+                </div>
+                {/volist}
+                {empty name="topics"}<div class="simple-row"><span class="empty-line">暂无主题</span></div>{/empty}
+            </div>
+
+            <div class="section-head" style="margin-top:28px;"><h2>我的回复</h2></div>
+            <div class="simple-list" style="margin-top:12px;">
+                {volist name="replies" id="r"}
+                <div class="simple-row">
+                    <div class="grow">
+                        <a href="/bbs/d/{$r.topic_id}#reply-{$r.id}">{$r.content|excerpt_of=40}</a>
+                        <div style="font-size:12px;color:#9a9a9a;">《{$r.topic_title|excerpt_of=20}》</div>
+                    </div>
+                    <span class="time">{$r.created_at|time_ago}</span>
+                </div>
+                {/volist}
+                {empty name="replies"}<div class="simple-row"><span class="empty-line">暂无回复</span></div>{/empty}
+            </div>
+
+            <div class="section-head" style="margin-top:28px;"><h2>我的评论</h2></div>
+            <div class="simple-list" style="margin-top:12px;">
+                {volist name="comments" id="c"}
+                <div class="simple-row">
+                    <div class="grow">
+                        <a href="/archives/{$c.article_id}#comments">{$c.content|excerpt_of=40}</a>
+                        <div style="font-size:12px;color:#9a9a9a;">《{$c.article_title|excerpt_of=20}》</div>
+                    </div>
+                    <span class="time">{$c.created_at|time_ago}</span>
+                </div>
+                {/volist}
+                {empty name="comments"}<div class="simple-row"><span class="empty-line">暂无评论</span></div>{/empty}
+            </div>
+        </div>
+
+        <aside>
+            <div class="card">
+                <h3 class="card-title"><span>基本资料</span></h3>
+                <form action="/user/profile" method="post">
+                    {:csrf_field()}
+                    <div class="form-row">
+                        <label>昵称</label>
+                        <input class="input" type="text" name="nickname" value="{$user.nickname}" maxlength="20" required>
+                    </div>
+                    <div class="form-row">
+                        <label>头像地址 <span class="tip">可上传后粘贴</span></label>
+                        <input class="input" type="text" name="avatar" value="{$user.avatar}" placeholder="/uploads/2026/12/xxx.jpg">
+                        <div class="editor-tools">
+                            <label class="btn btn-ghost" style="padding:6px 14px;font-size:13px;">
+                                上传头像<input type="file" accept="image/*" id="avatar-file">
+                            </label>
+                        </div>
+                        <input type="hidden" id="avatar-temp">
+                    </div>
+                    <div class="form-row">
+                        <label>简介</label>
+                        <textarea class="textarea" name="bio" maxlength="100" style="min-height:80px;">{$user.bio}</textarea>
+                    </div>
+                    <button class="btn btn-primary btn-block" type="submit">保存资料</button>
+                </form>
+            </div>
+
+            <div class="card">
+                <h3 class="card-title"><span>修改密码</span></h3>
+                <form action="/user/password" method="post">
+                    {:csrf_field()}
+                    <div class="form-row">
+                        <label>原密码</label>
+                        <input class="input" type="password" name="old_password" required>
+                    </div>
+                    <div class="form-row">
+                        <label>新密码</label>
+                        <input class="input" type="password" name="new_password" minlength="6" required>
+                    </div>
+                    <div class="form-row">
+                        <label>确认新密码</label>
+                        <input class="input" type="password" name="new_password_confirm" minlength="6" required>
+                    </div>
+                    <button class="btn btn-ghost btn-block" type="submit">更新密码</button>
+                </form>
+            </div>
+
+            {if $user.role == 'admin'}
+            <div class="card"><a class="btn btn-primary btn-block" href="/admin">进入管理后台</a></div>
+            {/if}
+        </aside>
+    </div>
+</div>
+{/block}
+
+{block name="script"}
+<script>
+(function () {
+  var input = document.getElementById('avatar-file');
+  var field = document.querySelector('input[name="avatar"]');
+  if (!input || !field) return;
+  input.addEventListener('change', function () {
+    var file = input.files && input.files[0];
+    if (!file) return;
+    var fd = new FormData();
+    fd.append('file', file);
+    var token = document.querySelector('input[name="_token"]');
+    var xhr = new XMLHttpRequest();
+    xhr.open('POST', '/upload/image');
+    if (token) xhr.setRequestHeader('X-CSRF-Token', token.value);
+    xhr.onload = function () {
+      try {
+        var res = JSON.parse(xhr.responseText);
+        if (res.code === 0 && res.data.url) { field.value = res.data.url; }
+        else { alert(res.msg || '上传失败'); }
+      } catch (e) { alert('上传失败'); }
+    };
+    xhr.send(fd);
+  });
+})();
+</script>
+{/block}

@@ -1,0 +1,105 @@
+{extend name="admin/layout" /}
+
+{block name="title"}站点设置{/block}
+
+{block name="content"}
+<div class="admin-head">
+    <div><h1>站点设置</h1><p>影响前台导航、页脚与论坛标题</p></div>
+</div>
+
+<form class="panel admin-form" action="/admin/settings/save" method="post">
+    {:csrf_field()}
+    <div class="panel-body">
+        <div class="two-col">
+            <div class="form-row">
+                <label>站点名称</label>
+                <input class="input" type="text" name="site_name" value="{$settings.site_name|default='手艺人'}" maxlength="30">
+            </div>
+            <div class="form-row">
+                <label>站点标语</label>
+                <input class="input" type="text" name="site_slogan" value="{$settings.site_slogan|default=''}" maxlength="60">
+            </div>
+        </div>
+        <div class="two-col">
+            <div class="form-row">
+                <label>论坛名称</label>
+                <input class="input" type="text" name="forum_name" value="{$settings.forum_name|default='探索论坛'}" maxlength="30">
+            </div>
+            <div class="form-row">
+                <label>备案号</label>
+                <input class="input" type="text" name="site_icp" value="{$settings.site_icp|default=''}" maxlength="60" placeholder="如：粤ICP备xxxxxxxx号">
+            </div>
+        </div>
+        <div class="form-row">
+            <label>首页公告 <span class="tip">显示在博客侧边栏，留空则不显示</span></label>
+            <textarea class="textarea" name="site_notice" maxlength="200" style="min-height:90px;">{$settings.site_notice|default=''}</textarea>
+        </div>
+
+        <div class="setting-group">
+            <div class="setting-group-head">登录安全</div>
+            <label class="switch-row">
+                <input type="checkbox" name="login_limit_enable" value="1" {if $settings.login_limit_enable == '1'}checked{/if}>
+                <span>开启登录失败次数限制 <em>关闭时不限制尝试次数（默认关闭）</em></span>
+            </label>
+            <div class="two-col">
+                <div class="form-row">
+                    <label>允许失败次数 <span class="tip">超过后锁定</span></label>
+                    <input class="input" type="number" name="login_limit_times" value="{$settings.login_limit_times|default='5'}" min="1" max="50">
+                </div>
+                <div class="form-row">
+                    <label>锁定分钟数 <span class="tip">冷静期结束后重新计数</span></label>
+                    <input class="input" type="number" name="login_limit_minutes" value="{$settings.login_limit_minutes|default='5'}" min="1" max="1440">
+                </div>
+            </div>
+        </div>
+
+        <div class="setting-group">
+            <div class="setting-group-head">欢迎弹窗</div>
+            <label class="switch-row">
+                <input type="checkbox" name="notice_modal_enable" value="1" {if $settings.notice_modal_enable == '1'}checked{/if}>
+                <span>开启访问弹窗 <em>访客进入站点时弹出欢迎提示，可手动关闭</em></span>
+            </label>
+            <div class="form-row">
+                <label>弹窗标题</label>
+                <input class="input" type="text" name="notice_modal_title" value="{$settings.notice_modal_title|default=''}" maxlength="60" placeholder="欢迎来到 探索论坛">
+            </div>
+            <div class="form-row">
+                <label>弹窗内容 <span class="tip">支持换行</span></label>
+                <textarea class="textarea" name="notice_modal_body" maxlength="500" style="min-height:90px;" placeholder="在这里，你可以分享你的经历与奇遇，畅聊心中所想">{$settings.notice_modal_body|default=''}</textarea>
+            </div>
+            <div class="two-col">
+                <div class="form-row">
+                    <label>按钮文字 <span class="tip">留空不显示按钮</span></label>
+                    <input class="input" type="text" name="notice_modal_link_text" value="{$settings.notice_modal_link_text|default=''}" maxlength="20" placeholder="收藏我，给自己一个家">
+                </div>
+                <div class="form-row">
+                    <label>按钮链接</label>
+                    <input class="input" type="text" name="notice_modal_link_url" value="{$settings.notice_modal_link_url|default=''}" maxlength="200" placeholder="/bbs/new">
+                </div>
+            </div>
+            <div class="form-row">
+                <label>提醒频率 <span class="tip">访客关闭后按此频率再次提醒</span></label>
+                <select class="input" name="notice_modal_freq">
+                    <option value="day" {if $settings.notice_modal_freq == 'day' || !$settings.notice_modal_freq}selected{/if}>每天提醒一次</option>
+                    <option value="month" {if $settings.notice_modal_freq == 'month'}selected{/if}>每月提醒一次</option>
+                    <option value="year" {if $settings.notice_modal_freq == 'year'}selected{/if}>每年提醒一次</option>
+                    <option value="once" {if $settings.notice_modal_freq == 'once'}selected{/if}>只提醒一次（永久关闭）</option>
+                </select>
+            </div>
+        </div>
+
+        <div class="form-actions">
+            <button class="btn btn-primary" type="submit">保存设置</button>
+        </div>
+    </div>
+</form>
+
+<div class="panel">
+    <div class="panel-head">运行环境</div>
+    <div class="panel-body" style="font-size:13.5px;color:#646970;line-height:2;">
+        <div>框架：ThinkPHP {$runtime.think} · PHP {$runtime.php}</div>
+        <div>数据库驱动：{$runtime.driver} · 时区：{$runtime.tz}</div>
+        <div>上传目录：public/uploads（需可写） · 当前用户：{$me.username}</div>
+    </div>
+</div>
+{/block}

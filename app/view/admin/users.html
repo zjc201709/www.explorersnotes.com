@@ -1,0 +1,51 @@
+{extend name="admin/layout" /}
+
+{block name="title"}用户管理{/block}
+
+{block name="content"}
+<div class="admin-head">
+    <div><h1>用户管理</h1><p>角色、状态与密码重置</p></div>
+</div>
+
+<div class="panel">
+    <table class="table">
+        <thead><tr><th>ID</th><th>昵称</th><th>用户名</th><th>邮箱</th><th>主题</th><th>注册时间</th><th>设置</th></tr></thead>
+        <tbody>
+        {volist name="list" id="u"}
+        <tr>
+            <td>{$u.id}</td>
+            <td>
+                <div style="display:flex;align-items:center;gap:8px;">
+                    <img class="avatar avatar-sm" src="{$u.avatar|default='/assets/img/avatar.svg'}" alt="">
+                    <a href="/bbs/u/{$u.id}" target="_blank">{$u.nickname}</a>
+                </div>
+            </td>
+            <td>@{$u.username}</td>
+            <td>{$u.email|default='—'}</td>
+            <td>{$u.posts}</td>
+            <td>{$u.created_at|substr=0,10}</td>
+            <td>
+                <form action="/admin/user/save" method="post" style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;">
+                    {:csrf_field()}
+                    <input type="hidden" name="id" value="{$u.id}">
+                    <select class="select" name="role_id" style="width:104px;padding:6px 8px;font-size:13px;">
+                        {foreach $roles as $role}
+                        <option value="{$role.id}" {if $u.role_id == $role.id}selected{/if}>{$role.name}</option>
+                        {/foreach}
+                    </select>
+                    <select class="select" name="status" style="width:78px;padding:6px 8px;font-size:13px;">
+                        <option value="1" {if $u.status == 1}selected{/if}>正常</option>
+                        <option value="0" {if $u.status == 0}selected{/if}>禁用</option>
+                    </select>
+                    <input class="input" type="text" name="password" placeholder="重置密码（可选）" style="width:150px;padding:6px 10px;font-size:13px;">
+                    <button class="btn btn-ghost" type="submit" style="padding:6px 12px;font-size:13px;">保存</button>
+                </form>
+            </td>
+        </tr>
+        {/volist}
+        </tbody>
+    </table>
+</div>
+
+{$pager|raw}
+{/block}

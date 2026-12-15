@@ -1,0 +1,90 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="csrf-token" content="{:csrf_token()}">
+    <title>{block name="title"}管理后台{/block} · {$site.name}</title>
+    <link rel="icon" href="/assets/img/avatar.svg">
+    <link rel="stylesheet" href="/assets/app.css?v={:substr(md5((string) @filemtime(public_path() . 'assets/app.css')), 0, 8)}">
+    <link rel="stylesheet" href="/assets/admin-shell.css?v={:substr(md5((string) @filemtime(public_path() . 'assets/admin-shell.css')), 0, 8)}">
+    <script>
+    (function () {
+        try {
+            var t = localStorage.getItem('syr.admin.theme');
+            if (t === 'dark') document.documentElement.setAttribute('data-theme', 'dark');
+            if (localStorage.getItem('syr.admin.collapsed') === '1') document.documentElement.classList.add('shell-collapsed');
+        } catch (e) {}
+    })();
+    </script>
+</head>
+<body class="page-admin">
+<div class="admin-shell" id="admin-shell">
+    <header class="fa-top">
+        <button class="fa-icon-btn" id="fa-collapse" type="button" title="收起 / 展开侧栏">☰</button>
+        <a class="fa-logo" href="/admin">{$site.name}<small>管理后台</small></a>
+        <nav class="fa-topnav" id="fa-topnav">
+            <a href="/admin" data-nav="dashboard" class="{if empty($menu) || $menu == 'dashboard'}is-active{/if}">仪表盘</a>
+            <button type="button" data-nav="content" class="{if in_array($menu, ['articles','categories','comments'])}is-active{/if}">内容管理</button>
+            <button type="button" data-nav="community" class="{if in_array($menu, ['topics','replies','reports','boards'])}is-active{/if}">社区</button>
+            <button type="button" data-nav="people" class="{if in_array($menu, ['users','roles','identities'])}is-active{/if}">用户与权限</button>
+            <button type="button" data-nav="appearance" class="{if in_array($menu, ['widgets','navs'])}is-active{/if}">外观</button>
+            <button type="button" data-nav="system" class="{if $menu == 'settings'}is-active{/if}">系统</button>
+        </nav>
+        <div class="fa-top-right">
+            <a class="fa-top-link" href="/" target="_blank">前台</a>
+            <button class="fa-icon-btn" id="fa-theme" type="button" title="白天 / 夜间">◐</button>
+            <span class="fa-user">{$me.nickname|default='管理员'}</span>
+        </div>
+    </header>
+
+    <div class="fa-body">
+        <aside class="admin-side" id="fa-side" data-active="{if in_array($menu, ['articles','categories','comments'])}content{elseif in_array($menu, ['topics','replies','reports','boards'])}community{elseif in_array($menu, ['users','roles','identities'])}people{elseif in_array($menu, ['widgets','navs'])}appearance{elseif $menu == 'settings'}system{/if}">
+            <div class="fa-side-group" data-group="content">
+                <div class="fa-side-title">内容管理</div>
+                <a class="{if $menu == 'articles'}is-active{/if}" href="/admin/articles">文章管理</a>
+                <a class="{if $menu == 'categories'}is-active{/if}" href="/admin/categories">分类管理</a>
+                <a class="{if $menu == 'comments'}is-active{/if}" href="/admin/comments">评论管理</a>
+            </div>
+            <div class="fa-side-group" data-group="community">
+                <div class="fa-side-title">社区</div>
+                <a class="{if $menu == 'topics'}is-active{/if}" href="/admin/topics">帖子管理</a>
+                <a class="{if $menu == 'replies'}is-active{/if}" href="/admin/replies">回复管理</a>
+                <a class="{if $menu == 'reports'}is-active{/if}" href="/admin/reports">举报处理{if report_pending() > 0}<span class="side-badge">{:report_pending()}</span>{/if}</a>
+                <a class="{if $menu == 'boards'}is-active{/if}" href="/admin/boards">版块管理</a>
+            </div>
+            <div class="fa-side-group" data-group="people">
+                <div class="fa-side-title">用户与权限</div>
+                <a class="{if $menu == 'users'}is-active{/if}" href="/admin/users">用户管理</a>
+                <a class="{if $menu == 'roles'}is-active{/if}" href="/admin/roles">角色权限</a>
+                <a class="{if $menu == 'identities'}is-active{/if}" href="/admin/identities">发布身份</a>
+            </div>
+            <div class="fa-side-group" data-group="appearance">
+                <div class="fa-side-title">外观</div>
+                <a class="{if $menu == 'widgets'}is-active{/if}" href="/admin/widgets">小工具</a>
+                <a class="{if $menu == 'navs'}is-active{/if}" href="/admin/navs">导航菜单</a>
+            </div>
+            <div class="fa-side-group" data-group="system">
+                <div class="fa-side-title">系统</div>
+                <a class="{if $menu == 'settings'}is-active{/if}" href="/admin/settings">站点设置</a>
+            </div>
+            <div class="fa-side-foot">
+                <a href="/">← 返回前台</a>
+            </div>
+        </aside>
+
+        <main class="admin-main">
+            {if $flash.error}<div class="flash is-error">{$flash.error}</div>{/if}
+            {if $flash.success}<div class="flash">{$flash.success}</div>{/if}
+            {block name="content"}{/block}
+        </main>
+    </div>
+</div>
+<script src="/assets/editor.js?v={:substr(md5((string) @filemtime(public_path() . 'assets/editor.js')), 0, 8)}"></script>
+<script src="/assets/admin-tabs.js?v={:substr(md5((string) @filemtime(public_path() . 'assets/admin-tabs.js')), 0, 8)}"></script>
+<script src="/assets/admin-shell.js?v={:substr(md5((string) @filemtime(public_path() . 'assets/admin-shell.js')), 0, 8)}"></script>
+<script src="/assets/ui.js?v={:substr(md5((string) @filemtime(public_path() . 'assets/ui.js')), 0, 8)}"></script>
+<script src="/assets/app.js"></script>
+{block name="script"}{/block}
+</body>
+</html>

@@ -1,0 +1,66 @@
+{extend name="admin/layout" /}
+
+{block name="title"}帖子管理{/block}
+
+{block name="content"}
+<div class="admin-head">
+    <div><h1>帖子管理</h1><p>置顶、关闭回复、隐藏与删除</p></div>
+    <form action="/admin/topics" method="get" style="display:flex;gap:8px;">
+        <input class="input" style="width:220px;background:#fff;" type="search" name="kw" value="{$kw}" placeholder="搜标题">
+        <button class="btn btn-ghost" type="submit">搜索</button>
+    </form>
+</div>
+
+<div class="panel">
+    <table class="table">
+        <thead><tr><th>ID</th><th>标题</th><th>版块</th><th>作者</th><th>回复</th><th>浏览</th><th>状态</th><th>操作</th></tr></thead>
+        <tbody>
+        {volist name="list" id="t"}
+        <tr>
+            <td>{$t.id}</td>
+            <td><div class="title-cell"><a href="/bbs/d/{$t.id}" target="_blank">{$t.title}</a><small>{$t.created_at}</small></div></td>
+            <td>{$t.board_name}</td>
+            <td>{$t.nickname}</td>
+            <td><a href="/admin/replies?topic_id={$t.id}" title="管理该帖回复">{$t.replies}</a></td>
+            <td>{$t.views}</td>
+            <td>
+                {if $t.is_top}<span class="badge red">置顶</span>{/if}
+                {if $t.is_closed}<span class="badge">关闭</span>{/if}
+                <span class="badge {if $t.status}ok{else}off{/if}">{if $t.status}正常{else}隐藏{/if}</span>
+            </td>
+            <td>
+                <div class="actions">
+                    <form action="/admin/topic/toggle" method="post">
+                        {:csrf_field()}
+                        <input type="hidden" name="id" value="{$t.id}">
+                        <input type="hidden" name="field" value="is_top">
+                        <button type="submit">{if $t.is_top}取消置顶{else}置顶{/if}</button>
+                    </form>
+                    <form action="/admin/topic/toggle" method="post">
+                        {:csrf_field()}
+                        <input type="hidden" name="id" value="{$t.id}">
+                        <input type="hidden" name="field" value="is_closed">
+                        <button type="submit">{if $t.is_closed}开放回复{else}关闭回复{/if}</button>
+                    </form>
+                    <form action="/admin/topic/toggle" method="post">
+                        {:csrf_field()}
+                        <input type="hidden" name="id" value="{$t.id}">
+                        <input type="hidden" name="field" value="status">
+                        <button type="submit">{if $t.status}隐藏{else}恢复{/if}</button>
+                    </form>
+                    <form action="/admin/topic/delete" method="post" data-confirm="确定删除《{$t.title}》及其回复？">
+                        {:csrf_field()}
+                        <input type="hidden" name="id" value="{$t.id}">
+                        <button class="danger" type="submit">删除</button>
+                    </form>
+                </div>
+            </td>
+        </tr>
+        {/volist}
+        {empty name="list"}<tr><td colspan="8" style="color:#646970;">暂无主题</td></tr>{/empty}
+        </tbody>
+    </table>
+</div>
+
+{$pager|raw}
+{/block}

@@ -1,0 +1,74 @@
+{extend name="admin/layout" /}
+
+{block name="title"}回复管理{/block}
+
+{block name="content"}
+<div class="admin-head">
+    <div><h1>回复管理</h1><p>论坛帖子下的所有回帖，可隐藏或删除</p></div>
+    <form action="/admin/replies" method="get" style="display:flex;gap:8px;">
+        {if $clean}<input type="hidden" name="clean" value="1">{/if}
+        {if $only}<input type="hidden" name="only" value="{$only}">{/if}
+        {if $topicId}<input type="hidden" name="topic_id" value="{$topicId}">{/if}
+        <input class="input" style="width:220px;background:#fff;" type="search" name="kw" value="{$kw}" placeholder="搜内容 / 帖子标题 / 作者">
+        <button class="btn btn-ghost" type="submit">搜索</button>
+    </form>
+</div>
+
+{if $topicRow}
+<div class="filter-chip">
+    只看帖子：<a href="/bbs/d/{$topicRow.id}" target="_blank">{$topicRow.title}</a>
+    <a class="chip-x" href="/admin/replies" title="取消筛选">×</a>
+</div>
+{/if}
+
+<div class="stat-switch">
+    <a class="{if !$clean && $only != 'hidden'}is-on{/if}" href="/admin/replies{if $kw}?kw={:urlencode($kw)}{/if}">全站数据</a>
+    <a class="{if $clean}is-on{/if}" href="/admin/replies?clean=1{if $kw}&kw={:urlencode($kw)}{/if}">过滤水军数据</a>
+    <a class="{if $only == 'hidden'}is-on{/if}" href="/admin/replies?only=hidden{if $kw}&kw={:urlencode($kw)}{/if}">已隐藏 {$hiddenCount}</a>
+    <span class="stat-switch-tip">水军号回复共 {$spamCount} 条（邮箱域名 @explorersnotes.com）</span>
+</div>
+
+<div class="panel">
+    <table class="table">
+        <thead><tr><th style="width:70px;">ID</th><th>回复内容</th><th style="width:130px;">作者</th><th style="width:200px;">所属帖子</th><th style="width:130px;">时间</th><th style="width:150px;">操作</th></tr></thead>
+        <tbody>
+        {volist name="list" id="r"}
+        <tr>
+            <td>{$r.id}</td>
+            <td style="max-width:420px;{if !$r.status}color:#9aa1ad;{/if}">
+                {$r.content|excerpt_of=70}
+                {if !$r.status}<span class="badge">已隐藏</span>{/if}
+                {if $r.is_spam}<span class="badge red">水军</span>{/if}
+            </td>
+            <td>
+                {$r.nickname}
+                <small style="display:block;color:#8b96a5;">{$r.email|excerpt_of=18}</small>
+            </td>
+            <td>
+                <a href="/bbs/d/{$r.topic_id}#reply-{$r.id}" target="_blank">{$r.topic_title|excerpt_of=18}</a>
+                <small style="display:block;color:#8b96a5;">{$r.board_name}</small>
+            </td>
+            <td>{$r.created_at}</td>
+            <td>
+                <div class="actions">
+                    <form action="/admin/reply/toggle" method="post">
+                        {:csrf_field()}
+                        <input type="hidden" name="id" value="{$r.id}">
+                        <button type="submit">{if $r.status}隐藏{else}恢复{/if}</button>
+                    </form>
+                    <form action="/admin/reply/delete" method="post" data-confirm="确定删除这条回复？删除后主题回复数会同步更新。">
+                        {:csrf_field()}
+                        <input type="hidden" name="id" value="{$r.id}">
+                        <button class="danger" type="submit">删除</button>
+                    </form>
+                </div>
+            </td>
+        </tr>
+        {/volist}
+        {empty name="list"}<tr><td colspan="6" style="color:#646970;">暂无回复</td></tr>{/empty}
+        </tbody>
+    </table>
+</div>
+
+{$pager|raw}
+{/block}

@@ -1,0 +1,538 @@
+{extend name="admin/layout" /}
+
+{block name="title"}{if $article}编辑文章{else}写新文章{/if}{/block}
+
+{block name="content"}
+<div class="admin-head">
+    <div>
+        <h1>{if $article}编辑文章{else}写新文章{/if}</h1>
+        <p>左侧为正文与设置面板，右侧为发布、分类、标签与特色图片。</p>
+    </div>
+    <a class="btn btn-ghost" href="/admin/articles">返回列表</a>
+</div>
+
+<form class="wp-editor" action="/admin/article/save" method="post">
+    {:csrf_field()}
+    <input type="hidden" name="id" value="{$article.id|default=0}">
+    <input type="hidden" name="tags" id="tags-field" value="{$tag_names|default=''}">
+
+    <div class="wp-main">
+        <div class="wp-box">
+            <div class="wp-box-body">
+                <input class="input wp-title" type="text" name="title" maxlength="120" placeholder="在此输入标题" value="{$article.title|default=''}" required>
+
+                <div class="form-row" style="margin-top:14px;">
+                    <label>正文 <span class="tip">可视化编辑，图片从附件库选择</span></label>
+                    <textarea class="textarea" name="content" id="content" data-rte style="min-height:460px;">{$article.content|default=''}</textarea>
+                </div>
+            </div>
+        </div>
+
+        <div class="wp-stat">
+            <span>字数统计：<b id="wcount">0</b></span>
+            <span class="wp-stat-right">{if $article}最后由 {$nickname|default='管理员'} 编辑于 {$article.updated_at}{else}新文章尚未保存{/if}</span>
+        </div>
+
+        <section class="wp-panel">
+            <header class="wp-panel-head">
+                <span>SEO 设置</span>
+                <span class="wp-panel-tools">
+                    <button type="button" data-panel-up title="上移">▲</button>
+                    <button type="button" data-panel-down title="下移">▼</button>
+                    <button type="button" data-panel-toggle title="收起/展开">⌃</button>
+                </span>
+            </header>
+            <div class="wp-panel-body">
+                <input type="hidden" name="seo_title" value="{$article.seo_title|default=''}">
+                <input type="hidden" name="seo_noindex" value="{$article.seo_noindex|default=0}">
+                <div class="wp-row">
+                    <div class="wp-row-label">自定义SEO关键词</div>
+                    <div class="wp-row-field">
+                        <div class="wp-inline">
+                            <input class="input" type="text" name="seo_keywords" id="seo_keywords" maxlength="255" value="{$article.seo_keywords|default=''}" placeholder="如：男生剃毛,修剪阴毛">
+                            <button class="btn btn-ghost wp-pick-btn" type="button" data-auto="keywords">从原文获取</button>
+                        </div>
+                        <p class="wp-hint">多个关键词之间使用「,」分隔，默认为设置的标签</p>
+                    </div>
+                </div>
+                <div class="wp-row">
+                    <div class="wp-row-label">自定义SEO描述</div>
+                    <div class="wp-row-field">
+                        <div class="wp-inline">
+                            <input class="input" type="text" name="seo_desc" id="seo_desc" maxlength="300" value="{$article.seo_desc|default=''}" placeholder="留空则取正文前 150 个字符">
+                            <button class="btn btn-ghost wp-pick-btn" type="button" data-auto="desc">从原文获取</button>
+                        </div>
+                        <p class="wp-hint">默认为文章前 150 个字符（推荐不超过 150 个字符）<span id="cnt-seo-desc" style="float:right;"></span></p>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <section class="wp-panel">
+            <header class="wp-panel-head">
+                <span>基本设置</span>
+                <span class="wp-panel-tools">
+                    <button type="button" data-panel-up title="上移">▲</button>
+                    <button type="button" data-panel-down title="下移">▼</button>
+                    <button type="button" data-panel-toggle title="收起/展开">⌃</button>
+                </span>
+            </header>
+            <div class="wp-panel-body">
+                <div class="wp-row">
+                    <div class="wp-row-label">隐藏侧边栏</div>
+                    <div class="wp-row-field">
+                        <label class="wp-check"><input type="checkbox" name="hide_sidebar" value="1" {if $article && $article.hide_sidebar}checked{/if}> 隐藏侧边栏</label>
+                    </div>
+                </div>
+                <div class="wp-row">
+                    <div class="wp-row-label">评论仅对作者可见</div>
+                    <div class="wp-row-field">
+                        <label class="wp-check"><input type="checkbox" name="comment_author_only" value="1" {if $article && $article.comment_author_only}checked{/if}> 评论仅对作者可见</label>
+                    </div>
+                </div>
+                <div class="wp-row">
+                    <div class="wp-row-label">在所属分类中置顶</div>
+                    <div class="wp-row-field">
+                        <label class="wp-check"><input type="checkbox" name="top_in_category" value="1" {if $article && $article.top_in_category}checked{/if}> 在所属分类中置顶</label>
+                        <p class="wp-hint">开启后该文章将在其所属分类页面中置顶显示</p>
+                    </div>
+                </div>
+                <div class="wp-row">
+                    <div class="wp-row-label">文章出处名称</div>
+                    <div class="wp-row-field">
+                        <input class="input" type="text" name="source_name" maxlength="120" value="{$article.source_name|default=''}" placeholder="如：某某论坛">
+                        <p class="wp-hint">若非原创则填写此值，包括其下一栏</p>
+                    </div>
+                </div>
+                <div class="wp-row">
+                    <div class="wp-row-label">文章出处链接</div>
+                    <div class="wp-row-field">
+                        <input class="input" type="text" name="source_url" maxlength="255" value="{$article.source_url|default=''}" placeholder="https://">
+                    </div>
+                </div>
+            </div>
+        </section>
+    </div>
+
+    <aside class="wp-side">
+        <div class="wp-box">
+            <h3 class="wp-box-head">发布</h3>
+            <div class="wp-box-body">
+                <div class="wp-pub-row">
+                    <span>状态：</span>
+                    <select class="select" name="status" style="flex:1;">
+                        <option value="1" {if !$article || $article.status == 1}selected{/if}>已发布</option>
+                        <option value="0" {if $article && $article.status == 0}selected{/if}>草稿</option>
+                    </select>
+                </div>
+                <div class="wp-pub-row">
+                    <span>可见性：</span>
+                    <select class="select" name="need_login" style="flex:1;">
+                        <option value="0" {if !$article || $article.need_login == 0}selected{/if}>公开</option>
+                        <option value="1" {if $article && $article.need_login == 1}selected{/if}>仅登录可见</option>
+                    </select>
+                </div>
+                <div class="wp-pub-row">
+                    <span>置顶：</span>
+                    <select class="select" name="is_top" style="flex:1;">
+                        <option value="0" {if !$article || $article.is_top == 0}selected{/if}>普通</option>
+                        <option value="1" {if $article && $article.is_top == 1}selected{/if}>全站置顶</option>
+                    </select>
+                </div>
+                <div class="wp-pub-time">{:icon('calendar')} 发布于：{$article.created_at|default='保存后生成'}</div>
+                {if !empty($identities)}
+                <div class="wp-pub-row">
+                    <span>发布身份：</span>
+                    <select class="select" name="as_user_id" style="flex:1;">
+                        <option value="0">本人 · {$nickname}</option>
+                        {volist name="identities" id="it"}
+                        <option value="{$it.id}">{$it.nickname}{if $it.username} · @{$it.username}{/if}</option>
+                        {/volist}
+                    </select>
+                </div>
+                {/if}
+                <div class="wp-pub-actions">
+                    {if $article}<a class="wp-link-danger" href="/archives/{$article.id}" target="_blank">预览</a>{/if}
+                    <button class="btn btn-primary" type="submit">{if $article}更新{else}发布{/if}</button>
+                </div>
+            </div>
+        </div>
+
+        <div class="wp-box">
+            <h3 class="wp-box-head">分类目录</h3>
+            <div class="wp-box-body">
+                <div class="wp-cat-list">
+                    {volist name="categories" id="c"}
+                    <label class="wp-check">
+                        <input type="checkbox" class="wp-cat" value="{$c.id}" {if $article && $article.category_id == $c.id}checked{/if}>
+                        {$c.name}
+                    </label>
+                    {/volist}
+                </div>
+                <input type="hidden" name="category_id" id="category_id" value="{$article.category_id|default=''}" required>
+                <a class="wp-link" href="/admin/categories" target="_blank">+ 添加分类</a>
+            </div>
+        </div>
+
+        <div class="wp-box">
+            <h3 class="wp-box-head">标签</h3>
+            <div class="wp-box-body">
+                <div class="wp-tag-row">
+                    <input class="input" type="text" id="tag-input" placeholder="输入标签后回车或点添加">
+                    <button class="btn btn-ghost" type="button" id="tag-add">添加</button>
+                </div>
+                <div class="wp-tag-list" id="tag-list"></div>
+                <p class="wp-hint">多个标签请用英文逗号「,」分开</p>
+                {if $tags}
+                <p class="wp-hint">从常用标签中选择：</p>
+                <div class="wp-tag-pool">
+                    {volist name="tags" id="t"}
+                    <button type="button" class="wp-tag-chip" data-tag="{$t.name}">{$t.name}</button>
+                    {/volist}
+                </div>
+                {/if}
+            </div>
+        </div>
+
+        <div class="wp-box">
+            <h3 class="wp-box-head">特色图片</h3>
+            <div class="wp-box-body">
+                <div class="wp-cover-preview" id="cover-preview">
+                    {if $article && $article.cover}
+                    <img src="{$article.cover}" alt="">
+                    {else /}
+                    <span class="wp-cover-ph">未设置特色图片</span>
+                    {/if}
+                </div>
+
+                <div id="cover-from-content">
+                    <p class="wp-hint" style="margin-top:12px;">从正文图片中选取：</p>
+                    <div class="wp-cover-thumbs" id="cover-thumbs"></div>
+                </div>
+
+                <div id="cover-upload-wrap" hidden>
+                    <p class="wp-hint" style="margin-top:12px;">正文中还没有图片，请上传一张作为特色封面图：</p>
+                    <label class="btn btn-ghost" style="padding:6px 12px;font-size:12px;">
+                        上传特色封面图<input type="file" accept="image/*" id="cover-file" hidden>
+                    </label>
+                </div>
+
+                <input type="hidden" name="cover" id="cover" value="{$article.cover|default=''}">
+                <div class="wp-cover-actions">
+                    <button class="btn btn-ghost" type="button" id="cover-remove">移除特色图片</button>
+                </div>
+            </div>
+        </div>
+    </aside>
+</form>
+{/block}
+
+{block name="script"}
+<script>
+(function () {
+  /* ---------- 右侧卡片折叠 ---------- */
+  (function () {
+    var KEY = 'syr.wpSide.collapsed';
+    var saved = [];
+    try { saved = JSON.parse(localStorage.getItem(KEY) || '[]'); } catch (e) { saved = []; }
+
+    document.querySelectorAll('.wp-side .wp-box').forEach(function (box, i) {
+      var head = box.querySelector('.wp-box-head');
+      if (!head) return;
+      var key = head.textContent.trim() || ('box' + i);
+      head.setAttribute('role', 'button');
+      head.setAttribute('tabindex', '0');
+      head.innerHTML = '<span class="wp-box-t">' + head.textContent.trim() + '</span><span class="wp-box-caret"></span>';
+
+      function toggle(force) {
+        var collapsed = typeof force === 'boolean' ? force : !box.classList.contains('is-collapsed');
+        box.classList.toggle('is-collapsed', collapsed);
+        var idx = saved.indexOf(key);
+        if (collapsed && idx === -1) saved.push(key);
+        if (!collapsed && idx !== -1) saved.splice(idx, 1);
+        try { localStorage.setItem(KEY, JSON.stringify(saved)); } catch (e) {}
+      }
+
+      if (saved.indexOf(key) !== -1) box.classList.add('is-collapsed');
+
+      head.addEventListener('click', function (e) {
+        if (e.target.closest('a,button,input,select')) return;
+        toggle();
+      });
+      head.addEventListener('keydown', function (e) {
+        if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); toggle(); }
+      });
+    });
+  })();
+
+  /* ---------- 特色图片：优先从正文图片中选取，无图则上传 ---------- */
+  var field = document.getElementById('cover');
+  var prev = document.getElementById('cover-preview');
+  var contentField = document.getElementById('content');
+  var thumbsBox = document.getElementById('cover-thumbs');
+  var fromContent = document.getElementById('cover-from-content');
+  var uploadWrap = document.getElementById('cover-upload-wrap');
+
+  function preview(url) {
+    if (!prev) return;
+    prev.innerHTML = url
+      ? '<img src="' + url + '" alt="">'
+      : '<span class="wp-cover-ph">未设置特色图片</span>';
+  }
+
+  // 从正文中提取图片地址（优先可视化编辑区，其次源码 textarea）
+  function contentImages() {
+    var body = document.querySelector('.rte-body');
+    var raw = '';
+    if (body && !body.hidden) {
+      raw = body.innerHTML;
+    } else if (contentField) {
+      raw = contentField.value;
+    }
+    var div = document.createElement('div');
+    div.innerHTML = raw;
+    var list = [];
+    div.querySelectorAll('img').forEach(function (img) {
+      var src = (img.getAttribute('src') || '').trim();
+      if (src && list.indexOf(src) === -1) list.push(src);
+    });
+    return list;
+  }
+
+  function setCover(url) {
+    if (field) field.value = url || '';
+    preview(url);
+    markActive();
+  }
+
+  function markActive() {
+    if (!thumbsBox) return;
+    var cur = field ? field.value : '';
+    thumbsBox.querySelectorAll('button[data-src]').forEach(function (b) {
+      b.classList.toggle('is-active', b.getAttribute('data-src') === cur);
+    });
+  }
+
+  function renderThumbs() {
+    if (!thumbsBox || !fromContent || !uploadWrap) return;
+    var imgs = contentImages();
+
+    if (!imgs.length) {
+      fromContent.hidden = true;
+      uploadWrap.hidden = false;
+      thumbsBox.innerHTML = '';
+      return;
+    }
+
+    fromContent.hidden = false;
+    uploadWrap.hidden = true;
+    thumbsBox.innerHTML = imgs.map(function (src) {
+      return '<button type="button" class="wp-cover-thumb" data-src="' + src + '"><img src="' + src + '" alt=""></button>';
+    }).join('');
+
+    thumbsBox.querySelectorAll('button[data-src]').forEach(function (btn) {
+      btn.addEventListener('click', function () { setCover(btn.getAttribute('data-src')); });
+    });
+    markActive();
+  }
+
+  // 上传（正文无图时使用）
+  var input = document.getElementById('cover-file');
+  if (input) {
+    input.addEventListener('change', function () {
+      var file = input.files && input.files[0];
+      if (!file) return;
+      var fd = new FormData();
+      fd.append('file', file);
+      var token = document.querySelector('input[name="_token"]');
+      var xhr = new XMLHttpRequest();
+      xhr.open('POST', '/upload/image');
+      if (token) xhr.setRequestHeader('X-CSRF-Token', token.value);
+      xhr.onload = function () {
+        try {
+          var res = JSON.parse(xhr.responseText);
+          if (res.code === 0 && res.data.url) { setCover(res.data.url); }
+          else { alert(res.msg || '上传失败'); }
+        } catch (e) { alert('上传失败'); }
+      };
+      xhr.send(fd);
+    });
+  }
+
+  var rm = document.getElementById('cover-remove');
+  if (rm) rm.addEventListener('click', function () { setCover(''); });
+
+  renderThumbs();
+  setInterval(renderThumbs, 1200);
+
+  /* ---------- 折叠面板：收起 / 上移 / 下移 ---------- */
+  var main = document.querySelector('.wp-main');
+  document.querySelectorAll('.wp-panel').forEach(function (panel) {
+    var head = panel.querySelector('.wp-panel-head');
+    var toggle = panel.querySelector('[data-panel-toggle]');
+    if (toggle) {
+      toggle.addEventListener('click', function () {
+        panel.classList.toggle('is-collapsed');
+        toggle.textContent = panel.classList.contains('is-collapsed') ? '⌄' : '⌃';
+      });
+    }
+    var up = panel.querySelector('[data-panel-up]');
+    var down = panel.querySelector('[data-panel-down]');
+    if (up) up.addEventListener('click', function () {
+      var p = panel.previousElementSibling;
+      if (p && p.classList.contains('wp-panel')) main.insertBefore(panel, p);
+    });
+    if (down) down.addEventListener('click', function () {
+      var n = panel.nextElementSibling;
+      if (n && n.classList.contains('wp-panel')) main.insertBefore(n, panel);
+    });
+  });
+
+  /* ---------- 分类：单选式复选框 ---------- */
+  var catField = document.getElementById('category_id');
+  var catBoxes = document.querySelectorAll('.wp-cat');
+  function syncCat() {
+    var checked = document.querySelector('.wp-cat:checked');
+    if (catField) catField.value = checked ? checked.value : '';
+  }
+  catBoxes.forEach(function (box) {
+    box.addEventListener('change', function () {
+      if (box.checked) {
+        catBoxes.forEach(function (other) { if (other !== box) other.checked = false; });
+      }
+      syncCat();
+    });
+  });
+  syncCat();
+
+  /* ---------- 标签 ---------- */
+  var tagField = document.getElementById('tags-field');
+  var tagList = document.getElementById('tag-list');
+  var tagInput = document.getElementById('tag-input');
+
+  function getTags() {
+    return (tagField && tagField.value ? tagField.value.split(/[,，、]+/) : [])
+      .map(function (s) { return s.trim(); })
+      .filter(function (s) { return s; });
+  }
+  function renderTags() {
+    if (!tagList) return;
+    var tags = getTags();
+    tagList.innerHTML = tags.map(function (t, i) {
+      return '<span class="wp-tag">' + t + '<button type="button" data-i="' + i + '">×</button></span>';
+    }).join('') || '<span class="wp-hint">还没有标签</span>';
+    tagList.querySelectorAll('button[data-i]').forEach(function (b) {
+      b.addEventListener('click', function () {
+        var tags2 = getTags();
+        tags2.splice(parseInt(b.getAttribute('data-i'), 10), 1);
+        if (tagField) tagField.value = tags2.join(',');
+        renderTags();
+      });
+    });
+  }
+  function addTag(name) {
+    name = (name || '').trim();
+    if (!name) return;
+    var tags = getTags();
+    if (tags.indexOf(name) === -1) tags.push(name);
+    if (tagField) tagField.value = tags.join(',');
+    renderTags();
+  }
+  if (tagInput) {
+    tagInput.addEventListener('keydown', function (e) {
+      if (e.key === 'Enter') { e.preventDefault(); addTag(tagInput.value); tagInput.value = ''; }
+    });
+  }
+  var tagAdd = document.getElementById('tag-add');
+  if (tagAdd) tagAdd.addEventListener('click', function () { addTag(tagInput.value); tagInput.value = ''; });
+  document.querySelectorAll('.wp-tag-chip').forEach(function (chip) {
+    chip.addEventListener('click', function () { addTag(chip.getAttribute('data-tag')); });
+  });
+  renderTags();
+
+  /* ---------- 字数统计 ---------- */
+  var counter = document.getElementById('wcount');
+  var contentField = document.getElementById('content');
+  function countChars() {
+    var raw = contentField ? contentField.value : '';
+    var div = document.createElement('div');
+    div.innerHTML = raw;
+    var text = (div.textContent || '').replace(/\s+/g, '');
+    if (counter) counter.textContent = text.length;
+  }
+  countChars();
+  setInterval(countChars, 1000);
+
+  /* ---------- SEO：字数 / 一键从原文获取 ---------- */
+  var sd = document.getElementById('seo_desc');
+  var kwField = document.getElementById('seo_keywords');
+  var cd = document.getElementById('cnt-seo-desc');
+
+  function plainArticleText() {
+    var body = document.querySelector('.rte-body');
+    var html = '';
+    if (body && !body.hidden) {
+      html = body.innerHTML;
+    } else if (contentField) {
+      html = contentField.value;
+    }
+    var div = document.createElement('div');
+    div.innerHTML = html;
+    return (div.textContent || '').replace(/\s+/g, ' ').trim();
+  }
+
+  function updateCount() {
+    if (cd && sd) {
+      cd.textContent = sd.value.length + '/150';
+      cd.style.color = sd.value.length > 150 ? '#e5484d' : '';
+    }
+  }
+  if (sd) sd.addEventListener('input', updateCount);
+  updateCount();
+
+  // 关键词：按 2–4 字组合统计词频，取前 5 个
+  function extractKeywords(text) {
+    var clean = text.replace(/[0-9A-Za-z]{1,2}/g, ' ').replace(/[^\u4e00-\u9fa5]+/g, ' ');
+    var stop = ('我们|你们|他们|这个|那个|什么|可以|就是|但是|因为|所以|如果|然后|而且|一个|没有|这样|那样|时候|自己|还是|已经|其实|可能|觉得|知道|现在|今天|很多|非常|真的|比较|一下|这种|那些|这些').split('|');
+    var freq = {};
+    clean.split(' ').forEach(function (seg) {
+      if (!seg) return;
+      for (var n = 2; n <= 4; n++) {
+        for (var i = 0; i + n <= seg.length; i++) {
+          var w = seg.substr(i, n);
+          if (stop.indexOf(w) !== -1) continue;
+          freq[w] = (freq[w] || 0) + 1;
+        }
+      }
+    });
+    var list = Object.keys(freq).filter(function (w) { return freq[w] >= 2; });
+    list.sort(function (a, b) {
+      var sa = freq[a] * a.length, sb = freq[b] * b.length;
+      return sb - sa;
+    });
+    var picked = [];
+    list.forEach(function (w) {
+      if (picked.length >= 5) return;
+      var dup = picked.some(function (p) { return p.indexOf(w) !== -1 || w.indexOf(p) !== -1; });
+      if (!dup) picked.push(w);
+    });
+    return picked.slice(0, 5).join(',');
+  }
+
+  document.querySelectorAll('[data-auto]').forEach(function (btn) {
+    btn.addEventListener('click', function () {
+      var text = plainArticleText();
+      if (!text) { alert('正文还是空的，先写点内容吧'); return; }
+      if (btn.getAttribute('data-auto') === 'keywords') {
+        var kw = extractKeywords(text);
+        if (!kw) { alert('没能从正文中提取到关键词，可手动填写'); return; }
+        if (kwField) { kwField.value = kw; }
+      } else {
+        if (sd) sd.value = text.length > 150 ? text.slice(0, 150) : text;
+        updateCount();
+      }
+    });
+  });
+})();
+</script>
+{/block}

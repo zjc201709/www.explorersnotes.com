@@ -1,0 +1,1308 @@
+<?php
+
+use think\facade\Db;
+
+if (!function_exists('e')) {
+    /** 模板输出转义 */
+    function e($value): string
+    {
+        return htmlspecialchars((string) $value, ENT_QUOTES, 'UTF-8');
+    }
+}
+
+if (!function_exists('current_user')) {
+    /** 当前登录用户（含缓存） */
+    function current_user(): ?array
+    {
+        static $cache = null;
+        static $loaded = false;
+
+        if ($loaded) {
+            return $cache;
+        }
+        $loaded = true;
+
+        $id = session('user_id');
+        if (!$id) {
+            return $cache = null;
+        }
+        try {
+            $user = Db::name('users')->where('id', $id)->where('status', 1)->find();
+        } catch (\Throwable $e) {
+            return $cache = null;
+        }
+        return $cache = $user ?: null;
+    }
+}
+
+if (!function_exists('is_admin')) {
+    function is_admin(?array $user = null): bool
+    {
+        $user = $user ?? current_user();
+        if (!$user) {
+            return false;
+        }
+        if (($user['role'] ?? '') === 'admin') {
+            return true;
+        }
+        return (int) ($user['role_id'] ?? 0) === 1;
+    }
+}
+
+if (!function_exists('role_of')) {
+    /** 读取角色（含权限数组） */
+    function role_of(?array $user = null): ?array
+    {
+        static $cache = [];
+        $user = $user ?? current_user();
+        if (!$user) {
+            return null;
+        }
+        $rid = (int) ($user['role_id'] ?? 0);
+        if ($rid <= 0) {
+            $rid = ($user['role'] ?? '') === 'admin' ? 1 : 3;
+        }
+        if (isset($cache[$rid])) {
+            return $cache[$rid];
+        }
+        try {
+            $role = Db::name('roles')->where('id', $rid)->find();
+        } catch (\Throwable $e) {
+            $role = null;
+        }
+        if ($role) {
+            $role['perms'] = json_decode((string) $role['perms'], true) ?: [];
+        }
+        return $cache[$rid] = $role;
+    }
+}
+
+if (!function_exists('can')) {
+    /** 是否有某个权限 */
+    function can(string $perm, ?array $user = null): bool
+    {
+        $user = $user ?? current_user();
+        if (!$user) {
+            return false;
+        }
+        $role = role_of($user);
+        if (!$role) {
+            return ($user['role'] ?? '') === 'admin';
+        }
+        if (!empty($role['is_admin']) && (int) $role['id'] === 1) {
+            return true;
+        }
+        return in_array($perm, $role['perms'] ?? [], true);
+    }
+}
+
+if (!function_exists('avatar_url')) {
+    function avatar_url(?array $user): string
+    {
+        if ($user && !empty($user['avatar'])) {
+            return $user['avatar'];
+        }
+        return '/assets/img/avatar.svg';
+    }
+}
+
+if (!function_exists('fmt_num')) {
+    /** 3288 -> 3,288 */
+    function fmt_num($n): string
+    {
+        return number_format((int) $n);
+    }
+}
+
+if (!function_exists('time_ago')) {
+    function time_ago(?string $datetime): string
+    {
+        if (!$datetime) {
+            return '';
+        }
+        $ts   = strtotime($datetime);
+        $diff = time() - $ts;
+
+        if ($diff < 60) {
+            return '刚刚';
+        }
+        if ($diff < 3600) {
+            return floor($diff / 60) . ' 分钟前';
+        }
+        if ($diff < 86400) {
+            return floor($diff / 3600) . ' 小时前';
+        }
+        if ($diff < 86400 * 7) {
+            return floor($diff / 86400) . ' 天前';
+        }
+        return date('n月j日', $ts);
+    }
+}
+
+if (!function_exists('setting')) {
+    function setting(string $name, string $default = ''): string
+    {
+        static $cache = null;
+        if ($cache === null) {
+            $cache = [];
+            try {
+                foreach (Db::name('settings')->select()->toArray() as $row) {
+                    $cache[$row['name']] = $row['value'];
+                }
+            } catch (\Throwable $e) {
+                $cache = [];
+            }
+        }
+        return isset($cache[$name]) && $cache[$name] !== '' ? $cache[$name] : $default;
+    }
+}
+
+if (!function_exists('md_to_html')) {
+    /** 极简 Markdown 渲染：标题、加粗、斜体、行内代码、图片、链接、引用、列表、段落 */
+    function md_to_html(string $text): string
+    {
+        $text = str_replace(["\r\n", "\r"], "\n", trim($text));
+        if ($text === '') {
+            return '';
+        }
+
+        // 已经是 HTML（迁移内容 / 富文本）时直接输出
+        if (preg_match('#<(p|div|img|br|ul|ol|li|blockquote|h[1-6]|strong|em|a|span|pre|code)\b#i', $text)) {
+            return $text;
+        }
+        $lines   = explode("\n", $text);
+        $html    = [];
+        $inList  = false;
+        $inQuote = false;
+
+        $inline = function (string $s): string {
+            $s = htmlspecialchars($s, ENT_QUOTES, 'UTF-8');
+            $s = preg_replace('/!\[([^\]]*)\]\(([^)\s]+)\)/u', '<img src="$2" alt="$1" loading="lazy">', $s);
+            $s = preg_replace('/\[([^\]]+)\]\(([^)\s]+)\)/u', '<a href="$2" target="_blank" rel="nofollow noopener">$1</a>', $s);
+            $s = preg_replace('/\*\*([^*]+)\*\*/u', '<strong>$1</strong>', $s);
+            $s = preg_replace('/(?<!\*)\*([^*]+)\*(?!\*)/u', '<em>$1</em>', $s);
+            $s = preg_replace('/`([^`]+)`/u', '<code>$1</code>', $s);
+            return $s;
+        };
+
+        foreach ($lines as $line) {
+            $line = rtrim($line);
+            if ($line === '') {
+                if ($inList) { $html[] = '</ul>'; $inList = false; }
+                if ($inQuote) { $html[] = '</blockquote>'; $inQuote = false; }
+                continue;
+            }
+            if (preg_match('/^(#{1,4})\s+(.*)$/u', $line, $m)) {
+                if ($inList) { $html[] = '</ul>'; $inList = false; }
+                $level  = min(4, strlen($m[1]) + 1);
+                $html[] = "<h{$level}>" . $inline($m[2]) . "</h{$level}>";
+                continue;
+            }
+            if (preg_match('/^>\s?(.*)$/u', $line, $m)) {
+                if ($inList) { $html[] = '</ul>'; $inList = false; }
+                if (!$inQuote) { $html[] = '<blockquote>'; $inQuote = true; }
+                $html[] = '<p>' . $inline($m[1]) . '</p>';
+                continue;
+            }
+            if (preg_match('/^[-*]\s+(.*)$/u', $line, $m)) {
+                if ($inQuote) { $html[] = '</blockquote>'; $inQuote = false; }
+                if (!$inList) { $html[] = '<ul>'; $inList = true; }
+                $html[] = '<li>' . $inline($m[1]) . '</li>';
+                continue;
+            }
+            if (preg_match('/^\d+\.\s+(.*)$/u', $line, $m)) {
+                if ($inQuote) { $html[] = '</blockquote>'; $inQuote = false; }
+                if (!$inList) { $html[] = '<ul>'; $inList = true; }
+                $html[] = '<li>' . $inline($m[1]) . '</li>';
+                continue;
+            }
+            if ($inList) { $html[] = '</ul>'; $inList = false; }
+            if ($inQuote) { $html[] = '</blockquote>'; $inQuote = false; }
+            $html[] = '<p>' . $inline($line) . '</p>';
+        }
+        if ($inList) { $html[] = '</ul>'; }
+        if ($inQuote) { $html[] = '</blockquote>'; }
+        return implode("\n", $html);
+    }
+}
+
+if (!function_exists('flarum_to_html')) {
+    /**
+     * 把 Flarum（s9e TextFormatter）XML 内容转成标准 HTML。
+     * 支持：r / t / e / i / s / b / u / del / CODE / QUOTE / LIST / LIST-ITEM / IMG / URL / H1-6 / HR / SPOILER
+     */
+    function flarum_to_html(string $text): string
+    {
+        if (stripos($text, '<r>') === false && stripos($text, '</r>') === false
+            && !preg_match('#</?(IMG|URL|QUOTE|LIST|CODE|SPOILER|H[1-6])\b#', $text)) {
+            return $text;
+        }
+
+        // 外层包裹
+        $text = preg_replace('#^\s*<r>#i', '', $text);
+        $text = preg_replace('#</r>\s*$#i', '', $text);
+
+        // 自闭合 / 带属性标签
+        $text = preg_replace_callback('#<IMG\b([^>]*)>#i', function ($m) {
+            $attr = $m[1];
+            $src  = preg_match('#src="([^"]*)"#i', $attr, $s) ? $s[1] : '';
+            $alt  = preg_match('#alt="([^"]*)"#i', $attr, $a) ? $a[1] : '';
+            $title = preg_match('#title="([^"]*)"#i', $attr, $t) ? $t[1] : '';
+            if ($src === '') {
+                return '';
+            }
+            return '<img src="' . $src . '" alt="' . $alt . '"' . ($title ? ' title="' . $title . '"' : '') . '" loading="lazy">';
+        }, $text);
+        $text = preg_replace('#<EMOJI\b[^>]*>#i', '', $text);
+        $text = preg_replace('#</EMOJI>#i', '', $text);
+        $text = preg_replace('#<HR\b[^>]*>#i', '<hr>', $text);
+
+        // URL 标签
+        $text = preg_replace_callback('#<URL\b([^>]*)>(.*?)</URL>#is', function ($m) {
+            $url = preg_match('#url="([^"]*)"#i', $m[1], $u) ? $u[1] : '';
+            if ($url === '') {
+                return $m[2];
+            }
+            return '<a href="' . $url . '" target="_blank" rel="nofollow noopener">' . $m[2] . '</a>';
+        }, $text);
+        $text = preg_replace_callback('#<URL\b([^>]*)/>#i', function ($m) {
+            $url = preg_match('#url="([^"]*)"#i', $m[1], $u) ? $u[1] : '';
+            return $url ? '<a href="' . $url . '" target="_blank" rel="nofollow noopener">' . $url . '</a>' : '';
+        }, $text);
+
+        // 块级标签映射
+        $map = [
+            'QUOTE'     => 'blockquote',
+            'CODE'      => 'pre',
+            'LIST'      => 'ul',
+            'LIST-ITEM' => 'li',
+            'SPOILER'   => 'details',
+            'H1'        => 'h2',
+            'H2'        => 'h3',
+            'H3'        => 'h4',
+        ];
+        foreach ($map as $from => $to) {
+            $text = preg_replace('#<' . $from . '\b[^>]*>#i', '<' . $to . '>', $text);
+            $text = preg_replace('#</' . $from . '>#i', '</' . $to . '>', $text);
+        }
+
+        // 行内标签
+        $text = preg_replace('#<e\b[^>]*>#i', '<span class="fn-emoji">', $text);
+        $text = preg_replace('#</e>#i', '</span>', $text);
+        $text = preg_replace('#<t\b[^>]*>#i', '', $text);
+        $text = preg_replace('#</t>#i', '', $text);
+        $text = preg_replace('#<s\b[^>]*>#i', '<del>', $text);
+        $text = preg_replace('#</s>#i', '</del>', $text);
+        $text = preg_replace('#<i\b[^>]*>#i', '<em>', $text);
+        $text = preg_replace('#</i>#i', '</em>', $text);
+        $text = preg_replace('#<b\b[^>]*>#i', '<strong>', $text);
+        $text = preg_replace('#</b>#i', '</strong>', $text);
+
+        // 收藏/隐藏等插件标签直接去掉
+        $text = preg_replace('#</?(TOPIC|THANKS|LIKE|BEST-ANSWER|COMMENT|MENTION)\b[^>]*>#i', '', $text);
+
+        return $text;
+    }
+}
+
+if (!function_exists('flarum_mentions')) {
+    /**
+     * Flarum 的 @ 提及语法转成标准 HTML：
+     *   @"昵称"#p123 / @"昵称"#u12 / @昵称#p123
+     * 能对上本地用户时输出用户主页链接。
+     */
+    function flarum_mentions(string $text): string
+    {
+        if (strpos($text, '@') === false) {
+            return $text;
+        }
+        static $map = [];
+        return preg_replace_callback('/@"?([^"\n<>]{1,30})"?#(?:p|u)(\d+)/u', function ($m) use (&$map) {
+            $name = trim($m[1]);
+            if ($name === '') {
+                return '';
+            }
+            if (!array_key_exists($name, $map)) {
+                $uid = 0;
+                try {
+                    $uid = (int) Db::name('users')->where('nickname', $name)->value('id');
+                } catch (\Throwable $e) {
+                    $uid = 0;
+                }
+                $map[$name] = $uid;
+            }
+            $uid   = $map[$name];
+            $inner = '@' . $name;
+            return $uid > 0
+                ? '<a class="mention" href="/bbs/u/' . $uid . '">' . $inner . '</a>'
+                : '<span class="mention">' . $inner . '</span>';
+        }, $text);
+    }
+}
+
+if (!function_exists('flarum_cleanup')) {
+    /**
+     * 清理迁移残留：<e>**</e> 这类被转义的 Markdown 加粗标记、零散 ** 与空标签
+     */
+    function flarum_cleanup(string $text): string
+    {
+        // 被包在 <e>/mention 里、只剩 ** 的空壳
+        $text = preg_replace('#<e\b[^>]*>\s*\*\*\s*</e>#i', '', $text);
+        $text = preg_replace('#<span class="mention">\s*\*\*\s*</span>#i', '', $text);
+        $text = preg_replace('#<e\b[^>]*>\s*</e>#i', '', $text);
+
+        // 剩下的成对 ** 当加粗，落单的直接去掉
+        $text = preg_replace('/\*\*(?!\s)([^*<>\n]{1,200}?)\*\*/u', '<strong>$1</strong>', $text);
+        $text = str_replace('**', '', $text);
+
+        // 空的行内标签
+        $text = preg_replace('#<(span|strong|em|del|u)[^>]*>\s*</\1>#i', '', $text);
+        // 没有 <r> 包裹时残留的 Flarum 行内标签
+        $text = preg_replace('#</?e\b[^>]*>#i', '', $text);
+        $text = preg_replace('#</?t\b[^>]*>#i', '', $text);
+        $text = preg_replace('#<s\b[^>]*>#i', '<del>', $text);
+        $text = preg_replace('#</s>#i', '</del>', $text);
+        $text = preg_replace('#<i\b[^>]*>#i', '<em>', $text);
+        $text = preg_replace('#</i>#i', '</em>', $text);
+        $text = preg_replace('#<b\b[^>]*>#i', '<strong>', $text);
+        $text = preg_replace('#</b>#i', '</strong>', $text);
+        // Flarum 的 <BR> / 自作聪明的大小写
+        $text = preg_replace('#<BR\s*/?>#i', '<br>', $text);
+        return $text;
+    }
+}
+
+if (!function_exists('emoji_map')) {
+    /** 常见表情短代码 → emoji（兼容 Flarum 迁移内容） */
+    function emoji_map(): array
+    {
+        return [
+            'smile' => '😄', 'smiley' => '😃', 'grin' => '😁', 'grinning' => '😀', 'laughing' => '😆',
+            'joy' => '😂', 'rofl' => '🤣', 'sweat_smile' => '😅', 'wink' => '😉', 'blush' => '😊',
+            'innocent' => '😇', 'heart_eyes' => '😍', 'kissing_heart' => '😘', 'yum' => '😋',
+            'stuck_out_tongue' => '😛', 'stuck_out_tongue_winking_eye' => '😜', 'sunglasses' => '😎',
+            'smirk' => '😏', 'unamused' => '😒', 'disappointed' => '😞', 'cry' => '😢', 'sob' => '😭',
+            'angry' => '😠', 'rage' => '😡', 'scream' => '😱', 'fearful' => '😨', 'thinking' => '🤔',
+            'flushed' => '😳', 'sleeping' => '😴', 'mask' => '😷', 'sunglass' => '😎',
+            'thumbsup' => '👍', '+1' => '👍', 'thumbsdown' => '👎', '-1' => '👎', 'ok_hand' => '👌',
+            'clap' => '👏', 'pray' => '🙏', 'muscle' => '💪', 'wave' => '👋', 'point_right' => '👉',
+            'point_left' => '👈', 'point_up' => '☝️', 'point_down' => '👇', 'v' => '✌️', 'metal' => '🤘',
+            'heart' => '❤️', 'broken_heart' => '💔', 'two_hearts' => '💕', 'sparkling_heart' => '💖',
+            'kiss' => '💋', 'fire' => '🔥', 'star' => '⭐', 'star2' => '🌟', 'sparkles' => '✨',
+            'zap' => '⚡', 'boom' => '💥', 'tada' => '🎉', 'gift' => '🎁', 'trophy' => '🏆',
+            '100' => '💯', 'rocket' => '🚀', 'eyes' => '👀', 'ok' => '🆗', 'x' => '❌',
+            'warning' => '⚠️', 'question' => '❓', 'exclamation' => '❗', 'bulb' => '💡',
+            'camera' => '📷', 'beer' => '🍺', 'coffee' => '☕', 'rose' => '🌹', 'sunny' => '☀️',
+            'moon' => '🌙', 'cat' => '🐱', 'dog' => '🐶',
+        ];
+    }
+}
+
+if (!function_exists('emoji_render')) {
+    /**
+     * 表情处理：
+     * 1) Flarum 的 <e>:smile:</e>、裸 :smile: 短代码 → emoji
+     * 2) 破损的代理对实体（&#55357;&#56832;）→ 正确的码点
+     * 3) 已经是 emoji 字符或 &#128xxx; 实体的内容原样保留
+     */
+    function emoji_render(string $text): string
+    {
+        $map = emoji_map();
+
+        // <e>:smile:</e> / <e>smile</e>
+        $text = preg_replace_callback('#<e\b[^>]*>\s*:?([a-zA-Z0-9_+\-]{1,40}):?\s*</e>#u', function ($m) use ($map) {
+            $key = strtolower($m[1]);
+
+            return $map[$key] ?? $m[0];
+        }, $text);
+
+        // 裸短代码 :smile:（避免误伤 10:30 这类时间）
+        $text = preg_replace_callback('/:([a-zA-Z][a-zA-Z0-9_+\-]{1,30}):/u', function ($m) use ($map) {
+            $key = strtolower($m[1]);
+
+            return $map[$key] ?? $m[0];
+        }, $text);
+
+        // 代理对实体合并成正常码点
+        $text = preg_replace_callback('/&#(\d{5});&#(\d{5});/u', function ($m) {
+            $hi = (int) $m[1];
+            $lo = (int) $m[2];
+            if ($hi >= 55296 && $hi <= 56319 && $lo >= 56320 && $lo <= 57343) {
+                $cp = (($hi - 55296) << 10) + ($lo - 56320) + 0x10000;
+
+                return mb_chr($cp, 'UTF-8');
+            }
+
+            return $m[0];
+        }, $text);
+
+        return $text;
+    }
+}
+
+if (!function_exists('json_body')) {
+    /**
+     * Flarum 迁移遗留：正文被存成了 JSON（字符串数组 / 元数据对象）。
+     * 返回段落数组；非 JSON 返回 null；JSON 里没有任何文字时返回空数组。
+     */
+    function json_body(string $raw): ?array
+    {
+        $s = trim($raw);
+        if ($s === '' || ($s[0] !== '[' && $s[0] !== '{')) {
+            return null;
+        }
+        $data = json_decode($s, true);
+        if (json_last_error() !== JSON_ERROR_NONE || !is_array($data)) {
+            return null;
+        }
+        $parts = [];
+        $walk = function ($v) use (&$walk, &$parts) {
+            if (is_string($v)) {
+                $t = trim($v);
+                if ($t !== '') {
+                    $parts[] = $t;
+                }
+            } elseif (is_array($v)) {
+                foreach ($v as $x) {
+                    $walk($x);
+                }
+            }
+        };
+        $walk($data);
+
+        return $parts;
+    }
+}
+
+if (!function_exists('render_content')) {
+    /**
+     * 统一正文渲染：兼容 Flarum XML、WordPress 区块标签与普通 HTML / Markdown。
+     */
+    function render_content(string $content): string
+    {
+        $c = str_replace(["\r\n", "\r"], "\n", trim($content));
+        if ($c === '') {
+            return '';
+        }
+
+        // Flarum 遗留 JSON 正文（["...\u963f..."] 这类）先还原成文本
+        $json = json_body($c);
+        if ($json !== null) {
+            if (!$json) {
+                // 只剩 {"sticky":true} / [[4],[5]] 这类系统标记，没有正文
+                return '<p class="r-text-empty">（这条内容在旧站里只有系统标记，没有正文）</p>';
+            }
+            $c = implode("\n\n", $json);
+        }
+
+        // Flarum 遗留标签
+        $c = flarum_to_html($c);
+        // 表情短代码 / 破损实体
+        $c = emoji_render($c);
+        // @ 提及（有些内容没有 <r> 包裹，所以放在这里统一处理）
+        $c = flarum_mentions($c);
+        // 迁移残留清理
+        $c = flarum_cleanup($c);
+
+        // WordPress 区块注释与类名
+        $c = preg_replace('/<!--\s*\/?wp:.*?-->/s', '', $c);
+        $c = preg_replace('/<!--more-->/i', '', $c);
+        $c = str_replace(['has-drop-cap', 'is-style-default'], '', $c);
+
+        // 已知标签白名单外的标签一律剥离（保留 img/a/iframe/video 等）
+        $allowed = 'p|div|span|br|hr|img|a|strong|b|em|i|u|s|del|ins|mark|sub|sup|blockquote|'
+            . 'ul|ol|li|h[1-6]|pre|code|figure|figcaption|table|thead|tbody|tr|td|th|caption|'
+            . 'iframe|video|audio|source|details|summary|small|big|center|img';
+        $c = preg_replace('#<(?!/?(' . $allowed . ')\b)(/?)([a-zA-Z][a-zA-Z0-9-]*)([^>]*)>#', '', $c);
+
+        // 兜底：如果没有块级标签，就按 Markdown / 纯文本处理
+        if (!preg_match('#<(p|div|br|img|ul|ol|li|blockquote|h[1-6]|figure|table|iframe|pre)\b#i', $c)) {
+            return md_to_html($c);
+        }
+
+        return $c;
+    }
+}
+
+if (!function_exists('report_pending')) {
+    /** 待处理举报数量（后台菜单角标用） */
+    function report_pending(): int
+    {
+        static $n = null;
+        if ($n !== null) {
+            return $n;
+        }
+        try {
+            $n = (int) Db::name('reports')->where('status', 0)->count();
+        } catch (\Throwable $e) {
+            $n = 0;
+        }
+        return $n;
+    }
+}
+
+if (!function_exists('csrf_token')) {
+    function csrf_token(): string
+    {
+        $token = session('_csrf');
+        if (!$token) {
+            $token = bin2hex(random_bytes(16));
+            session('_csrf', $token);
+        }
+        return $token;
+    }
+}
+
+/* ---------------- @ 提及与通知 ---------------- */
+
+if (!function_exists('mention_uids')) {
+    /** 从正文 HTML 里取出被 @ 的用户 id（mention 链接 + Flarum 的 #u 语法） */
+    function mention_uids(string $html): array
+    {
+        $ids = [];
+        if (preg_match_all('#<a[^>]+href="[^"]*?/bbs/u/(\d+)"#u', $html, $m)) {
+            $ids = array_map('intval', $m[1]);
+        }
+        if (preg_match_all('~@"?[^"\n<>]{1,30}"?#u(\d+)~u', $html, $m2)) {
+            $ids = array_merge($ids, array_map('intval', $m2[1]));
+        }
+
+        return array_values(array_unique(array_filter($ids)));
+    }
+}
+
+if (!function_exists('notification_add')) {
+    function notification_add(int $toUid, int $actorId, string $type, array $data = []): void
+    {
+        if ($toUid <= 0 || $toUid === $actorId) {
+            return;
+        }
+        try {
+            $exists = Db::name('notifications')->where('user_id', $toUid)->where('actor_id', $actorId)
+                ->where('type', $type)->where('url', (string) ($data['url'] ?? ''))
+                ->where('created_at', date('Y-m-d H:i:s'))->count();
+            if ($exists) {
+                return;
+            }
+            Db::name('notifications')->insert([
+                'user_id'    => $toUid,
+                'actor_id'   => $actorId,
+                'type'       => $type,
+                'topic_id'   => (int) ($data['topic_id'] ?? 0),
+                'reply_id'   => (int) ($data['reply_id'] ?? 0),
+                'article_id' => (int) ($data['article_id'] ?? 0),
+                'excerpt'    => mb_substr((string) ($data['excerpt'] ?? ''), 0, 120),
+                'url'        => (string) ($data['url'] ?? ''),
+                'is_read'    => 0,
+                'created_at' => date('Y-m-d H:i:s'),
+            ]);
+        } catch (\Throwable $e) {
+            // 通知失败不影响主流程
+        }
+    }
+}
+
+if (!function_exists('notify_mentions')) {
+    /** 正文里的 @ 通知；返回被提及的用户 id */
+    function notify_mentions(int $actorId, string $html, array $data = []): array
+    {
+        $uids = mention_uids($html);
+        foreach ($uids as $uid) {
+            notification_add($uid, $actorId, 'mention', $data);
+        }
+
+        return $uids;
+    }
+}
+
+if (!function_exists('recent_touch')) {
+    /** 记录「我和某人有过互动」，用于 @ 时的候选列表 */
+    function recent_touch(int $meId, int $targetId, string $kind = 'visit'): void
+    {
+        if ($meId <= 0 || $targetId <= 0 || $meId === $targetId) {
+            return;
+        }
+        try {
+            $row = Db::name('user_recent')->where('user_id', $meId)->where('target_id', $targetId)->find();
+            if ($row) {
+                Db::name('user_recent')->where('id', $row['id'])->update([
+                    'kind'       => $kind,
+                    'updated_at' => date('Y-m-d H:i:s'),
+                ]);
+            } else {
+                Db::name('user_recent')->insert([
+                    'user_id'    => $meId,
+                    'target_id'  => $targetId,
+                    'kind'       => $kind,
+                    'updated_at' => date('Y-m-d H:i:s'),
+                ]);
+            }
+        } catch (\Throwable $e) {
+        }
+    }
+}
+
+if (!function_exists('mention_recent_users')) {
+    /** @ 候选：最近互动过的人 + 我最近回复过的楼层作者 */
+    function mention_recent_users(int $meId, int $limit = 8): array
+    {
+        if ($meId <= 0) {
+            return [];
+        }
+        $rows = [];
+        try {
+            $rows = Db::name('user_recent')->alias('r')->leftJoin('users u', 'u.id = r.target_id')
+                ->field('u.id,u.nickname,u.avatar,u.bio')
+                ->where('r.user_id', $meId)->where('u.status', 1)
+                ->order('r.updated_at desc')->limit($limit)->select()->toArray();
+        } catch (\Throwable $e) {
+            $rows = [];
+        }
+        if (count($rows) >= $limit) {
+            return $rows;
+        }
+
+        // 兜底：我回复过的楼层 / 主题的作者
+        try {
+            $seen = array_column($rows, 'id');
+            $extra = Db::name('replies')->alias('r')
+                ->leftJoin('users u', 'u.id = r.user_id')
+                ->field('u.id,u.nickname,u.avatar,u.bio')
+                ->where('r.status', 1)->where('u.status', 1)
+                ->whereIn('r.topic_id', function ($q) use ($meId) {
+                    $q->name('replies')->where('user_id', $meId)->field('topic_id');
+                })
+                ->where('u.id', '<>', $meId)
+                ->group('u.id')->order('MAX(r.id) desc')->limit($limit)->select()->toArray();
+            foreach ($extra as $e) {
+                if (in_array($e['id'], $seen, true)) {
+                    continue;
+                }
+                $rows[] = $e;
+                if (count($rows) >= $limit) {
+                    break;
+                }
+            }
+        } catch (\Throwable $ex) {
+        }
+
+        return array_slice($rows, 0, $limit);
+    }
+}
+
+if (!function_exists('unread_notifications')) {
+    function unread_notifications(int $meId): int
+    {
+        if ($meId <= 0) {
+            return 0;
+        }
+        try {
+            return (int) Db::name('notifications')->where('user_id', $meId)->where('is_read', 0)->count();
+        } catch (\Throwable $e) {
+            return 0;
+        }
+    }
+}
+
+if (!function_exists('csrf_field')) {
+    function csrf_field(): string
+    {
+        return '<input type="hidden" name="_token" value="' . e(csrf_token()) . '">';
+    }
+}
+
+if (!function_exists('pager')) {
+    /** 统一分页条，$base 为不含 page 参数的 URL */
+    function pager(int $page, int $total, int $per, string $base): string
+    {
+        $pages = max(1, (int) ceil($total / max(1, $per)));
+        if ($pages <= 1) {
+            return '';
+        }
+        $page = max(1, min($page, $pages));
+        $sep  = str_contains($base, '?') ? '&' : '?';
+        $link = fn(int $p): string => e($base . $sep . 'page=' . $p);
+
+        $html = '<nav class="pager">';
+        if ($page > 1) {
+            $html .= '<a class="pg" href="' . $link($page - 1) . '">上一页</a>';
+        }
+
+        $start = max(1, $page - 2);
+        $end   = min($pages, $page + 2);
+
+        if ($start > 1) {
+            $html .= '<a class="pg" href="' . $link(1) . '">1</a>';
+            if ($start > 2) {
+                $html .= '<span class="pg-dots">…</span>';
+            }
+        }
+        for ($i = $start; $i <= $end; $i++) {
+            $html .= $i === $page
+                ? '<span class="pg is-active">' . $i . '</span>'
+                : '<a class="pg" href="' . $link($i) . '">' . $i . '</a>';
+        }
+        if ($end < $pages) {
+            if ($end < $pages - 1) {
+                $html .= '<span class="pg-dots">…</span>';
+            }
+            $html .= '<a class="pg" href="' . $link($pages) . '">' . $pages . '</a>';
+        }
+        if ($page < $pages) {
+            $html .= '<a class="pg" href="' . $link($page + 1) . '">下一页</a>';
+        }
+
+        return $html . '</nav>';
+    }
+}
+
+if (!function_exists('icon')) {
+    /** 内联 SVG 图标（feather 风格，stroke 使用 currentColor） */
+    function icon(string $name, string $class = ''): string
+    {
+        static $paths = [
+            'home'      => '<path d="M3 9.5 12 3l9 6.5V21H3z"/><path d="M9 21v-7h6v7"/>',
+            'user'      => '<circle cx="12" cy="8" r="4"/><path d="M4 21c0-4 3.6-6 8-6s8 2 8 6"/>',
+            'users'     => '<circle cx="9" cy="8" r="3.6"/><path d="M2.5 20c0-3.4 3-5.2 6.5-5.2s6.5 1.8 6.5 5.2"/><path d="M17 5.2a3.6 3.6 0 0 1 0 6.9"/><path d="M18 20c0-2.6-.7-4-2-5"/>',
+            'search'    => '<circle cx="11" cy="11" r="7"/><path d="m20 20-3.6-3.6"/>',
+            'chat'      => '<path d="M21 12a8 8 0 0 1-11.6 7.1L4 21l1.9-5.4A8 8 0 1 1 21 12z"/>',
+            'heart'     => '<path d="M12 20s-7-4.4-7-9.3A4 4 0 0 1 12 8a4 4 0 0 1 7 2.7C19 15.6 12 20 12 20z"/>',
+            'shield'    => '<path d="M12 3l7 3v5.5c0 4.3-3 7.6-7 9.5-4-1.9-7-5.2-7-9.5V6z"/>',
+            'compass'   => '<circle cx="12" cy="12" r="9"/><path d="m15.5 8.5-2 5-5 2 2-5z"/>',
+            'tag'       => '<path d="M20.6 12.6 12 21l-9-9 8.4-8.6H20v8.2z"/><circle cx="16.5" cy="7.5" r="1.3"/>',
+            'grid'      => '<rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/>',
+            'edit'      => '<path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z"/>',
+            'login'     => '<path d="M15 3h4a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-4"/><path d="M10 17l5-5-5-5"/><path d="M15 12H3"/>',
+            'settings'  => '<circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.9l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-2.9 1.2 2 2 0 1 1-4 0 1.7 1.7 0 0 0-2.9-1.2l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1A1.7 1.7 0 0 0 3 15a2 2 0 1 1 0-4 1.7 1.7 0 0 0 1.5-2.9l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1A1.7 1.7 0 0 0 10 4a2 2 0 1 1 4 0 1.7 1.7 0 0 0 2.9 1.5l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1A1.7 1.7 0 0 0 21 11a2 2 0 1 1 0 4z"/>',
+            'eye'       => '<path d="M2 12s3.6-6.5 10-6.5S22 12 22 12s-3.6 6.5-10 6.5S2 12 2 12z"/><circle cx="12" cy="12" r="2.6"/>',
+            'clock'     => '<circle cx="12" cy="12" r="9"/><path d="M12 7.5V12l3 2"/>',
+            'reply'     => '<path d="M9 17l-5-5 5-5"/><path d="M4 12h9a6 6 0 0 1 6 6v1"/>',
+            'check'     => '<circle cx="12" cy="12" r="9"/><path d="m8.5 12.2 2.4 2.4 4.6-5"/>',
+            'help'      => '<circle cx="12" cy="12" r="9"/><path d="M9.6 9.2A2.5 2.5 0 0 1 14.5 10c0 1.7-2.5 2-2.5 3.6"/><circle cx="12" cy="17" r=".6" fill="currentColor"/>',
+            'image'     => '<rect x="3" y="4" width="18" height="16" rx="2"/><circle cx="8.5" cy="9.5" r="1.6"/><path d="m4 17 5-4 4 3 3-2 4 3"/>',
+            'flask'     => '<path d="M9 3h6"/><path d="M10 3v6l-5.5 9A2 2 0 0 0 6.2 21h11.6a2 2 0 0 0 1.7-3L14 9V3"/><path d="M7.5 15h9"/>',
+            'camera'    => '<path d="M4 8h3l1.5-2h7L17 8h3a1 1 0 0 1 1 1v9a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V9a1 1 0 0 1 1-1z"/><circle cx="12" cy="13" r="3.4"/>',
+            'list'      => '<path d="M8 6h13M8 12h13M8 18h13"/><path d="M3.5 6h.01M3.5 12h.01M3.5 18h.01"/>',
+            'file'      => '<path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5"/>',
+            'arrow-up'  => '<path d="M12 19V5"/><path d="m5 12 7-7 7 7"/>',
+            'arrow-down'=> '<path d="M12 5v14"/><path d="m19 12-7 7-7-7"/>',
+            'calendar'  => '<rect x="3" y="5" width="18" height="16" rx="2"/><path d="M8 3v4M16 3v4M3 10h18"/>',
+            'share'     => '<circle cx="18" cy="5" r="2.6"/><circle cx="6" cy="12" r="2.6"/><circle cx="18" cy="19" r="2.6"/><path d="m8.4 10.8 7.2-4.2M8.4 13.2l7.2 4.2"/>',
+            'thumb'     => '<path d="M7 21V10l5-7 1.5 1a2 2 0 0 1 .6 2.3L13 10h5.5a2 2 0 0 1 2 2.2l-1 6A2.5 2.5 0 0 1 17 21z"/><rect x="2" y="10" width="4" height="11" rx="1"/>',
+            'plus'      => '<path d="M12 5v14M5 12h14"/>',
+            'bell'      => '<path d="M18 15V10a6 6 0 1 0-12 0v5l-1.6 2.6A.8.8 0 0 0 5 19h14a.8.8 0 0 0 .6-1.4z"/><path d="M10 22h4"/>',
+            'minus'     => '<path d="M5 12h14"/>',
+        ];
+        $d = $paths[$name] ?? '';
+        return '<svg class="ico ' . $class . '" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' . $d . '</svg>';
+    }
+}
+
+if (!function_exists('board_icon')) {
+    /** 版块图标名映射 */
+    function board_icon(string $slug): string
+    {
+        $map = [
+            'explore-dev'       => 'flask',
+            'qa-discuss'        => 'help',
+            'dev-case'          => 'check',
+            'gallery'           => 'image',
+            'exploratorychats'  => 'chat',
+        ];
+        return $map[strtolower($slug)] ?? 'chat';
+    }
+}
+
+if (!function_exists('widgets')) {
+    /** 读取指定区域启用的小工具（带解析后的 config） */
+    function widgets(string $area = 'sidebar'): array
+    {
+        static $cache = [];
+        if (isset($cache[$area])) {
+            return $cache[$area];
+        }
+        try {
+            $rows = Db::name('widgets')->where('area', $area)->where('status', 1)
+                ->order('sort asc,id asc')->select()->toArray();
+        } catch (\Throwable $e) {
+            return $cache[$area] = [];
+        }
+        foreach ($rows as &$row) {
+            $row['config'] = json_decode((string) $row['config'], true) ?: [];
+        }
+        unset($row);
+        return $cache[$area] = $rows;
+    }
+}
+
+if (!function_exists('widget_types')) {
+    /** 可用的小工具类型 */
+    function widget_types(): array
+    {
+        return [
+            'search'   => '搜索框',
+            'hot'      => '热门文章',
+            'latest'   => '最新文章',
+            'comments' => '最新评论',
+            'category' => '文章分类',
+            'tags'     => '标签云',
+            'forum'    => '论坛新帖',
+            'text'     => '自定义文本',
+            'links'    => '自定义链接',
+        ];
+    }
+}
+
+if (!function_exists('widget_cat_options')) {
+    /** 小工具分类下拉选项 */
+    function widget_cat_options(): array
+    {
+        $opts = ['0' => '全部分类'];
+        foreach (Db::name('categories')->order('sort asc,id asc')->field('id,name')->select()->toArray() as $c) {
+            $opts[(string) $c['id']] = $c['name'];
+        }
+        return $opts;
+    }
+}
+
+if (!function_exists('widget_board_options')) {
+    /** 小工具版块下拉选项 */
+    function widget_board_options(): array
+    {
+        $opts = ['0' => '全部版块'];
+        foreach (Db::name('boards')->order('sort asc,id asc')->field('id,name')->select()->toArray() as $b) {
+            $opts[(string) $b['id']] = $b['name'];
+        }
+        return $opts;
+    }
+}
+
+if (!function_exists('widget_fields')) {
+    /**
+     * 每种小工具可配置的字段（后台表单与保存校验共用一份定义）
+     */
+    function widget_fields(string $type): array
+    {
+        $limit = ['key' => 'limit', 'label' => '显示条数', 'type' => 'number', 'default' => 6, 'min' => 1, 'max' => 30];
+
+        switch ($type) {
+            case 'search':
+                return [
+                    ['key' => 'placeholder', 'label' => '输入框提示语', 'type' => 'text', 'default' => '搜索文章与帖子', 'max' => 40],
+                    ['key' => 'target', 'label' => '搜索范围', 'type' => 'select', 'default' => 'both', 'options' => [
+                        'post'  => '只搜博客文章',
+                        'forum' => '只搜论坛帖子',
+                        'both'  => '博客 + 论坛（混合，带标记）',
+                    ]],
+                ];
+
+            case 'hot':
+                return [
+                    $limit,
+                    ['key' => 'orderby', 'label' => '排序依据', 'type' => 'select', 'default' => 'views', 'options' => ['views' => '阅读量最多', 'comments' => '评论最多', 'id' => '发布时间最新']],
+                    ['key' => 'category_id', 'label' => '限定分类', 'type' => 'select', 'default' => '0', 'options' => widget_cat_options()],
+                    ['key' => 'show_cover', 'label' => '显示缩略图', 'type' => 'checkbox', 'default' => 1],
+                    ['key' => 'show_views', 'label' => '显示阅读数', 'type' => 'checkbox', 'default' => 1],
+                ];
+
+            case 'latest':
+                return [
+                    $limit,
+                    ['key' => 'category_id', 'label' => '限定分类', 'type' => 'select', 'default' => '0', 'options' => widget_cat_options()],
+                    ['key' => 'show_date', 'label' => '显示发布日期', 'type' => 'checkbox', 'default' => 1],
+                ];
+
+            case 'comments':
+                return [
+                    $limit,
+                    ['key' => 'show_article', 'label' => '显示所属文章', 'type' => 'checkbox', 'default' => 1],
+                ];
+
+            case 'category':
+                return [
+                    $limit,
+                    ['key' => 'show_count', 'label' => '显示文章数', 'type' => 'checkbox', 'default' => 1],
+                    ['key' => 'only_active', 'label' => '只显示有文章的分类', 'type' => 'checkbox', 'default' => 0],
+                ];
+
+            case 'tags':
+                return [
+                    $limit,
+                    ['key' => 'orderby', 'label' => '排序依据', 'type' => 'select', 'default' => 'id', 'options' => ['id' => '创建顺序', 'count' => '使用最多', 'rand' => '随机']],
+                    ['key' => 'show_count', 'label' => '显示使用次数', 'type' => 'checkbox', 'default' => 1],
+                ];
+
+            case 'forum':
+                return [
+                    $limit,
+                    ['key' => 'board_id', 'label' => '限定版块', 'type' => 'select', 'default' => '0', 'options' => widget_board_options()],
+                    ['key' => 'show_board', 'label' => '显示版块名', 'type' => 'checkbox', 'default' => 1],
+                ];
+
+            case 'links':
+                return [
+                    ['key' => 'text', 'label' => '链接列表', 'type' => 'textarea', 'default' => '', 'rows' => 4, 'hint' => '每行一条，格式：名称|链接'],
+                    ['key' => 'newtab', 'label' => '在新窗口打开', 'type' => 'checkbox', 'default' => 1],
+                ];
+
+            case 'text':
+            default:
+                return [
+                    ['key' => 'text', 'label' => '文本内容', 'type' => 'textarea', 'default' => '', 'rows' => 5, 'hint' => '支持换行，不能写 HTML'],
+                ];
+        }
+    }
+}
+
+if (!function_exists('widget_cfg')) {
+    /** 取某个字段的实际值（缺失时回落默认值） */
+    function widget_cfg(array $cfg, array $field)
+    {
+        if (array_key_exists($field['key'], $cfg) && $cfg[$field['key']] !== '' && $cfg[$field['key']] !== null) {
+            return $cfg[$field['key']];
+        }
+        return $field['default'] ?? '';
+    }
+}
+
+if (!function_exists('render_widget')) {
+    /** 渲染单个小工具为 HTML */
+    function render_widget(array $w): string
+    {
+        $type   = $w['type'];
+        $cfg    = $w['config'] ?? [];
+        $limit  = max(1, (int) ($cfg['limit'] ?? 6));
+        $title  = (string) $w['title'];
+        $body   = '';
+
+        $head = $title !== ''
+            ? '<h3 class="card-title"><span>' . e($title) . '</span></h3>'
+            : '';
+
+        switch ($type) {
+            case 'search':
+                $ph  = (string) ($cfg['placeholder'] ?? '搜索文章与帖子');
+                $tgt = (string) ($cfg['target'] ?? 'both');
+                if (!in_array($tgt, ['post', 'forum', 'both'], true)) {
+                    $tgt = 'both';
+                }
+                if ($tgt === 'forum') {
+                    $act = '/bbs/search';
+                    $nm  = 'kw';
+                } else {
+                    $act = '/search';
+                    $nm  = 'q';
+                }
+                $val = (string) request()->param($nm, '');
+                $body = '<form class="widget-search" action="' . $act . '" method="get">'
+                    . ($tgt === 'post' ? '<input type="hidden" name="scope" value="post">' : '')
+                    . '<input type="search" name="' . $nm . '" placeholder="' . e($ph) . '" value="' . e($val) . '">'
+                    . '<button type="submit">' . icon('search') . '</button></form>';
+                $head = '';
+                break;
+
+            case 'hot':
+                $orderby = (string) ($cfg['orderby'] ?? 'views');
+                $query   = Db::name('articles')->where('status', 1);
+                if ((int) ($cfg['category_id'] ?? 0) > 0) {
+                    $query->where('category_id', (int) $cfg['category_id']);
+                }
+                if ($orderby === 'comments') {
+                    $query->order('comments desc,id desc');
+                } elseif ($orderby === 'id') {
+                    $query->order('id desc');
+                } else {
+                    $query->order('views desc,id desc');
+                }
+                $rows = $query->limit($limit)->select()->toArray();
+                $showCover = (int) ($cfg['show_cover'] ?? 1) === 1;
+                $showViews = (int) ($cfg['show_views'] ?? 1) === 1;
+                $body = '<ul class="rank-list">';
+                foreach ($rows as $r) {
+                    $body .= '<li>';
+                    if ($showCover && !empty($r['cover'])) {
+                        $body .= '<img class="thumb-mini" src="' . e($r['cover']) . '" alt="" loading="lazy">';
+                    }
+                    $body .= '<div style="min-width:0;">'
+                        . '<a class="t" href="/archives/' . (int) $r['id'] . '">' . e($r['title']) . '</a>';
+                    if ($showViews) {
+                        $body .= '<div class="views">' . fmt_num($r['views']) . '次阅读 · ' . e(substr((string) $r['created_at'], 5, 5)) . '</div>';
+                    }
+                    $body .= '</div></li>';
+                }
+                $body .= '</ul>';
+                break;
+
+            case 'latest':
+                $query = Db::name('articles')->where('status', 1);
+                if ((int) ($cfg['category_id'] ?? 0) > 0) {
+                    $query->where('category_id', (int) $cfg['category_id']);
+                }
+                $rows     = $query->order('id desc')->limit($limit)->select()->toArray();
+                $showDate = (int) ($cfg['show_date'] ?? 1) === 1;
+                $body = '<ul class="widget-links">';
+                foreach ($rows as $r) {
+                    $body .= '<li><a href="/archives/' . (int) $r['id'] . '">' . e($r['title']) . '</a>';
+                    if ($showDate) {
+                        $body .= '<span>' . e(substr((string) $r['created_at'], 0, 10)) . '</span>';
+                    }
+                    $body .= '</li>';
+                }
+                $body .= '</ul>';
+                break;
+
+            case 'comments':
+                $rows = Db::name('comments')->alias('c')
+                    ->leftJoin('users u', 'u.id = c.user_id')
+                    ->leftJoin('articles a', 'a.id = c.article_id')
+                    ->field('c.*,u.nickname,u.avatar,a.title as article_title')
+                    ->where('c.status', 1)->order('c.id desc')->limit($limit)->select()->toArray();
+                $showArticle = (int) ($cfg['show_article'] ?? 1) === 1;
+                $body = '';
+                foreach ($rows as $r) {
+                    $body .= '<div class="mini-post"><a href="/archives/' . (int) $r['article_id'] . '#comments">'
+                        . '<span class="t"><b class="mini-name">' . e($r['nickname'] ?: '匿名') . '</b>：'
+                        . e(excerpt_of((string) $r['content'], 26)) . '</span>';
+                    if ($showArticle) {
+                        $body .= '<span class="m">' . e(excerpt_of((string) $r['article_title'], 18)) . '</span>';
+                    }
+                    $body .= '</a></div>';
+                }
+                if ($rows === []) {
+                    $body = '<div class="mini-post"><span class="m">暂无评论</span></div>';
+                }
+                break;
+
+            case 'category':
+                $rows      = Db::name('categories')->order('sort asc,id asc')->limit($limit)->select()->toArray();
+                $showCount = (int) ($cfg['show_count'] ?? 1) === 1;
+                $onlyActive = (int) ($cfg['only_active'] ?? 0) === 1;
+                $body = '<ul class="cat-list">';
+                foreach ($rows as $r) {
+                    $count = Db::name('articles')->where('category_id', $r['id'])->where('status', 1)->count();
+                    if ($onlyActive && $count < 1) {
+                        continue;
+                    }
+                    $body .= '<li><a href="/archives/category/' . e($r['slug']) . '">' . e($r['name']) . '</a>';
+                    if ($showCount) {
+                        $body .= '<small>' . (int) $count . ' 篇</small>';
+                    }
+                    $body .= '</li>';
+                }
+                $body .= '</ul>';
+                break;
+
+            case 'tags':
+                $orderby = (string) ($cfg['orderby'] ?? 'id');
+                $showCount = (int) ($cfg['show_count'] ?? 1) === 1;
+                if ($orderby === 'count') {
+                    $rows = Db::name('tags')->alias('t')
+                        ->field('t.*,COUNT(tt.id) as use_count')
+                        ->leftJoin('topic_tags tt', 'tt.tag_id = t.id')
+                        ->group('t.id')->order('use_count desc,t.id asc')->limit($limit)->select()->toArray();
+                } elseif ($orderby === 'rand') {
+                    $rows = Db::name('tags')->orderRaw('RAND()')->limit($limit)->select()->toArray();
+                } else {
+                    $rows = Db::name('tags')->order('id asc')->limit($limit)->select()->toArray();
+                }
+                $body = '<div class="widget-tags">';
+                foreach ($rows as $r) {
+                    $count = isset($r['use_count']) ? (int) $r['use_count'] : Db::name('topic_tags')->where('tag_id', $r['id'])->count();
+                    $body .= '<a class="tag-item" href="/bbs/tag/' . e($r['slug']) . '">' . e($r['name']);
+                    if ($showCount) {
+                        $body .= '<i>' . (int) $count . '</i>';
+                    }
+                    $body .= '</a>';
+                }
+                $body .= '</div>';
+                break;
+
+            case 'forum':
+                $query = Db::name('topics')->alias('t')
+                    ->leftJoin('boards b', 'b.id = t.board_id')
+                    ->field('t.id,t.title,t.replies,t.created_at,b.name as board_name,b.color as board_color')
+                    ->where('t.status', 1);
+                if ((int) ($cfg['board_id'] ?? 0) > 0) {
+                    $query->where('t.board_id', (int) $cfg['board_id']);
+                }
+                $rows = $query->order('t.id desc')->limit($limit)->select()->toArray();
+                $showBoard = (int) ($cfg['show_board'] ?? 1) === 1;
+                $body = '';
+                foreach ($rows as $r) {
+                    $body .= '<div class="mini-post"><a href="/bbs/d/' . (int) $r['id'] . '">'
+                        . '<span class="t">' . e($r['title']) . '</span>';
+                    if ($showBoard) {
+                        $body .= '<span class="m"><em class="dot" style="background:' . e($r['board_color']) . '"></em>'
+                            . e($r['board_name']) . ' · ' . (int) $r['replies'] . ' 回复</span>';
+                    }
+                    $body .= '</a></div>';
+                }
+                if ($rows === []) {
+                    $body = '<div class="mini-post"><span class="m">论坛还没有主题</span></div>';
+                }
+                break;
+
+            case 'links':
+                $lines  = preg_split('/\r\n|\r|\n/', (string) ($cfg['text'] ?? ''));
+                $newtab = (int) ($cfg['newtab'] ?? 1) === 1 ? ' target="_blank" rel="noopener"' : '';
+                $body = '<ul class="widget-links">';
+                foreach ($lines as $line) {
+                    $line = trim($line);
+                    if ($line === '') {
+                        continue;
+                    }
+                    $parts = preg_split('/\s*[|｜]\s*/u', $line);
+                    $name  = $parts[0];
+                    $url   = $parts[1] ?? '#';
+                    $body .= '<li><a href="' . e($url) . '"' . $newtab . '>' . e($name) . '</a></li>';
+                }
+                $body .= '</ul>';
+                break;
+
+            case 'text':
+            default:
+                $body = '<div class="widget-text">' . nl2br(e((string) ($cfg['text'] ?? ''))) . '</div>';
+                break;
+        }
+
+        $cls = 'card widget widget-' . $type . (empty($cfg['hide_mobile']) ? '' : ' hide-mobile');
+
+        return '<div class="' . e($cls) . '">' . $head . $body . '</div>';
+    }
+}
+
+if (!function_exists('render_widgets')) {
+    /** 渲染整个区域 */
+    function render_widgets(string $area = 'sidebar'): string
+    {
+        $html = '';
+        foreach (widgets($area) as $w) {
+            $html .= render_widget($w);
+        }
+        return $html;
+    }
+}
+
+if (!function_exists('has_widgets')) {
+    /** 某个位置是否配置了可见的小工具（用于决定是否渲染侧栏） */
+    function has_widgets(string $area = 'sidebar'): bool
+    {
+        return count(widgets($area)) > 0;
+    }
+}
+
+if (!function_exists('nav_active')) {
+    /**
+     * 判断导航项是否处于当前页面（用于高亮）
+     * - 精确命中路径直接激活
+     * - 首页 "/" 在文章列表、文章详情、翻页时也激活
+     * - 其它项按路径前缀激活（如 /bbs、/user、/admin）
+     */
+    function nav_active(string $url): bool
+    {
+        $path = (string) parse_url((string) request()->url(), PHP_URL_PATH);
+        $path = '/' . trim($path, '/');
+        if ($path === '//') {
+            $path = '/';
+        }
+
+        $target = (string) parse_url($url, PHP_URL_PATH);
+        $target = '/' . trim($target, '/');
+        if ($target === '//' || $target === '') {
+            $target = '/';
+        }
+        if ($target === $path) {
+            return true;
+        }
+
+        // 首页：文章详情 /archives/123、翻页 /page/2、搜索 /search、标签页
+        if ($target === '/') {
+            return $path === '/'
+                || preg_match('#^/(archives/\d+|page/\d+|search|tag)(/|$)#', $path) === 1;
+        }
+
+        // 分类页：/archives/category/slug 精确命中，其翻页仍在同一路径
+        if (strpos($target, '/archives/category/') === 0) {
+            return $path === $target;
+        }
+
+        return strpos($path, rtrim($target, '/') . '/') === 0;
+    }
+}
+
+if (!function_exists('excerpt_of')) {
+    function excerpt_of(string $text, int $len = 100): string
+    {
+        $text = strip_tags($text);
+        $text = preg_replace('/\s+/u', ' ', trim($text));
+        return mb_strlen($text) > $len ? mb_substr($text, 0, $len) . '…' : $text;
+    }
+}
+if (!function_exists('identity_options')) {
+    /** 当前登录者可切换的发布身份（马甲账号）；无权限或无绑定时为空数组 */
+    function identity_options(?array $user = null): array
+    {
+        $user = $user ?? current_user();
+        if (!$user || !can('post.as_other', $user)) {
+            return [];
+        }
+        return \think\facade\Db::name('post_identities')
+            ->alias('pi')
+            ->join('users u', 'u.id = pi.user_id')
+            ->where('pi.owner_id', $user['id'])
+            ->field('u.id,u.nickname,u.username,u.avatar')
+            ->order('pi.id asc')
+            ->select()
+            ->toArray();
+    }
+}
+
+if (!function_exists('resolve_identity')) {
+    /** 把提交的 as_user_id 校验成真正用于发帖的账号；不合法则回落到本人 */
+    function resolve_identity($asUserId, ?array $user = null): array
+    {
+        $user = $user ?? current_user();
+        $asUserId = (int) $asUserId;
+        if (!$user || $asUserId <= 0 || $asUserId === (int) $user['id']) {
+            return $user;
+        }
+        if (!can('post.as_other', $user)) {
+            return $user;
+        }
+        $bound = \think\facade\Db::name('post_identities')
+            ->where('owner_id', $user['id'])
+            ->where('user_id', $asUserId)
+            ->find();
+        if (!$bound) {
+            return $user;
+        }
+        $target = \think\facade\Db::name('users')->where('id', $asUserId)->find();
+
+        return $target ?: $user;
+    }
+}
+
+if (!function_exists('back_url')) {
+    /**
+     * 回到上一页（ThinkPHP 8 的 Redirect 没有 back() 方法）
+     * 只接受同站来源，避免开放重定向
+     */
+    function back_url(string $fallback = '/'): string
+    {
+        $ref = (string) request()->server('HTTP_REFERER');
+        if ($ref === '') {
+            return $fallback;
+        }
+        $host = (string) parse_url($ref, PHP_URL_HOST);
+        $own  = (string) request()->host(true);
+        if ($host !== '' && $own !== '' && !str_contains($own, $host)) {
+            return $fallback;
+        }
+        $path = (string) (parse_url($ref, PHP_URL_PATH) ?: '/');
+        if (!str_starts_with($path, '/') || str_starts_with($path, '//')) {
+            return $fallback;
+        }
+        $query = parse_url($ref, PHP_URL_QUERY);
+        return $path . ($query ? '?' . $query : '');
+    }
+}

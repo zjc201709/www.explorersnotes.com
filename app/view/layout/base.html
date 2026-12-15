@@ -1,0 +1,125 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>{block name="title"}{$site.name} · {$site.slogan}{/block}</title>
+    <meta name="description" content="{block name="desc"}{$site.slogan}{/block}">
+    {block name="seo"}{/block}
+    <link rel="icon" href="/assets/img/avatar.svg">
+    <meta name="csrf-token" content="{:csrf_token()}">
+    <link rel="stylesheet" href="/assets/app.css?v={:substr(md5((string) @filemtime(public_path() . 'assets/app.css')), 0, 8)}">
+</head>
+<body class="page-{$active|default='blog'}">
+
+{if $active == 'forum'}
+<header class="forum-header">
+    <div class="wrap forum-header-inner">
+        <a class="f-logo" href="/bbs">{$site.forum}</a>
+        <a class="f-sub" href="/">{$site.name}</a>
+
+        <form class="f-search" action="/bbs/search" method="get">
+            {:icon('search')}
+            <input type="search" name="kw" placeholder="搜索主题" value="{$kw|default=''}">
+        </form>
+
+        <div class="f-actions">
+            {if $me}
+            <a href="/bbs/new">发帖</a>
+            <a href="/bbs/notify" class="f-bell" title="消息通知">{:icon('bell')} 消息{php}$__unread = unread_notifications((int) $me['id']);{/php}{if $__unread}<span class="dot">{$__unread > 99 ? '99+' : $__unread}</span>{/if}</a>
+            <a href="/user">{$me.nickname}</a>
+            {if $me.role == 'admin'}<a href="/admin">{$site.name}后台</a>{/if}
+            <form action="/logout" method="post" class="f-logout">
+                {:csrf_field()}
+                <button type="submit" title="退出登录">{:icon('login')}</button>
+            </form>
+            {else /}
+            <a href="/register">注册</a>
+            <a href="/login" data-login-open>登录</a>
+            {/if}
+        </div>
+    </div>
+</header>
+{else /}
+<header class="site-header">
+    <div class="wrap header-inner">
+        <a class="logo" href="/">{$site.name}</a>
+
+        <nav class="nav">
+            {foreach $navs as $n}
+            <a href="{$n.url}"{if $n.target == '_blank'} target="_blank" rel="noopener"{/if}{if $n.url == '/login'} data-login-open{/if} class="{if nav_active($n.url)}is-active{/if}">
+                {if $n.icon}{:icon($n.icon)}{/if}<span>{$n.name}</span>
+            </a>
+            {/foreach}
+        </nav>
+
+        <div class="header-actions">
+            <form class="search-mini" action="/search" method="get">
+                <input type="search" name="q" placeholder="搜索文章" value="{$kw|default=''}">
+                <button type="submit" aria-label="搜索">{:icon('search')}</button>
+            </form>
+        </div>
+    </div>
+</header>
+{/if}
+
+{if $flash.error}<div class="flash is-error">{$flash.error}</div>{/if}
+{if $flash.success}<div class="flash">{$flash.success}</div>{/if}
+
+<main>
+    {block name="content"}{/block}
+</main>
+
+{if $active == 'forum'}
+<footer class="site-footer">
+    <div class="wrap bottom" style="border-top:0;padding-top:0;">
+        <span>© {$site.name} · {$site.forum}</span>
+        <a href="/">返回{$site.name}</a>
+        <span>{$site.icp}</span>
+    </div>
+</footer>
+{else /}
+<footer class="site-footer">
+    <div class="wrap bottom">
+        <span>© {$site.name}{if $site.icp} · {$site.icp}{/if}</span>
+        <a href="/bbs">{$site.forum}</a>
+        <a href="/">返回{$site.name}</a>
+    </div>
+</footer>
+{/if}
+
+{if !$me}
+<div class="modal" id="login-modal" hidden>
+    <div class="modal-mask" data-login-close></div>
+    <div class="modal-card" role="dialog" aria-modal="true" aria-labelledby="login-title">
+        <button class="modal-x" type="button" data-login-close aria-label="关闭">×</button>
+        <h3 id="login-title">欢迎回来</h3>
+        <p class="modal-sub">登录后可以发帖、评论与收藏内容。</p>
+        <form id="login-form" action="/login" method="post">
+            {:csrf_field()}
+            <input type="hidden" name="redirect" value="">
+            <div class="modal-field">
+                <label for="login-account">用户名 / 邮箱</label>
+                <input id="login-account" type="text" name="account" autocomplete="username" required>
+            </div>
+            <div class="modal-field">
+                <label for="login-password">密码</label>
+                <input id="login-password" type="password" name="password" autocomplete="current-password" required>
+            </div>
+            <p class="modal-error" id="login-error" hidden></p>
+            <button class="btn btn-primary btn-block" type="submit">登录</button>
+        </form>
+        <div class="modal-foot">还没有账号？<a href="/register">立即注册</a></div>
+    </div>
+</div>
+{/if}
+
+<script src="/assets/editor.js?v={:substr(md5((string) @filemtime(public_path() . 'assets/editor.js')), 0, 8)}"></script>
+<script src="/assets/ui.js?v={:substr(md5((string) @filemtime(public_path() . 'assets/ui.js')), 0, 8)}"></script>
+<script src="/assets/app.js?v={:substr(md5((string) @filemtime(public_path() . 'assets/app.js')), 0, 8)}"></script>
+{if $active == 'forum'}
+<script src="/assets/composer.js?v={:substr(md5((string) @filemtime(public_path() . 'assets/composer.js')), 0, 8)}"></script>
+{/if}
+{block name="script"}{/block}
+</body>
+</html>

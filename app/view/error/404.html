@@ -1,0 +1,17 @@
+{extend name="layout/base" /}
+
+{block name="title"}页面不存在 · {$site.name}{/block}
+
+{block name="content"}
+<div class="layout" style="grid-template-columns:minmax(0,1fr);">
+    <div class="empty" style="padding:70px 30px;text-align:center;max-width:640px;margin:0 auto;">
+        <div style="font-size:52px;font-weight:700;color:#1c60f3;line-height:1;">404</div>
+        <h2 style="margin:16px 0 8px;font-size:20px;">没有找到这个页面</h2>
+        <p style="color:#808695;margin:0 0 22px;">地址可能写错了，或者内容已经被删除。</p>
+        <p>
+            <a class="btn btn-primary" href="/">回到首页</a>
+            <a class="btn btn-ghost" href="/bbs" style="margin-left:8px;">去论坛看看</a>
+        </p>
+    </div>
+</div>
+{/block}

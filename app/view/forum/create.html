@@ -1,0 +1,66 @@
+{extend name="layout/base" /}
+
+{block name="title"}发布主题 · {$site.forum}{/block}
+
+{block name="content"}
+<div class="wrap" style="max-width: 860px; padding: 34px 0 72px;">
+    <div class="breadcrumb">
+        <a href="/bbs">{$site.forum}</a> <span>/</span> <span>发布主题</span>
+    </div>
+
+    <form class="form-card" action="/bbs/new" method="post">
+        {:csrf_field()}
+        <h1>发布主题</h1>
+        <p class="sub">请选择版块并写清楚标题与正文，方便他人快速理解。</p>
+
+        <div class="form-row">
+            <label>版块</label>
+            <select class="select" name="board_id" required>
+                <option value="">请选择版块</option>
+                {volist name="boards" id="b"}
+                <option value="{$b.id}" {if $boardId == $b.id}selected{/if}>{$b.name} · {$b.description}</option>
+                {/volist}
+            </select>
+        </div>
+
+        <div class="form-row">
+            <label>标题 <span class="tip">4–90 字，把关键信息写清楚</span></label>
+            <input class="input" type="text" name="title" maxlength="90" placeholder="例如：第一次夜行徒步，需要准备什么？" required>
+        </div>
+
+        <div class="form-row">
+            <label>正文 <span class="tip">可视化编辑，图片从附件库选择</span></label>
+            <textarea class="textarea" name="content" id="content" data-rte></textarea>
+        </div>
+
+        <div class="form-row">
+            <label>标签 <span class="tip">选填，用逗号分隔，最多 5 个</span></label>
+            <input class="input" type="text" name="tags" maxlength="60" placeholder="例如：新人, 装备, 安全">
+        </div>
+
+        <div class="form-row">
+            <label class="check-line">
+                <input type="checkbox" name="need_login" value="1">
+                <span>仅登录可见 <span class="tip">勾选后未登录访客只能看到提示，正文不展示</span></span>
+            </label>
+        </div>
+
+        {if !empty($identities)}
+        <div class="form-row">
+            <label>发布身份 <span class="tip">选择以哪个账号发布这条主题</span></label>
+            <select class="select" name="as_user_id">
+                <option value="0">{$me.nickname|default='我自己'}（本人）</option>
+                {volist name="identities" id="it"}
+                <option value="{$it.id}">{$it.nickname} {if $it.username}· @{$it.username}{/if}</option>
+                {/volist}
+            </select>
+        </div>
+        {/if}
+
+        <div class="form-actions">
+            <button class="btn btn-primary" type="submit">发布</button>
+            <a class="btn btn-ghost" href="/bbs">取消</a>
+        </div>
+    </form>
+</div>
+{/block}

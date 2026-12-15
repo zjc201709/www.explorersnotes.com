@@ -1,0 +1,49 @@
+{extend name="admin/layout" /}
+
+{block name="title"}分类管理{/block}
+
+{block name="content"}
+<div class="admin-head">
+    <div><h1>分类管理</h1><p>博客文章分类，slug 用于前台 URL：/archives/category/{slug}</p></div>
+</div>
+
+<div class="panel">
+    <div class="panel-head">新增分类</div>
+    <div class="panel-body">
+        <form action="/admin/category/save" method="post" style="display:grid;grid-template-columns:1fr 1fr 2fr 90px auto;gap:10px;">
+            {:csrf_field()}
+            <input type="hidden" name="id" value="0">
+            <input class="input" type="text" name="name" placeholder="分类名" required>
+            <input class="input" type="text" name="slug" placeholder="slug（英文）">
+            <input class="input" type="text" name="description" placeholder="描述">
+            <input class="input" type="number" name="sort" placeholder="排序" value="0">
+            <button class="btn btn-primary" type="submit">添加</button>
+        </form>
+    </div>
+</div>
+
+<div class="panel">
+    <div class="panel-head">已有分类</div>
+    <div class="panel-body" style="display:flex;flex-direction:column;gap:12px;">
+        {volist name="list" id="c"}
+        <div style="display:grid;grid-template-columns:1fr 1fr 2fr 90px auto auto;gap:10px;align-items:center;padding-bottom:12px;border-bottom:1px solid #f0f0f1;">
+            <form action="/admin/category/save" method="post" style="display:contents;">
+                {:csrf_field()}
+                <input type="hidden" name="id" value="{$c.id}">
+                <input class="input" type="text" name="name" value="{$c.name}">
+                <input class="input" type="text" name="slug" value="{$c.slug}">
+                <input class="input" type="text" name="description" value="{$c.description}">
+                <input class="input" type="number" name="sort" value="{$c.sort}">
+                <button class="btn btn-ghost" type="submit">保存</button>
+            </form>
+            <form action="/admin/category/delete" method="post" data-confirm="确定删除分类「{$c.name}」？">
+                {:csrf_field()}
+                <input type="hidden" name="id" value="{$c.id}">
+                <button class="btn btn-ghost" type="submit" style="color:#b32d2e;border-color:#c3c4c7;">删除（{$c.count}）</button>
+            </form>
+        </div>
+        {/volist}
+        {empty name="list"}<div style="color:#646970;">还没有分类</div>{/empty}
+    </div>
+</div>
+{/block}

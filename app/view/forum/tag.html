@@ -1,0 +1,38 @@
+{extend name="layout/base" /}
+
+{block name="title"}标签 #{$tag.name} · {$site.forum}{/block}
+
+{block name="content"}
+<div class="wrap forum-body" style="padding-top:32px;">
+    <div class="breadcrumb"><a href="/bbs">{$site.forum}</a> <span>/</span> <a href="/bbs/tags">标签</a> <span>/</span> <span>#{$tag.name}</span></div>
+
+    <div class="section-head">
+        <h2>#{$tag.name}</h2>
+        <a href="/bbs">返回全部主题</a>
+    </div>
+
+    <div class="topic-list" style="margin-top:14px;">
+        {volist name="topics" id="t"}
+        <div class="topic-row">
+            <a href="/bbs/u/{$t.user_id}">
+                <img class="avatar" src="{$t.avatar|default='/assets/img/avatar.svg'}" alt="{$t.nickname}">
+            </a>
+            <div>
+                <a class="title" href="/bbs/d/{$t.id}">{$t.title}</a>
+                <div class="sub">
+                    <span class="tag-board" style="color:{$t.board_color};background:rgba(20,20,20,.05);">{$t.board_name}</span>
+                    <span>{$t.nickname} · {$t.created_at|time_ago}</span>
+                </div>
+            </div>
+            <div class="last"><b>{$t.last_reply_at|time_ago}</b>最后回复</div>
+            <span class="reply-count">{$t.replies} 回复</span>
+        </div>
+        {/volist}
+        {empty name="topics"}
+        <div class="empty" style="border:0;">这个标签下还没有主题。</div>
+        {/empty}
+    </div>
+
+    {$pager|raw}
+</div>
+{/block}

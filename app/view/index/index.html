@@ -1,0 +1,53 @@
+{extend name="layout/base" /}
+
+{block name="title"}{if $category}{$category.name} · {/if}{$site.name} · {$site.slogan}{/block}
+
+{block name="content"}
+<div class="wrap layout">
+    <div class="main-col">
+        <div class="post-list">
+            {volist name="list" id="post"}
+            <article class="post-card">
+                <a class="thumb" href="/archives/{$post.id}">
+                    {if $post.cover}
+                    <img src="{$post.cover}" alt="{$post.title}" loading="lazy">
+                    {else /}
+                    <span class="ph">{$post.category_name}</span>
+                    {/if}
+                </a>
+                <div class="body">
+                    <h3 class="post-title">
+                        <a class="cat-link" data-slug="{$post.category_slug}" href="/archives/category/{$post.category_slug}">{$post.category_name}</a>
+                        <a href="/archives/{$post.id}">{$post.title}</a>
+                    </h3>
+                    <p class="post-excerpt">{$post.excerpt}</p>
+                    <div class="post-meta">
+                        <span class="stat">{:icon('eye')} {$post.views|fmt_num}次阅读</span>
+                        <span class="stat">{:icon('chat')} {$post.comments}个评论</span>
+                        <span class="who">{:icon('user')} {$post.author_name}</span>
+                        <span class="time">{:icon('clock')} {$post.created_at|substr=0,16}</span>
+                    </div>
+                </div>
+            </article>
+            {/volist}
+
+            {empty name="list"}
+            <div class="empty">这个分类下还没有内容，去论坛逛逛吧。</div>
+            {/empty}
+        </div>
+
+        <div class="list-foot">
+            <span class="list-total">共 {$total|default=0} 篇</span>
+            {$pager|raw}
+        </div>
+    </div>
+
+    <aside class="sidebar">
+        {if $site.notice}
+        <div class="notice">{$site.notice}</div>
+        {/if}
+
+        {:render_widgets('sidebar')}
+    </aside>
+</div>
+{/block}

@@ -1,0 +1,44 @@
+{extend name="admin/layout" /}
+
+{block name="title"}评论管理{/block}
+
+{block name="content"}
+<div class="admin-head">
+    <div><h1>评论管理</h1><p>博客文章评论{if $clean}（已过滤水军号评论）{/if}</p></div>
+</div>
+
+<div class="stat-switch">
+    <a class="{if !$clean}is-on{/if}" href="/admin/comments">全站数据</a>
+    <a class="{if $clean}is-on{/if}" href="/admin/comments?clean=1">过滤水军数据</a>
+    <span class="stat-switch-tip">水军号评论共 {$spamCount} 条（邮箱域名 @explorersnotes.com）</span>
+</div>
+
+<div class="panel">
+    <table class="table">
+        <thead><tr><th>ID</th><th>内容</th><th>作者</th><th>所属文章</th><th>时间</th><th>操作</th></tr></thead>
+        <tbody>
+        {volist name="list" id="c"}
+        <tr>
+            <td>{$c.id}</td>
+            <td style="max-width:420px;">{$c.content|excerpt_of=60}</td>
+            <td>{$c.nickname}</td>
+            <td><a href="/archives/{$c.article_id}#comments" target="_blank">{$c.article_title|excerpt_of=20}</a></td>
+            <td>{$c.created_at}</td>
+            <td>
+                <div class="actions">
+                    <form action="/admin/comment/delete" method="post" data-confirm="确定删除该评论？">
+                        {:csrf_field()}
+                        <input type="hidden" name="id" value="{$c.id}">
+                        <button class="danger" type="submit">删除</button>
+                    </form>
+                </div>
+            </td>
+        </tr>
+        {/volist}
+        {empty name="list"}<tr><td colspan="6" style="color:#646970;">暂无评论</td></tr>{/empty}
+        </tbody>
+    </table>
+</div>
+
+{$pager|raw}
+{/block}
