@@ -128,14 +128,14 @@
                 <h3 class="pc-card-title">通知设置</h3>
                 <form action="/user/notify" method="post">
                     {:csrf_field()}
-                    <p class="pc-hint" style="margin:0 0 10px;">勾选你想接收的提醒。账号安全提醒（如修改密码）会一直发送，不能关闭。</p>
+                    <p class="pc-hint" style="margin:0 0 10px;">勾选你想接收的提醒。账号安全提醒（改密码、异地登录）的站内消息会一直发送，不能关闭。</p>
                     <div class="nt-table">
                         <div class="nt-head"><span>事件</span><span>站内消息</span><span>邮件</span></div>
                         {foreach $events as $k => $label}
                         <div class="nt-row">
                             <span class="nt-label">{$label}</span>
                             <label class="nt-cell">
-                                <input type="checkbox" name="site_{$k}" value="1" {if $prefs['site'][$k]}checked{/if} {if $k == 'security'}checked disabled{/if}>
+                                <input type="checkbox" name="site_{$k}" value="1" {if $prefs['site'][$k] || in_array($k, ['security','login'], true)}checked{/if}{if in_array($k, ['security','login'], true)} disabled{/if}>
                             </label>
                             <label class="nt-cell">
                                 <input type="checkbox" name="mail_{$k}" value="1" {if $prefs['mail'][$k]}checked{/if}>

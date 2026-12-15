@@ -1266,6 +1266,7 @@ class Admin extends BaseController
         $link = match ($scene) {
             'reset'    => site_base() . '/reset/' . $demo,
             'activate' => site_base() . '/verify/' . $demo,
+            'login'    => site_base() . '/user',
             default    => site_base() . '/bbs',
         };
         $site = (string) setting('site_name', '探索者笔记');
@@ -1280,6 +1281,9 @@ class Admin extends BaseController
             'title'    => (string) ($t['name'] ?? ''),
             'actor'    => '林晚星',
             'excerpt'  => '这是一段示例内容，真实发送时会替换成对方回复的原文摘要，最多显示两行左右。',
+            'ip'       => '203.0.113.42',
+            'device'   => 'Windows · Chrome',
+            'location' => '广东 · 珠海',
         ];
         return mail_compose($t, $vars, ['link' => $link])['html'];
     }

@@ -576,6 +576,7 @@ if (!function_exists('mail_scenes')) {
             'deleted'  => '内容被删除提醒',
             'report'   => '举报处理结果',
             'security' => '账号安全提醒',
+            'login'    => '异地登录提醒',
             'notice'   => '自定义通知',
         ];
     }
@@ -679,6 +680,18 @@ if (!function_exists('mail_default_tpl')) {
                     . $p('这里写通知内容 —— 支持加粗、颜色、列表、引用和链接，编辑器里的排版会原样出现在邮件里。')
                     . $quote('这是一段引用块，适合放公告要点或重要说明。')
                     . $p('—— {site} 团队', 'color:#475569;margin-bottom:0;'),
+            ],
+            'login' => [
+                'subject'  => '【{site}】新设备登录提醒',
+                'btn_text' => '立即修改密码',
+                'body' => $p('{nickname}，你好：')
+                    . $p('你的账号刚刚在一台新设备或新的网络环境下登录了：')
+                    . $info('登录时间', '{date}')
+                    . $info('IP 地址', '{ip}')
+                    . $info('登录设备', '{device}')
+                    . $p('如果这是你本人操作，可以忽略这封邮件。', 'color:#475569;')
+                    . $p('如果不是你本人操作，请立即修改密码，并检查账号的绑定邮箱是否被更换。', 'color:#b42318;')
+                    . $hint('为保护账号安全，异地登录提醒无法关闭。修改密码后系统还会再发一条站内消息确认。'),
             ],
         ];
         $t = $map[$scene] ?? ['subject' => '', 'btn_text' => '', 'body' => ''];
@@ -1111,6 +1124,7 @@ if (!function_exists('notify_events')) {
             'deleted'  => '内容被删除或隐藏',
             'report'   => '举报处理结果',
             'security' => '账号安全提醒',
+            'login'    => '异地 / 新设备登录',
         ];
     }
 }
@@ -1127,29 +1141,28 @@ if (!function_exists('notify_prefs')) {
             $default[$k] = true;
         }
         $out = ['site' => $default, 'mail' => $default];
-        if (!$user) {
-            return $out;
-        }
-        $raw = (string) ($user['notify_prefs'] ?? '');
-        if ($raw === '') {
-            return $out;
-        }
-        $data = json_decode($raw, true);
-        if (!is_array($data)) {
-            return $out;
-        }
-        foreach (['site', 'mail'] as $ch) {
-            if (!isset($data[$ch]) || !is_array($data[$ch])) {
-                continue;
-            }
-            foreach (array_keys($default) as $k) {
-                if (array_key_exists($k, $data[$ch])) {
-                    $out[$ch][$k] = (bool) $data[$ch][$k];
+
+        // 读用户已保存的偏好（没存过就是全开，不用提前 return，否则下面的强制项会漏掉）
+        $raw = $user ? (string) ($user['notify_prefs'] ?? '') : '';
+        if ($raw !== '') {
+            $data = json_decode($raw, true);
+            if (is_array($data)) {
+                foreach (['site', 'mail'] as $ch) {
+                    if (!isset($data[$ch]) || !is_array($data[$ch])) {
+                        continue;
+                    }
+                    foreach (array_keys($default) as $k) {
+                        if (array_key_exists($k, $data[$ch])) {
+                            $out[$ch][$k] = (bool) $data[$ch][$k];
+                        }
+                    }
                 }
             }
         }
-        // 安全问题不可关闭
+
+        // 安全问题不可关闭（站内消息强制发）
         $out['site']['security'] = true;
+        $out['site']['login'] = true;
         return $out;
     }
 }
@@ -1172,7 +1185,7 @@ if (!function_exists('notify_mail')) {
      * 发通知邮件：优先用「邮件模板」里对应场景的模板
      * @return bool
      */
-    function notify_mail(int $uid, string $event, string $title, string $bodyHtml, string $btnText = '', string $btnUrl = ''): bool
+    function notify_mail(int $uid, string $event, string $title, string $bodyHtml, string $btnText = '', string $btnUrl = '', array $extraVars = []): bool
     {
         if (!mail_enabled()) {
             return false;
@@ -1199,7 +1212,7 @@ if (!function_exists('notify_mail')) {
             if (preg_match('/^(.{1,40}?)\s*(回复|在内容中|提到)/u', $excerpt, $m)) {
                 $actor = $m[1];
             }
-            $mail = mail_compose($tpl, [
+            $mail = mail_compose($tpl, array_merge([
                 'site'     => $site,
                 'nickname' => $nick,
                 'username' => (string) $u['username'],
@@ -1210,7 +1223,7 @@ if (!function_exists('notify_mail')) {
                 'link'     => $btnUrl !== '' ? $btnUrl : site_base(),
                 'expires'  => '',
                 'date'     => date('Y-m-d H:i:s'),
-            ], ['link' => $btnUrl !== '' ? $btnUrl : site_base(), 'btn' => $tpl['btn_text'] ?? $btnText]);
+            ], $extraVars), ['link' => $btnUrl !== '' ? $btnUrl : site_base(), 'btn' => $tpl['btn_text'] ?? $btnText]);
             return send_mail((string) $u['email'], $mail['subject'], $mail['html']);
         }
 
@@ -1264,7 +1277,7 @@ if (!function_exists('notification_add')) {
         $event = notify_event_of($type);
 
         // 站点消息：按用户订阅过滤（安全提醒强制发送）
-        if ($event !== 'security' && !notify_allowed($toUid, 'site', $event)) {
+        if (!in_array($event, ['security', 'login'], true) && !notify_allowed($toUid, 'site', $event)) {
             return;
         }
 
@@ -1305,12 +1318,64 @@ if (!function_exists('notification_add')) {
             'mention'  => ['有人在帖子里提到了你', '<p><b>' . e($actorName) . '</b> 在内容中 @ 了你：</p>'],
             'deleted'  => ['你的内容已被处理', '<p>你的内容被删除或隐藏：</p>'],
             'report'   => ['举报处理结果', '<p>你提交的举报已有处理结果：</p>'],
+            'login'    => ['账号在新设备登录', '<p>你的账号刚刚在一台新设备 / 新网络环境下登录：</p>'],
             default    => ['你有一条新通知', '<p>' . e($actorName) . ' 给你发来一条消息：</p>'],
         };
         $body = $intro
             . ($text !== '' ? '<blockquote style="margin:12px 0;padding:10px 14px;background:#f6f8fa;border-left:3px solid #d0d7de;color:#4a5568;font-size:13.5px;line-height:1.8;">' . $text . '</blockquote>' : '')
             . '<p style="color:#8b949e;font-size:12.5px;">时间：' . date('Y-m-d H:i:s') . '</p>';
-        notify_mail($toUid, $event, $title, $body, '查看详情', $link);
+        notify_mail($toUid, $event, $title, $body, '查看详情', $link, (array) ($data['vars'] ?? []));
+    }
+}
+
+if (!function_exists('login_device')) {
+    /** 把 User-Agent 压成一句人话（Windows · Chrome 这种） */
+    function login_device(string $ua): string
+    {
+        $s = strtolower($ua);
+        $os = '未知设备';
+        foreach ([
+            'iphone' => 'iPhone', 'ipad' => 'iPad', 'android' => 'Android',
+            'harmony' => 'HarmonyOS', 'windows nt' => 'Windows', 'macintosh' => 'macOS',
+            'mac os x' => 'macOS', 'linux' => 'Linux',
+        ] as $k => $v) {
+            if (str_contains($s, $k)) { $os = $v; break; }
+        }
+        $br = '未知浏览器';
+        foreach ([
+            'micromessenger' => '微信内置浏览器', 'edg/' => 'Edge', 'chrome/' => 'Chrome',
+            'firefox/' => 'Firefox', 'safari/' => 'Safari', 'curl' => '命令行',
+        ] as $k => $v) {
+            if (str_contains($s, $k)) { $br = $v; break; }
+        }
+        return $os . ' · ' . $br;
+    }
+}
+
+if (!function_exists('notify_login_alert')) {
+    /**
+     * 异地 / 新设备登录提醒：站内通知 + 邮件（都走 login 场景）
+     * @param string $prevIp 上一次登录的 IP，为空表示首次记录
+     */
+    function notify_login_alert(int $uid, string $ip, string $ua, string $prevIp = ''): void
+    {
+        if ($uid <= 0) {
+            return;
+        }
+        $device = login_device($ua);
+        $time = date('Y-m-d H:i:s');
+        $excerpt = $time . ' 在 ' . $device . ' 登录，IP ' . $ip
+            . ($prevIp !== '' && $prevIp !== $ip ? '（上次登录 IP：' . $prevIp . '）' : '');
+
+        notification_add($uid, 0, 'login', [
+            'url'     => '/user',
+            'excerpt' => $excerpt,
+            'vars'    => [
+                'ip'       => $ip,
+                'device'   => $device,
+                'location' => $ip,
+            ],
+        ]);
     }
 }
 

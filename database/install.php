@@ -54,6 +54,9 @@ $ddl = [
         `verify_sent_at` VARCHAR(25) NOT NULL DEFAULT '',
         `reset_token` VARCHAR(64) NOT NULL DEFAULT '',
         `reset_expires` VARCHAR(25) NOT NULL DEFAULT '',
+        `last_login_ip` VARCHAR(64) NOT NULL DEFAULT '',
+        `last_login_ua` VARCHAR(255) NOT NULL DEFAULT '',
+        `last_login_at` VARCHAR(25) NOT NULL DEFAULT '',
         `notify_prefs` TEXT NULL
     ){$opt}",
     'categories' => "CREATE TABLE IF NOT EXISTS `categories` (

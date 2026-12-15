@@ -64,7 +64,29 @@ class Auth extends BaseController
         session('login_until', null);
         session('user_id', $user['id']);
         \think\facade\Session::regenerate();
-        Db::name('users')->where('id', $user['id'])->update(['last_active_at' => date('Y-m-d H:i:s')]);
+
+        // 异地 / 新设备登录检测：先用旧记录比对，再写回本次信息
+        $ip     = (string) $this->request->ip();
+        $ua     = (string) $this->request->header('user-agent', '');
+        $prevIp = (string) ($user['last_login_ip'] ?? '');
+        $prevUa = (string) ($user['last_login_ua'] ?? '');
+        $now    = date('Y-m-d H:i:s');
+
+        Db::name('users')->where('id', $user['id'])->update([
+            'last_active_at' => $now,
+            'last_login_ip'  => $ip,
+            'last_login_ua'  => mb_substr($ua, 0, 255),
+            'last_login_at'  => $now,
+        ]);
+
+        // 首次记录不提醒，避免每个人第一次登录都收一封；之后 IP 或设备变了才提醒
+        if ($prevIp !== '' && ($prevIp !== $ip || login_device($prevUa) !== login_device($ua))) {
+            try {
+                notify_login_alert((int) $user['id'], $ip, $ua, $prevIp);
+            } catch (\Throwable $e) {
+                \think\facade\Log::record('[login-alert] ' . $e->getMessage(), 'warning');
+            }
+        }
 
         // 只允许站内跳转
         if (!str_starts_with($redirect, '/') || str_starts_with($redirect, '//')) {

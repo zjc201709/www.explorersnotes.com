@@ -21,13 +21,13 @@
         <div class="notify-list" id="notify-list">
             {volist name="rows" id="n"}
             <div class="notify-item{if !$n.is_read} is-unread{/if}" data-id="{$n.id}" data-url="{$n.url|default=''}">
-                {if in_array($n.type, ['deleted','report','security'])}
+                {if in_array($n.type, ['deleted','report','security','login'])}
                 <span class="notify-sys">{:icon('bell')}</span>
                 {else /}
                 <a href="{:author_url($n.username, $n.actor_id)}"><img src="{$n.avatar|default='/assets/img/avatar.svg'}" alt=""></a>
                 {/if}
                 <div class="notify-body">
-                    {if in_array($n.type, ['deleted','report','security'])}
+                    {if in_array($n.type, ['deleted','report','security','login'])}
                     <b>系统通知</b>
                     {else /}
                     <a href="{:author_url($n.username, $n.actor_id)}">{$n.nickname|default='某位用户'}</a>
@@ -40,6 +40,7 @@
                     {case value="deleted"} 你的内容被删除或隐藏{/case}
                     {case value="report"} 你举报的内容已处理{/case}
                     {case value="security"} 你的账号有安全变动{/case}
+                    {case value="login"} 你的账号在新设备上登录{/case}
                     {default /} 给你发了条消息
                     {/switch}
                     {if $n.excerpt}<div class="notify-excerpt">{$n.excerpt}</div>{/if}

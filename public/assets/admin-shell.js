@@ -60,10 +60,20 @@
     [/^\/admin\/(settings|mail|mail_send)(\/|$)/, 'system']
   ];
 
+  /** 按地址精确高亮左侧菜单项（切标签时主框架的 HTML 不会重绘，必须自己改） */
+  function markActive(path) {
+    var links = side.querySelectorAll('a[href^="/admin"]');
+    for (var i = 0; i < links.length; i++) {
+      var h = (links[i].getAttribute('href') || '').split('?')[0].replace(/\/+$/, '') || '/admin';
+      links[i].classList.toggle('is-active', h === path);
+    }
+  }
+
   function applyByUrl(url) {
     var path = '/admin';
     try { path = new URL(url, location.origin).pathname.replace(/\/+$/, '') || '/admin'; } catch (e) { path = '/admin'; }
     path = path.replace(/^\/admin\/+/, '/admin/');
+    markActive(path);
     if (/^\/admin$/.test(path)) {
       apply('');
       try { localStorage.setItem(NAV_KEY, ''); } catch (e) {}

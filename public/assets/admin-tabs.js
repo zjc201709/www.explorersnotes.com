@@ -73,8 +73,17 @@
     active = 0;
   } else {
     var x0 = -1;
-    tabs.forEach(function (t, i) { if (t.url === homeUrl) { x0 = i; t.title = t.title || homeTitle; } });
+    tabs.forEach(function (t, i) { if (t.url === homeUrl) { x0 = i; } });
+    if (x0 === -1) {
+      // 同一页面只是查询串变了（如保存后跳 ?tpl=12）：复用原标签，别再造一个
+      var p0 = homeUrl.split('?')[0];
+      tabs.forEach(function (t, i) {
+        if (x0 === -1 && (t.url || '').split('?')[0] === p0) x0 = i;
+      });
+      if (x0 > -1) tabs[x0].url = homeUrl;
+    }
     if (x0 === -1) { tabs.push({ url: homeUrl, title: homeTitle }); x0 = tabs.length - 1; }
+    tabs[x0].title = tabs[x0].title || homeTitle;
     active = x0;
   }
 
