@@ -3550,3 +3550,15 @@ html[data-theme="dark"] .tb-btn { background: #1b2229; border-color: #2b333c; co
 .av-pick { position: absolute; inset: auto 0 0 0; padding: 5px 0; font-size: 12px; color: #fff; background: rgba(47, 111, 237, .88); opacity: 0; transition: .15s; }
 .av-empty { grid-column: 1 / -1; padding: 48px 0; text-align: center; font-size: 13px; color: #9aa3b2; }
 @media (max-width: 640px) { .av-grid { grid-template-columns: repeat(auto-fill, minmax(88px, 1fr)); } }
+
+/* 博客顶栏：当前用户 + 退出 */
+.header-actions { display: flex; align-items: center; gap: 10px; }
+.head-user { display: inline-flex; align-items: center; gap: 7px; padding: 4px 10px 4px 4px; border-radius: 16px; background: #f8f9fa; border: 1px solid #e6e8eb; text-decoration: none; color: var(--text); font-size: 13px; max-width: 150px; }
+.head-user img { width: 24px; height: 24px; border-radius: 50%; object-fit: cover; background: #e9eaee; }
+.head-user span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.head-user:hover { border-color: #c9d8f7; color: var(--primary); }
+.logout-mini { margin: 0; }
+.logout-mini button { border: 1px solid #e6e8eb; background: #f8f9fa; color: #9aa1ad; width: 32px; height: 32px; border-radius: 50%; display: flex; align-items: center; justify-content: center; cursor: pointer; }
+.logout-mini button:hover { color: #e5484d; border-color: #f3c7c9; background: #fdf3f3; }
+.logout-mini .ico { width: 16px; height: 16px; }
+@media (max-width: 1000px) { .head-user span { display: none; } }

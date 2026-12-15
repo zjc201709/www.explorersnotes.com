@@ -29,8 +29,7 @@
             <a href="/bbs/new">发帖</a>
             <a href="/bbs/notify" class="f-bell" title="消息通知">{:icon('bell')} 消息{php}$__unread = unread_notifications((int) $me['id']);{/php}{if $__unread}<span class="dot">{$__unread > 99 ? '99+' : $__unread}</span>{/if}</a>
             <a href="/user">{$me.nickname}</a>
-            {if $me.role == 'admin'}<a href="/admin">{$site.name}后台</a>{/if}
-            <form action="/logout" method="post" class="f-logout">
+            <form action="/logout" method="post" class="f-logout" onsubmit="return confirm('确定退出登录吗？')">
                 {:csrf_field()}
                 <button type="submit" title="退出登录">{:icon('login')}</button>
             </form>
@@ -59,6 +58,12 @@
                 <input type="search" name="q" placeholder="搜索文章" value="{$kw|default=''}">
                 <button type="submit" aria-label="搜索">{:icon('search')}</button>
             </form>
+            {if $me}
+            <form class="logout-mini" action="/logout" method="post" onsubmit="return confirm('确定退出登录吗？')">
+                {:csrf_field()}
+                <button type="submit" title="退出登录">{:icon('login')}</button>
+            </form>
+            {/if}
         </div>
     </div>
 </header>
