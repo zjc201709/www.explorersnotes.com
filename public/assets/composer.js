@@ -70,11 +70,11 @@
   function renderTagView() {
     var bits = [];
     if (board) bits.push('<b>' + board.name + '</b>');
-    var tags = (tagsEl.value || '').trim();
+    var tags = (tagsEl && tagsEl.value || '').trim();
     if (tags) bits.push(tags);
     tagView.innerHTML = bits.join(' · ');
   }
-  tagsEl.addEventListener('input', renderTagView);
+  if (tagsEl) tagsEl.addEventListener('input', renderTagView);
 
   // 发布按钮放到编辑器工具栏最前面
   function mountPublish() {
@@ -101,7 +101,7 @@
     fd.append('board_id', board ? board.id : '');
     fd.append('title', titleEl.value.trim());
     fd.append('content', (contentEl.value || '').trim());
-    fd.append('tags', tagsEl.value || '');
+    fd.append('tags', (tagsEl && tagsEl.value) || '');
     fd.append('need_login', needLoginEl && needLoginEl.checked ? '1' : '0');
     if (identityEl) fd.append('as_user_id', identityEl.value || '0');
 

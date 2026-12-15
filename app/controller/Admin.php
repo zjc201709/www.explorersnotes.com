@@ -1105,6 +1105,7 @@ class Admin extends BaseController
                 'forum.topic.rename' => '重命名、编辑标签',
                 'forum.topic.move'   => '移动版块',
                 'forum.topic.delete' => '删除任意主题',
+                'forum.topic.tag'    => '发帖时可自定义标签',
             ],
             '论坛回复' => [
                 'forum.reply.edit'   => '编辑任意回复',

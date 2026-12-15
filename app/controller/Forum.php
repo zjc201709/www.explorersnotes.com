@@ -320,6 +320,10 @@ class Forum extends BaseController
         $title   = trim((string) $this->request->post('title'));
         $content = trim((string) $this->request->post('content'));
         $tags    = trim((string) $this->request->post('tags', ''));
+        // 没有「自定义标签」权限的用户，即使伪造了字段也不写入
+        if ($tags !== '' && !can('forum.topic.tag', $me)) {
+            $tags = '';
+        }
         $needLogin = (int) $this->request->post('need_login', 0) ? 1 : 0;
         $content = render_content($content);
 
@@ -877,7 +881,7 @@ class Forum extends BaseController
             ->leftJoin('users u', 'u.id = n.actor_id')
             ->leftJoin('topics t', 't.id = n.topic_id')
             ->leftJoin('boards b', 'b.id = t.board_id')
-            ->field('n.*,u.nickname,u.avatar,b.name as board_name,b.color as board_color,b.slug as board_slug')
+            ->field('n.*,u.nickname,u.username,u.avatar,b.name as board_name,b.color as board_color,b.slug as board_slug')
             ->where('n.user_id', $me['id'])
             ->order('n.id desc')->page($page, $per)->select()->toArray();
 

@@ -1961,7 +1961,7 @@ body.page-customizer { margin: 0; height: 100vh; overflow: hidden; background: #
 .author-side-card .author-side-row span { color: #808695; }
 .author-side-card .author-side-row b { color: #343a40; font-weight: 600; }
 
-@media (max-width: 960px) {
+@media (max-width: 760px) {
     .author-hero-main { flex-wrap: wrap; gap: 14px; padding: 0 18px 18px; margin-top: -38px; }
     .author-hero-avatar { width: 76px; height: 76px; }
     .author-hero-info { padding-top: 44px; flex: 1 1 100%; }

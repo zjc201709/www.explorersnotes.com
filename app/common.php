@@ -906,6 +906,29 @@ if (!function_exists('pager')) {
     }
 }
 
+if (!function_exists('author_url')) {
+    /**
+     * 用户公开主页地址：统一走博客侧的 /archives/author/:username
+     * 传 array（含 username 或 user_id）或传 (username, id)
+     */
+    function author_url($user = [], int $id = 0, string $tab = ''): string
+    {
+        $name = '';
+        if (is_array($user)) {
+            $name = trim((string) ($user['username'] ?? ''));
+            $id   = (int) ($user['user_id'] ?? ($user['id'] ?? $id));
+        } else {
+            $name = trim((string) $user);
+        }
+        $url = $name !== '' ? '/archives/author/' . rawurlencode($name) : ($id > 0 ? '/bbs/u/' . $id : '/bbs');
+        if ($tab !== '') {
+            $url .= '?tab=' . $tab;
+        }
+
+        return $url;
+    }
+}
+
 if (!function_exists('icon')) {
     /** 内联 SVG 图标（feather 风格，stroke 使用 currentColor） */
     function icon(string $name, string $class = ''): string

@@ -17,7 +17,7 @@
             <td>
                 <div style="display:flex;align-items:center;gap:8px;">
                     <img class="avatar avatar-sm" src="{$u.avatar|default='/assets/img/avatar.svg'}" alt="">
-                    <a href="/bbs/u/{$u.id}" target="_blank">{$u.nickname}</a>
+                    <a href="{:author_url($u)}" target="_blank">{$u.nickname}</a>
                 </div>
             </td>
             <td>@{$u.username}</td>

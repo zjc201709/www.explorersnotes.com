@@ -25,14 +25,14 @@
                 <p class="pc-bio">{$user.bio|default='还没有填简介，写一句让别人认识你。'}</p>
             </div>
             <div class="pc-stats">
-                <a href="/bbs/u/{$user.id}?tab=topics"><b>{$cnt.topics}</b><span>主题</span></a>
-                <a href="/bbs/u/{$user.id}?tab=replies"><b>{$cnt.replies}</b><span>回复</span></a>
-                <a href="/bbs/u/{$user.id}?tab=comments"><b>{$cnt.comments}</b><span>评论</span></a>
-                <a href="/bbs/u/{$user.id}?tab=articles"><b>{$cnt.articles}</b><span>文章</span></a>
+                <a href="{:author_url($user, 0, 'topics')}"><b>{$cnt.topics}</b><span>主题</span></a>
+                <a href="{:author_url($user, 0, 'replies')}"><b>{$cnt.replies}</b><span>回复</span></a>
+                <a href="{:author_url($user, 0, 'comments')}"><b>{$cnt.comments}</b><span>评论</span></a>
+                <a href="{:author_url($user, 0, 'articles')}"><b>{$cnt.articles}</b><span>文章</span></a>
             </div>
         </div>
         <div class="pc-hero-foot">
-            <a class="pc-link" href="/bbs/u/{$user.id}">{:icon('user')} 查看我的公开主页</a>
+            <a class="pc-link" href="{:author_url($user)}">{:icon('user')} 查看我的公开主页</a>
             {if $user.role == 'admin'}<a class="pc-link" href="/admin">{:icon('settings')} 管理后台</a>{/if}
         </div>
     </div>
@@ -196,3 +196,5 @@
 })();
 </script>
 {/block}
+
+

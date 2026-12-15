@@ -19,7 +19,7 @@
         <div class="meta">
             <span class="who">
                 <img class="avatar avatar-sm" src="{$topic.avatar|default='/assets/img/avatar.svg'}" alt="">
-                <a href="/bbs/u/{$topic.user_id}">{$topic.nickname}</a>
+                <a href="{:author_url($topic.username, $topic.user_id)}">{$topic.nickname}</a>
                 {if $topic.role == 'admin'}<span class="badge-admin">站长</span>{/if}
             </span>
             <span>{:icon('clock')} 发布：{$topic.created_at}</span>
@@ -79,7 +79,7 @@
         <div class="reply-list">
             {volist name="replies" id="r" key="k"}
             <div class="reply{if $r.depth > 0} is-child depth-{$r.depth}{/if}" id="reply-{$r.id}"{if $r.depth > 0} style="margin-left:{:min($r['depth'],4)*34}px"{/if}>
-                <a href="/bbs/u/{$r.user_id}">
+                <a href="{:author_url($r.username, $r.user_id)}">
                     <img class="avatar" src="{$r.avatar|default='/assets/img/avatar.svg'}" alt="{$r.nickname}">
                 </a>
                 <div>
@@ -88,7 +88,7 @@
                     {/if}
                     <div class="r-head">
                         <div class="r-who">
-                            <a href="/bbs/u/{$r.user_id}"><strong>{$r.nickname}</strong></a>
+                            <a href="{:author_url($r.username, $r.user_id)}"><strong>{$r.nickname}</strong></a>
                             {if $r.role == 'admin'}<span class="badge-admin">站长</span>{/if}
                             <span class="floor">#{$floorBase + $k}</span>
                         </div>
@@ -201,3 +201,5 @@
 })();
 </script>
 {/block}
+
+

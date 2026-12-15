@@ -5,6 +5,8 @@
 {block name="content"}
 <div class="wrap author-page">
 
+    <div class="breadcrumb"><a href="/">首页</a> <span>/</span> <a href="/archives">博客</a> <span>/</span> <span>{$author.display}</span></div>
+
     <section class="author-hero">
         <div class="author-hero-bg"></div>
         <div class="author-hero-main">
@@ -34,10 +36,10 @@
         <div class="main-col">
 
             <div class="profile-tabs">
-                <a href="/bbs/u/{$author.id}?tab=articles" class="{if $tab == 'articles'}is-active{/if}">文章 <em>{$stats.articles}</em></a>
-                <a href="/bbs/u/{$author.id}?tab=topics" class="{if $tab == 'topics'}is-active{/if}">论坛主题 <em>{$stats.topics}</em></a>
-                <a href="/bbs/u/{$author.id}?tab=replies" class="{if $tab == 'replies'}is-active{/if}">论坛回复 <em>{$stats.replies}</em></a>
-                <a href="/bbs/u/{$author.id}?tab=comments" class="{if $tab == 'comments'}is-active{/if}">文章评论 <em>{$stats.comments}</em></a>
+                <a href="{:author_url($author, 0, 'articles')}" class="{if $tab == 'articles'}is-active{/if}">文章 <em>{$stats.articles}</em></a>
+                <a href="{:author_url($author, 0, 'topics')}" class="{if $tab == 'topics'}is-active{/if}">论坛主题 <em>{$stats.topics}</em></a>
+                <a href="{:author_url($author, 0, 'replies')}" class="{if $tab == 'replies'}is-active{/if}">论坛回复 <em>{$stats.replies}</em></a>
+                <a href="{:author_url($author, 0, 'comments')}" class="{if $tab == 'comments'}is-active{/if}">文章评论 <em>{$stats.comments}</em></a>
             </div>
 
             {if $tab == 'articles'}
@@ -167,3 +169,5 @@
     </div>
 </div>
 {/block}
+
+

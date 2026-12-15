@@ -1,5 +1,5 @@
 <div class="topic-row{if $t.is_top} is-pinned{/if}">
-    <a href="/bbs/u/{$t.user_id}">
+    <a href="{:author_url($t.username, $t.user_id)}">
         <img class="avatar" src="{$t.avatar|default='/assets/img/avatar.svg'}" alt="{$t.nickname}">
     </a>
     <div>

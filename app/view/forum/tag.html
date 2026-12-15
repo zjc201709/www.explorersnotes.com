@@ -14,7 +14,7 @@
     <div class="topic-list" style="margin-top:14px;">
         {volist name="topics" id="t"}
         <div class="topic-row">
-            <a href="/bbs/u/{$t.user_id}">
+            <a href="{:author_url($t.username, $t.user_id)}">
                 <img class="avatar" src="{$t.avatar|default='/assets/img/avatar.svg'}" alt="{$t.nickname}">
             </a>
             <div>

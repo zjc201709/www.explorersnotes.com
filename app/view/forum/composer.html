@@ -21,8 +21,10 @@
                 </label>
                 {/volist}
             </div>
+            {if can('forum.topic.tag')}
             <div class="c-pop-title">标签（用逗号分隔，最多 5 个）</div>
             <input type="text" id="c-tags" class="c-input" placeholder="例如：经验, 新手">
+            {/if}
             {if !empty($identities)}
             <div class="c-pop-title">发布身份</div>
             <select id="c-identity" class="c-input">

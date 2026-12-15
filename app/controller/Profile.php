@@ -18,11 +18,11 @@ class Profile extends BaseController
         if (!$user) {
             abort(404, '用户不存在');
         }
-        if ($me = current_user()) {
-            recent_touch((int) $me['id'], (int) $user['id'], 'visit');
-        }
+        // 公开主页统一放在博客侧：/archives/author/:username
+        $tab = (string) $this->request->param('tab', '');
+        $url = author_url(['username' => $user['username'], 'id' => $user['id']], 0, $tab);
 
-        return $this->renderProfile($user);
+        return redirect($url, 301);
     }
 
     public function byName(string $username = '')
@@ -35,6 +35,9 @@ class Profile extends BaseController
         }
         if (!$user || !(int) $user['status']) {
             abort(404, '用户不存在或已停用');
+        }
+        if ($me = current_user()) {
+            recent_touch((int) $me['id'], (int) $user['id'], 'visit');
         }
 
         return $this->renderProfile($user);
@@ -74,7 +77,7 @@ class Profile extends BaseController
                 ->field('a.*,c.name as category_name,c.slug as category_slug')
                 ->where('a.user_id', $uid)->where('a.status', 1)
                 ->order('a.id desc')->page($page, $per)->select()->toArray();
-            $pager = pager($page, $total, $per, '/bbs/u/' . $uid . '?tab=articles&');
+            $pager = pager($page, $total, $per, author_url($user, 0, 'articles') . '&');
         } elseif ($tab === 'topics') {
             $total = $stats['topics'];
             $topics = Db::name('topics')->alias('t')
@@ -82,7 +85,7 @@ class Profile extends BaseController
                 ->field('t.id,t.title,t.replies,t.views,t.created_at,t.last_reply_at,b.name as board_name,b.color as board_color')
                 ->where('t.user_id', $uid)->where('t.status', 1)
                 ->order('t.id desc')->page($page, $per)->select()->toArray();
-            $pager = pager($page, $total, $per, '/bbs/u/' . $uid . '?tab=topics&');
+            $pager = pager($page, $total, $per, author_url($user, 0, 'topics') . '&');
         } elseif ($tab === 'replies') {
             $total = $stats['replies'];
             $replies = Db::name('replies')->alias('r')
@@ -90,7 +93,7 @@ class Profile extends BaseController
                 ->field('r.id,r.topic_id,r.content,r.created_at,t.title as topic_title')
                 ->where('r.user_id', $uid)->where('r.status', 1)
                 ->order('r.id desc')->page($page, $per)->select()->toArray();
-            $pager = pager($page, $total, $per, '/bbs/u/' . $uid . '?tab=replies&');
+            $pager = pager($page, $total, $per, author_url($user, 0, 'replies') . '&');
         } else {
             $total = $stats['comments'];
             $comments = Db::name('comments')->alias('c')
@@ -98,7 +101,7 @@ class Profile extends BaseController
                 ->field('c.id,c.article_id,c.content,c.created_at,a.title as article_title')
                 ->where('c.user_id', $uid)->where('c.status', 1)
                 ->order('c.id desc')->page($page, $per)->select()->toArray();
-            $pager = pager($page, $total, $per, '/bbs/u/' . $uid . '?tab=comments&');
+            $pager = pager($page, $total, $per, author_url($user, 0, 'comments') . '&');
         }
 
         // ---------- 侧栏 ----------
@@ -131,8 +134,9 @@ class Profile extends BaseController
             'hotArticles' => $hotArticles,
             'hotTopics'   => $hotTopics,
             'pager'       => $pager,
-            'active'      => 'forum',
+            'active'      => '',
             'pageTitle'   => $user['display'] . ' 的主页',
         ]);
     }
 }
+
