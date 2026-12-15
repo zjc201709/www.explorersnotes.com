@@ -3,7 +3,23 @@
 {block name="title"}标签 · {$site.forum}{/block}
 
 {block name="content"}
-<div class="wrap" style="padding: 36px 0 72px;">
+<style>
+.tag-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 14px; margin-top: 16px; }
+.tag-card { position: relative; display: flex; flex-direction: column; justify-content: space-between; min-height: 168px; padding: 18px 20px 14px; border-radius: 3px; color: #fff; text-decoration: none; overflow: hidden; box-shadow: 0 1px 2px rgba(15,23,42,.12); }
+.tag-card::after { content: ''; position: absolute; left: 0; right: 0; bottom: 0; height: 1px; background: rgba(0,0,0,.06); }
+.tag-card:hover { filter: brightness(1.06); }
+.tag-card-head { display: flex; align-items: center; gap: 10px; }
+.tag-card-head .ico { width: 22px; height: 22px; opacity: .95; }
+.tag-card-head b { font-size: 19px; font-weight: 600; letter-spacing: .3px; }
+.tag-card-desc { margin-top: 10px; font-size: 12.5px; line-height: 1.7; color: rgba(255,255,255,.86); }
+.tag-card-foot { margin-top: 18px; padding-top: 10px; border-top: 1px solid rgba(255,255,255,.25); display: flex; align-items: center; gap: 8px; font-size: 12px; color: rgba(255,255,255,.88); }
+.tag-card-foot .t { flex: 1 1 auto; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.tag-card-foot .n { flex: 0 0 auto; opacity: .9; }
+.tag-card-empty { opacity: .55; }
+@media (max-width: 640px) { .tag-grid { grid-template-columns: minmax(0, 1fr); } }
+</style>
+
+<div class="wrap" style="padding: 30px 20px 72px;">
     <div class="breadcrumb"><a href="/bbs">{$site.forum}</a> <span>/</span> <span>标签</span></div>
 
     <div class="section-head">
@@ -11,12 +27,24 @@
         <span>共 {:$tags ? count($tags) : 0} 个</span>
     </div>
 
-    <div class="board-bar" style="margin-top:14px;">
+    <div class="tag-grid">
         {volist name="tags" id="t"}
-        <a class="chip" href="/bbs/tag/{$t.slug}">#{$t.name} <small>{$t.count}</small></a>
+        <a class="tag-card{if $t.count == 0} tag-card-empty{/if}" href="/bbs/tag/{$t.slug}" style="background:{$t.color};">
+            <div>
+                <div class="tag-card-head">
+                    <span class="ico">{:icon($t.icon)}</span>
+                    <b>{$t.name}</b>
+                </div>
+                <div class="tag-card-desc">{$t.description ?: '共 ' . $t.count . ' 个主题'}</div>
+            </div>
+            <div class="tag-card-foot">
+                <span class="t">{if $t.latest_title}{$t.latest_title}{else}还没有主题{/if}</span>
+                <span class="n">{if $t.latest_time}{:time_ago($t.latest_time)}{else}{$t.count} 主题{/if}</span>
+            </div>
+        </a>
         {/volist}
         {empty name="tags"}
-        <div class="empty" style="width:100%;">还没有标签，发帖时填写即可自动创建。</div>
+        <div class="empty">还没有标签，发帖时填写即可自动创建。</div>
         {/empty}
     </div>
 </div>

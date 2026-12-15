@@ -365,7 +365,7 @@ class Admin extends BaseController
         if ($kw !== '') {
             $query->whereLike('name', '%' . $kw . '%');
         }
-        $list = $query->order('id asc')->select()->toArray();
+        $list = $query->order('sort asc,id asc')->select()->toArray();
 
         $empty = 0;
         foreach ($list as &$t) {
@@ -411,7 +411,20 @@ class Admin extends BaseController
             return redirect(back_url('/admin/tags'))->with('error', '别名「' . $slug . '」已被占用');
         }
 
-        $data = ['name' => $name, 'slug' => $slug];
+        $data = [
+            'name'        => $name,
+            'slug'        => $slug,
+            'color'       => trim((string) $this->request->post('color', '')),
+            'sort'        => (int) $this->request->post('sort', 0),
+            'hide_home'   => $this->request->post('hide_home') ? 1 : 0,
+            'description' => trim((string) $this->request->post('description', '')),
+        ];
+        if ($data['color'] !== '' && !preg_match('/^#[0-9a-fA-F]{3,8}$/', $data['color'])) {
+            return redirect(back_url('/admin/tags'))->with('error', '颜色请填 #RRGGBB 格式');
+        }
+        if (mb_strlen($data['description']) > 120) {
+            return redirect(back_url('/admin/tags'))->with('error', '描述不超过 120 字');
+        }
         if ($id) {
             Db::name('tags')->where('id', $id)->update($data);
         } else {

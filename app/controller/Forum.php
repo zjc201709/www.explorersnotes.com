@@ -466,11 +466,30 @@ class Forum extends BaseController
     /** 标签广场 */
     public function tags()
     {
-        $tags = Db::name('tags')->order('id asc')->select()->toArray();
+        $tags = Db::name('tags')->order('sort asc,id asc')->select()->toArray();
         foreach ($tags as &$t) {
             $t['count'] = Db::name('topic_tags')->where('tag_id', $t['id'])->count();
+            $t['color'] = $t['color'] ?: '#2f6fed';
+            $t['icon']  = board_icon($t['slug']);
+            // 该标签下最新主题，用于宫格卡片底部
+            $ids = Db::name('topic_tags')->where('tag_id', $t['id'])->column('topic_id') ?: [0];
+            $latest = Db::name('topics')->whereIn('id', $ids)->where('status', 1)
+                ->order('last_reply_at desc,id desc')->find();
+            $t['latest_title'] = $latest['title'] ?? '';
+            $t['latest_time']  = $latest['last_reply_at'] ?? ($latest['created_at'] ?? '');
         }
         unset($t);
+
+        // 有内容的标签排前面，空标签垫后
+        usort($tags, function ($a, $b) {
+            if (($a['count'] > 0) !== ($b['count'] > 0)) {
+                return $a['count'] > 0 ? -1 : 1;
+            }
+            if ((int) $a['sort'] !== (int) $b['sort']) {
+                return (int) $a['sort'] <=> (int) $b['sort'];
+            }
+            return (int) $a['id'] <=> (int) $b['id'];
+        });
 
         return view('forum/tags', [
             'tags'   => $tags,
