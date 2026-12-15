@@ -1192,18 +1192,13 @@ class Admin extends BaseController
         return redirect('/admin/settings')->with('success', '设置已保存');
     }
 
-    /** 邮件设置（系统 → 邮件设置） */
+    /** 邮件设置（系统 → 邮件设置：只放 SMTP 与找回密码有效期） */
     public function mail()
     {
         $rows = Db::name('settings')->select()->toArray();
         $map = [];
         foreach ($rows as $s) {
             $map[$s['name']] = $s['value'];
-        }
-
-        $tpls = [];
-        foreach (array_keys(mail_scenes()) as $scene) {
-            $tpls[$scene] = mail_scene_tpl($scene);
         }
 
         // 补齐默认键，避免视图首次进入时报未定义
@@ -1216,6 +1211,16 @@ class Admin extends BaseController
             $map[$k] = $map[$k] ?? $v;
         }
 
+        return view('admin/mail', [
+            'settings' => $map,
+            'mailOn'   => mail_enabled(),
+            'menu'     => 'mail',
+        ]);
+    }
+
+    /** 邮件发送（系统 → 邮件发送：选模板 + 预览 + 批量发） */
+    public function mailSend()
+    {
         $base = Db::name('users')->where('status', 1)->where('email', '<>', '');
         $stats = [
             'all'        => (int) (clone $base)->count(),
@@ -1230,15 +1235,110 @@ class Admin extends BaseController
             $roles = [];
         }
 
-        return view('admin/mail', [
-            'settings' => $map,
-            'tpls'     => $tpls,
-            'scenes'   => mail_scenes(),
-            'stats'    => $stats,
-            'roles'    => $roles,
-            'mailOn'   => mail_enabled(),
-            'menu'     => 'mail',
+        $templates = mail_templates();
+        $curId = (int) $this->request->param('tpl', $templates[0]['id'] ?? 0);
+        $cur = mail_template($curId) ?: ($templates[0] ?? null);
+
+        return view('admin/mail_send', [
+            'templates' => $templates,
+            'cur'       => $cur,
+            'scenes'    => mail_scenes(),
+            'stats'     => $stats,
+            'roles'     => $roles,
+            'preview'   => $cur ? $this->mailPreviewHtml($cur) : '',
+            'mailOn'    => mail_enabled(),
+            'tplJson'   => json_encode([
+                'templates' => $templates,
+                'scenes'    => mail_scenes(),
+                'preview'   => $cur ? $this->mailPreviewHtml($cur) : '',
+            ], JSON_UNESCAPED_UNICODE | JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT),
+            'ttlDefault' => (int) setting('mail_reset_ttl', '30'),
+            'menu'      => 'mail_send',
         ]);
+    }
+
+    /** 渲染一封示例邮件（预览用） */
+    private function mailPreviewHtml(array $t): string
+    {
+        $u = current_user() ?: ['username' => 'demo', 'nickname' => '示例用户', 'email' => 'demo@example.com'];
+        $scene = (string) ($t['scene'] ?? 'notice');
+        $link = $scene === 'reset'
+            ? site_base() . '/reset/0123456789abcdef0123456789abcdef01234567'
+            : ($scene === 'activate' ? site_base() . '/verify/0123456789abcdef0123456789abcdef01234567' : site_base() . '/bbs');
+        $vars = [
+            'site'     => (string) setting('site_name', '探索者笔记'),
+            'nickname' => (string) (($u['nickname'] ?? '') ?: ($u['username'] ?? '示例用户')),
+            'username' => (string) ($u['username'] ?? 'demo'),
+            'email'    => (string) ($u['email'] ?? 'demo@example.com'),
+            'link'     => $link,
+            'expires'  => date('Y-m-d H:i', time() + max(5, (int) ($t['ttl'] ?? 30)) * 60),
+            'date'     => date('Y-m-d H:i:s'),
+        ];
+        $subject = mail_render((string) ($t['subject'] ?? ''), $vars);
+        return mail_html($subject, mail_body_to_html(mail_render((string) ($t['body'] ?? ''), $vars)));
+    }
+
+    /** 预览接口：返回整封邮件的 HTML */
+    public function mailPreview()
+    {
+        $t = mail_template((int) $this->request->post('id', 0));
+        if (!$t) {
+            return json(['code' => 1, 'msg' => '模板不存在']);
+        }
+        return json(['code' => 0, 'html' => $this->mailPreviewHtml($t)]);
+    }
+
+    /** 新建 / 编辑模板（弹窗提交） */
+    public function mailTplSave()
+    {
+        mail_template_seed();
+        $id      = (int) $this->request->post('id', 0);
+        $name    = trim((string) $this->request->post('name', ''));
+        $scene   = (string) $this->request->post('scene', 'notice');
+        $subject = trim((string) $this->request->post('subject', ''));
+        $body    = (string) $this->request->post('body', '');
+        $ttl     = max(5, min(1440, (int) $this->request->post('ttl', 30)));
+
+        if ($name === '') {
+            return json(['code' => 1, 'msg' => '请填写模板名称']);
+        }
+        if (!isset(mail_scenes()[$scene])) {
+            $scene = 'notice';
+        }
+        if (trim($subject) === '') {
+            return json(['code' => 1, 'msg' => '请填写邮件主题']);
+        }
+        if (trim($body) === '') {
+            return json(['code' => 1, 'msg' => '请填写邮件正文']);
+        }
+
+        $now = date('Y-m-d H:i:s');
+        $data = [
+            'name' => $name, 'scene' => $scene, 'subject' => $subject,
+            'body' => $body, 'ttl' => $ttl, 'updated_at' => $now,
+        ];
+        if ($id > 0) {
+            Db::name('mail_templates')->where('id', $id)->update($data);
+        } else {
+            $data['created_at'] = $now;
+            $id = (int) Db::name('mail_templates')->insertGetId($data);
+        }
+
+        return json(['code' => 0, 'msg' => '模板已保存', 'id' => $id]);
+    }
+
+    /** 删除模板 */
+    public function mailTplDelete()
+    {
+        $id = (int) $this->request->post('id', 0);
+        if ($id <= 0) {
+            return json(['code' => 1, 'msg' => '参数不正确']);
+        }
+        if (count(mail_templates()) <= 1) {
+            return json(['code' => 1, 'msg' => '至少保留一个模板']);
+        }
+        Db::name('mail_templates')->where('id', $id)->delete();
+        return json(['code' => 0, 'msg' => '已删除']);
     }
 
     /** 保存 SMTP 配置 */
@@ -1254,6 +1354,7 @@ class Admin extends BaseController
             'mail_user'      => trim((string) $this->request->post('mail_user', '')),
             'mail_from'      => trim((string) $this->request->post('mail_from', '')),
             'mail_from_name' => trim((string) $this->request->post('mail_from_name', '')),
+            'mail_reset_ttl' => (string) max(5, min(1440, (int) $this->request->post('mail_reset_ttl', 30))),
         ];
         if ($pass !== '') {
             $map['mail_pass'] = $pass;
@@ -1263,46 +1364,30 @@ class Admin extends BaseController
         return redirect('/admin/mail')->with('success', '邮件配置已保存');
     }
 
-    /** 保存邮件模板与重置链接有效期 */
-    public function mailTplSave()
-    {
-        $map = [
-            'mail_reset_ttl' => (string) max(5, min(1440, (int) $this->request->post('mail_reset_ttl', 30))),
-        ];
-        foreach (array_keys(mail_scenes()) as $scene) {
-            $map['mail_tpl_' . $scene . '_subject'] = trim((string) $this->request->post('tpl_' . $scene . '_subject', ''));
-            $map['mail_tpl_' . $scene . '_body']    = (string) $this->request->post('tpl_' . $scene . '_body', '');
-        }
-        $this->saveSettings($map);
-
-        return redirect('/admin/mail')->with('success', '模板与有效期已保存');
-    }
-
     /** 批量发信（前端分批发，一次一批） */
     public function mailBatch()
     {
-        $scene = (string) $this->request->post('scene', 'reset');
-        if (!isset(mail_scenes()[$scene])) {
-            return json(['code' => 1, 'msg' => '场景不正确']);
-        }
         if (!mail_enabled()) {
             return json(['code' => 1, 'msg' => '邮件功能未开启，或 SMTP 配置不完整']);
+        }
+
+        $tpl = mail_template((int) $this->request->post('template_id', 0));
+        if (!$tpl) {
+            return json(['code' => 1, 'msg' => '请先选择邮件模板']);
+        }
+        $scene = (string) ($tpl['scene'] ?? 'notice');
+        if (!isset(mail_scenes()[$scene])) {
+            $scene = 'notice';
         }
 
         $offset   = max(0, (int) $this->request->post('offset', 0));
         $limit    = max(1, min(30, (int) $this->request->post('limit', 10)));
         $roleId   = (int) $this->request->post('role_id', 0);
         $verified = (string) $this->request->post('verified', 'all');
-        $ttl      = max(5, min(1440, (int) $this->request->post('ttl', (int) setting('mail_reset_ttl', 30))));
+        $ttl      = max(5, min(1440, (int) $this->request->post('ttl', (int) ($tpl['ttl'] ?? 30))));
 
-        $subjectTpl = (string) $this->request->post('subject', '');
-        $bodyTpl    = (string) $this->request->post('body', '');
-        if ($subjectTpl === '') {
-            $subjectTpl = mail_scene_tpl($scene)['subject'];
-        }
-        if ($bodyTpl === '') {
-            $bodyTpl = mail_scene_tpl($scene)['body'];
-        }
+        $subjectTpl = (string) ($tpl['subject'] ?? '');
+        $bodyTpl    = (string) ($tpl['body'] ?? '');
 
         $build = function () use ($roleId, $verified) {
             $q = Db::name('users')->where('status', 1)->where('email', '<>', '');

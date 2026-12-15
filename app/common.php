@@ -622,6 +622,89 @@ if (!function_exists('mail_scene_tpl')) {
     }
 }
 
+/* ---------------- 邮件模板库（mail_templates 表） ---------------- */
+
+if (!function_exists('mail_template_seed')) {
+    /** 建表 + 首次写入三条内置模板 */
+    function mail_template_seed(): void
+    {
+        static $done = false;
+        if ($done) {
+            return;
+        }
+        $done = true;
+        try {
+            Db::execute("CREATE TABLE IF NOT EXISTS `mail_templates` (
+                `id` INT NOT NULL AUTO_INCREMENT,
+                `name` VARCHAR(100) NOT NULL DEFAULT '',
+                `scene` VARCHAR(20) NOT NULL DEFAULT 'notice',
+                `subject` VARCHAR(255) NOT NULL DEFAULT '',
+                `body` TEXT NULL,
+                `ttl` INT NOT NULL DEFAULT 30,
+                `created_at` VARCHAR(25) NOT NULL DEFAULT '',
+                `updated_at` VARCHAR(25) NOT NULL DEFAULT '',
+                PRIMARY KEY (`id`)
+            ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4");
+
+            if ((int) Db::name('mail_templates')->count() === 0) {
+                $now = date('Y-m-d H:i:s');
+                foreach (mail_scenes() as $scene => $label) {
+                    $def = mail_default_tpl($scene);
+                    Db::name('mail_templates')->insert([
+                        'name'       => $label,
+                        'scene'      => $scene,
+                        'subject'    => $def['subject'],
+                        'body'       => $def['body'],
+                        'ttl'        => 30,
+                        'created_at' => $now,
+                        'updated_at' => $now,
+                    ]);
+                }
+            }
+        } catch (\Throwable $e) {
+            // 表建不起来时保持静默，页面仍可用默认模板
+        }
+    }
+}
+
+if (!function_exists('mail_templates')) {
+    /** 全部模板（失败时退回默认三条，保证下拉不空） */
+    function mail_templates(): array
+    {
+        mail_template_seed();
+        try {
+            $rows = Db::name('mail_templates')->order('id asc')->select()->toArray();
+            if ($rows) {
+                return $rows;
+            }
+        } catch (\Throwable $e) {
+        }
+
+        $out = [];
+        $i = 1;
+        foreach (mail_scenes() as $scene => $label) {
+            $def = mail_default_tpl($scene);
+            $out[] = [
+                'id' => $i++, 'name' => $label, 'scene' => $scene,
+                'subject' => $def['subject'], 'body' => $def['body'], 'ttl' => 30,
+            ];
+        }
+        return $out;
+    }
+}
+
+if (!function_exists('mail_template')) {
+    function mail_template(int $id): ?array
+    {
+        foreach (mail_templates() as $t) {
+            if ((int) $t['id'] === $id) {
+                return $t;
+            }
+        }
+        return null;
+    }
+}
+
 /* ---------------- 密码重置链接 ---------------- */
 
 if (!function_exists('issue_reset_token')) {

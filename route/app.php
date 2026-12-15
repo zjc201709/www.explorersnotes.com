@@ -106,10 +106,13 @@ Route::group('admin', function () {
     Route::get('settings', 'Admin/settings');
     Route::post('settings/save', 'Admin/settingsSave');
 Route::post('mail/test', 'Admin/mailTest');
-Route::get('mail', 'Admin/mail');
-Route::post('mail/save', 'Admin/mailSave');
-Route::post('mail/tpl/save', 'Admin/mailTplSave');
-Route::post('mail/batch', 'Admin/mailBatch');
+    Route::get('mail', 'Admin/mail');
+    Route::post('mail/save', 'Admin/mailSave');
+    Route::get('mail/send', 'Admin/mailSend');
+    Route::post('mail/preview', 'Admin/mailPreview');
+    Route::post('mail/tpl', 'Admin/mailTplSave');
+    Route::post('mail/tpl/delete', 'Admin/mailTplDelete');
+    Route::post('mail/batch', 'Admin/mailBatch');
 
     Route::get('widgets', 'Admin/widgets');
     Route::post('widget/save', 'Admin/widgetSave');
