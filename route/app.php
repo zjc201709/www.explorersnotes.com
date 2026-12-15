@@ -47,6 +47,8 @@ Route::post('bbs/d/:id/reply', 'Forum/reply');
 Route::get('bbs/u/:id', 'Profile/show')->pattern(['id' => '\d+']);
 Route::get('bbs/mention/search', 'Forum/mentionSearch');
 Route::get('bbs/notify', 'Forum/notify');
+Route::post('bbs/notify/read-all', 'Forum/notifyReadAll');
+Route::post('bbs/notify/read/:id', 'Forum/notifyRead')->pattern(['id' => '\d+']);
 
 // ------------------ 上传 ------------------
 Route::post('upload/image', 'Upload/image');

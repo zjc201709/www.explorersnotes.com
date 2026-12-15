@@ -324,6 +324,7 @@ class Admin extends BaseController
             'description' => trim((string) $this->request->post('description')),
             'color'       => trim((string) $this->request->post('color', '#d9251d')),
             'sort'        => (int) $this->request->post('sort', 0),
+            'hide_home'   => $this->request->post('hide_home') ? 1 : 0,
         ];
         if ($id) {
             Db::name('boards')->where('id', $id)->update($data);

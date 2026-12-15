@@ -24,13 +24,18 @@ class Forum extends BaseController
             ->field('t.*,u.nickname,u.username,u.avatar,b.name as board_name,b.slug as board_slug,b.color as board_color,r.nickname as last_reply_name')
             ->where('t.status', 1);
 
+        // 「不在首页显示」的版块：只在版块页露出，首页列表与侧栏都不出现
+        $hiddenBoards = Db::name('boards')->where('hide_home', 1)->column('id');
         if ($board !== '') {
             $boardRow = Db::name('boards')->where('slug', $board)->find();
             if (!$boardRow) {
                 abort(404, '版块不存在');
             }
             $query->where('t.board_id', $boardRow['id']);
+        } elseif ($hiddenBoards) {
+            $query->whereNotIn('t.board_id', $hiddenBoards);
         }
+        $onHome = $board === '';
 
         if ($kw !== '') {
             $query->where('t.title', 'like', '%' . $kw . '%');
@@ -61,12 +66,15 @@ class Forum extends BaseController
             ->leftJoin('topics t', 't.id = r.topic_id')
             ->field('r.*,u.nickname,u.avatar,t.title as topic_title')
             ->where('r.status', 1)->where('t.status', 1)
+            ->when($onHome && $hiddenBoards, fn($q) => $q->whereNotIn('t.board_id', $hiddenBoards))
             ->order('r.id desc')->limit(6)->select()->toArray();
 
         $hotTopics = Db::name('topics')->where('status', 1)
+            ->when($onHome && $hiddenBoards, fn($q) => $q->whereNotIn('board_id', $hiddenBoards))
             ->order('replies desc,views desc')->limit(6)->select()->toArray();
 
         $newTopics = Db::name('topics')->where('status', 1)
+            ->when($onHome && $hiddenBoards, fn($q) => $q->whereNotIn('board_id', $hiddenBoards))
             ->order('created_at desc,id desc')->limit(6)->select()->toArray();
 
         $stats = [
@@ -121,6 +129,7 @@ class Forum extends BaseController
         Db::name('topics')->where('id', $topic['id'])->inc('views')->update();
         if ($viewer = current_user()) {
             recent_touch((int) $viewer['id'], (int) $topic['user_id'], 'visit');
+            topic_mark_read((int) $viewer['id'], (int) $topic['id']);
         }
 
         // 正文字数与预计阅读时长
@@ -820,22 +829,50 @@ class Forum extends BaseController
         $this->needLogin();
         $me = current_user();
 
-        // 打开页面即标记已读
-        Db::name('notifications')->where('user_id', $me['id'])->where('is_read', 0)->update(['is_read' => 1]);
-
+        // 不再进页面就全部已读：由「全部已读」按钮或点击单条来决定
         $total  = Db::name('notifications')->where('user_id', $me['id'])->count();
         $page   = max(1, (int) $this->request->param('page', 1));
         $per    = 20;
         $rows   = Db::name('notifications')->alias('n')
             ->leftJoin('users u', 'u.id = n.actor_id')
-            ->field('n.*,u.nickname,u.avatar')
+            ->leftJoin('topics t', 't.id = n.topic_id')
+            ->leftJoin('boards b', 'b.id = t.board_id')
+            ->field('n.*,u.nickname,u.avatar,b.name as board_name,b.color as board_color,b.slug as board_slug')
             ->where('n.user_id', $me['id'])
             ->order('n.id desc')->page($page, $per)->select()->toArray();
 
+        // 每行显示「这个帖子还有多少回帖没看」
+        $unreadMap = topic_unread_map((int) $me['id'], array_column($rows, 'topic_id'));
+        foreach ($rows as &$r) {
+            $tid = (int) $r['topic_id'];
+            $r['unread'] = $tid ? (int) ($unreadMap[$tid] ?? 0) : 0;
+        }
+        unset($r);
+
         return view('forum/notify', [
-            'rows'   => $rows,
-            'pager'  => pager($page, $total, $per, '/bbs/notify'),
-            'active' => 'forum',
+            'rows'        => $rows,
+            'unreadTotal' => unread_notifications((int) $me['id']),
+            'pager'       => pager($page, $total, $per, '/bbs/notify'),
+            'active'      => 'forum',
         ]);
+    }
+
+    /** 全部标为已读 */
+    public function notifyReadAll()
+    {
+        $this->needLogin();
+        $me = current_user();
+        Db::name('notifications')->where('user_id', $me['id'])->where('is_read', 0)->update(['is_read' => 1]);
+        return json(['code' => 0, 'msg' => '已全部标记为已读']);
+    }
+
+    /** 单条标为已读 */
+    public function notifyRead($id)
+    {
+        $me = current_user();
+        if ($me) {
+            Db::name('notifications')->where('id', (int) $id)->where('user_id', $me['id'])->update(['is_read' => 1]);
+        }
+        return json(['code' => 0]);
     }
 }

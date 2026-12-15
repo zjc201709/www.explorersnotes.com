@@ -702,6 +702,57 @@ if (!function_exists('unread_notifications')) {
             return 0;
         }
     }
+
+    /** 记录「这个主题我看到哪一楼」 */
+    function topic_mark_read(int $uid, int $topicId): void
+    {
+        if ($uid <= 0 || $topicId <= 0) {
+            return;
+        }
+        try {
+            $last = (int) Db::name('replies')->where('topic_id', $topicId)->where('status', 1)->max('id');
+            $now  = date('Y-m-d H:i:s');
+            $row  = Db::name('topic_reads')->where('user_id', $uid)->where('topic_id', $topicId)->find();
+            if ($row) {
+                if ($last > (int) $row['last_reply_id']) {
+                    Db::name('topic_reads')->where('id', $row['id'])->update(['last_reply_id' => $last, 'updated_at' => $now]);
+                }
+            } else {
+                Db::name('topic_reads')->insert([
+                    'user_id' => $uid, 'topic_id' => $topicId,
+                    'last_reply_id' => $last, 'updated_at' => $now,
+                ]);
+            }
+        } catch (\Throwable $e) {
+            // 记录失败不影响阅读
+        }
+    }
+
+    /** 批量取「某人在这些主题里还有多少条回帖没看」 */
+    function topic_unread_map(int $uid, array $topicIds): array
+    {
+        $topicIds = array_values(array_unique(array_filter(array_map('intval', $topicIds))));
+        if ($uid <= 0 || !$topicIds) {
+            return [];
+        }
+        try {
+            $reads = Db::name('topic_reads')->where('user_id', $uid)->whereIn('topic_id', $topicIds)
+                ->column('last_reply_id', 'topic_id');
+            $rows = Db::name('replies')->whereIn('topic_id', $topicIds)->where('status', 1)
+                ->field('topic_id,COUNT(*) as c,MAX(id) as maxid')->group('topic_id')->select()->toArray();
+            $map = [];
+            foreach ($rows as $r) {
+                $tid  = (int) $r['topic_id'];
+                $seen = (int) ($reads[$tid] ?? 0);
+                $map[$tid] = $seen > 0
+                    ? (int) Db::name('replies')->where('topic_id', $tid)->where('status', 1)->where('id', '>', $seen)->count()
+                    : (int) $r['c'];
+            }
+            return $map;
+        } catch (\Throwable $e) {
+            return [];
+        }
+    }
 }
 
 if (!function_exists('csrf_field')) {
@@ -792,6 +843,7 @@ if (!function_exists('icon')) {
             'plus'      => '<path d="M12 5v14M5 12h14"/>',
             'bell'      => '<path d="M18 15V10a6 6 0 1 0-12 0v5l-1.6 2.6A.8.8 0 0 0 5 19h14a.8.8 0 0 0 .6-1.4z"/><path d="M10 22h4"/>',
             'minus'     => '<path d="M5 12h14"/>',
+            'refresh'   => '<path d="M21 12a9 9 0 1 1-2.6-6.4"/><path d="M21 4.5V10h-5.5"/>',
         ];
         $d = $paths[$name] ?? '';
         return '<svg class="ico ' . $class . '" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' . $d . '</svg>';
