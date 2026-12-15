@@ -1075,7 +1075,7 @@ class Admin extends BaseController
     public function settingsSave()
     {
         $fields = ['site_name', 'site_slogan', 'forum_name', 'site_notice', 'site_icp',
-                   'notice_modal_body', 'notice_modal_link_text', 'notice_modal_link_url',
+                   'notice_modal_body',
                    'list_mode_blog', 'list_mode_forum', 'forum_sort_style', 'reply_depth_max'];
         foreach ($fields as $f) {
             $value = trim((string) $this->request->post($f, ''));
@@ -1087,7 +1087,7 @@ class Admin extends BaseController
             }
         }
 
-        // 公告弹窗：开关 + 提醒频率
+        // 首页顶部公告：开关 + 重新显示频率
         $noticeEnable   = $this->request->post('notice_modal_enable') ? '1' : '0';
         $freq           = (string) $this->request->post('notice_modal_freq', 'day');
         $freq           = in_array($freq, ['day', 'month', 'year', 'once'], true) ? $freq : 'day';

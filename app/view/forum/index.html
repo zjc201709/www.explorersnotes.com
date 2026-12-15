@@ -11,9 +11,6 @@
         {if $noticeModal.body}
         <div class="notice-body notice-rich">{if $noticeModal.body_html}{$noticeModal.body|raw}{else/}{$noticeModal.body|nl2br|raw}{/if}</div>
         {/if}
-        {if $noticeModal.link_text}
-        <a class="notice-link" href="{$noticeModal.link_url|default='/'}">{$noticeModal.link_text}</a>
-        {/if}
     </div>
 </section>
 {/if}

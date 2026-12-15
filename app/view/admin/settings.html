@@ -95,32 +95,22 @@
         </div>
 
         <div class="setting-group">
-            <div class="setting-group-head">欢迎弹窗</div>
+            <div class="setting-group-head">首页顶部公告</div>
             <label class="switch-row">
                 <input type="checkbox" name="notice_modal_enable" value="1" {if $settings.notice_modal_enable == '1'}checked{/if}>
-                <span>开启访问弹窗 <em>访客进入站点时弹出欢迎提示，可手动关闭</em></span>
+                <span>显示首页顶部公告 <em>显示在论坛首页顶部固定栏下方，访客可手动关闭</em></span>
             </label>
             <div class="form-row">
-                <label>弹窗内容 <span class="tip">富文本编辑，标题、正文、图片、链接都在这里一次写完</span></label>
+                <label>公告内容 <span class="tip">在编辑器里直接排版，标题、正文、图片、链接都在这里写完</span></label>
                 <textarea class="rte-source" name="notice_modal_body" data-rte placeholder="欢迎来到 探索论坛&#10;&#10;在这里，你可以分享你的经历与奇遇，畅聊心中所想">{$settings.notice_modal_body|default=''}</textarea>
             </div>
-            <div class="two-col">
-                <div class="form-row">
-                    <label>按钮文字 <span class="tip">可留空，留空则不显示按钮</span></label>
-                    <input class="input" type="text" name="notice_modal_link_text" value="{$settings.notice_modal_link_text|default=''}" maxlength="20" placeholder="收藏我，给自己一个家">
-                </div>
-                <div class="form-row">
-                    <label>按钮链接</label>
-                    <input class="input" type="text" name="notice_modal_link_url" value="{$settings.notice_modal_link_url|default=''}" maxlength="200" placeholder="/bbs/new">
-                </div>
-            </div>
             <div class="form-row">
-                <label>提醒频率 <span class="tip">访客关闭后按此频率再次提醒</span></label>
+                <label>重新显示频率 <span class="tip">访客关闭后按此频率再次显示</span></label>
                 <select class="input" name="notice_modal_freq">
-                    <option value="day" {if $settings.notice_modal_freq == 'day' || !$settings.notice_modal_freq}selected{/if}>每天提醒一次</option>
-                    <option value="month" {if $settings.notice_modal_freq == 'month'}selected{/if}>每月提醒一次</option>
-                    <option value="year" {if $settings.notice_modal_freq == 'year'}selected{/if}>每年提醒一次</option>
-                    <option value="once" {if $settings.notice_modal_freq == 'once'}selected{/if}>只提醒一次（永久关闭）</option>
+                    <option value="day" {if $settings.notice_modal_freq == 'day' || !$settings.notice_modal_freq}selected{/if}>每天显示一次</option>
+                    <option value="month" {if $settings.notice_modal_freq == 'month'}selected{/if}>每月显示一次</option>
+                    <option value="year" {if $settings.notice_modal_freq == 'year'}selected{/if}>每年显示一次</option>
+                    <option value="once" {if $settings.notice_modal_freq == 'once'}selected{/if}>关闭后不再显示</option>
                 </select>
             </div>
         </div>
