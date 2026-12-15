@@ -200,6 +200,9 @@
     render();
     save();
     try { localStorage.setItem(KEY_ACTIVE, cur); } catch (e) {}
+    // 让外壳顶栏 / 侧栏跟着当前标签走
+    window.syrWantNav = cur;
+    try { window.dispatchEvent(new CustomEvent('syr:nav', { detail: cur })); } catch (e) {}
   }
 
   function open(url, title) {

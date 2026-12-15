@@ -50,6 +50,39 @@
     try { localStorage.setItem(NAV_KEY, name); } catch (err) {}
   });
 
+  /* ---------- 按当前标签的页面地址同步顶栏 / 侧栏（标签切换、刷新时用） ---------- */
+  var URL_GROUPS = [
+    [/^\/admin\/(articles|article|categories|category|comments|comment)(\/|$)/, 'content'],
+    [/^\/admin\/(topics|topic|replies|reply|reports|report|boards|board|tags|tag)(\/|$)/, 'community'],
+    [/^\/admin\/(users|user|roles|role|identities|identity)(\/|$)/, 'people'],
+    [/^\/admin\/(widgets|widget|navs|nav)(\/|$)/, 'appearance'],
+    [/^\/admin\/(settings|settings\/save)(\/|$)/, 'system']
+  ];
+
+  function applyByUrl(url) {
+    var path = '/admin';
+    try { path = new URL(url, location.origin).pathname.replace(/\/+$/, '') || '/admin'; } catch (e) { path = '/admin'; }
+    path = path.replace(/^\/admin\/+/, '/admin/');
+    if (/^\/admin$/.test(path)) {
+      apply('');
+      try { localStorage.setItem(NAV_KEY, ''); } catch (e) {}
+      return;
+    }
+    for (var i = 0; i < URL_GROUPS.length; i++) {
+      if (URL_GROUPS[i][0].test(path)) {
+        var name = URL_GROUPS[i][1];
+        apply(name);
+        try { localStorage.setItem(NAV_KEY, name); } catch (e) {}
+        return;
+      }
+    }
+    apply('');
+  }
+
+  window.syrApplyNav = applyByUrl;
+  window.addEventListener('syr:nav', function (e) { if (e.detail) applyByUrl(e.detail); });
+  if (window.syrWantNav) applyByUrl(window.syrWantNav);
+
   /* 侧栏收起 */
   var collapseBtn = document.getElementById('fa-collapse');
   if (collapseBtn) {
