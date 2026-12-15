@@ -23,7 +23,7 @@
         <a class="btn-new" href="/bbs/new" data-composer-open>发布主题</a>
 
         <ul class="fnav">
-            <li><a href="/bbs" class="{if !$boardRow && !$following}is-active{/if}">{:icon('chat')}<span>全部主题</span></a></li>
+            <li><a href="/bbs" class="{if !$boardRow && !$following && !$activeTag}is-active{/if}">{:icon('chat')}<span>全部主题</span></a></li>
             {if $me}
             <li><a href="/bbs/following" class="{if $following}is-active{/if}">{:icon('heart')}<span>我的关注</span></a></li>
             {/if}
@@ -31,7 +31,7 @@
             <li class="sep"></li>
             {volist name="sideTags" id="b"}
             <li>
-                <a href="/bbs/tag/{$b.slug}">
+                <a href="/bbs/tag/{$b.slug}" class="{if $activeTag && $activeTag.slug == $b.slug}is-active{/if}">
                     <span style="color:{$b.color};display:flex;">{:tag_icon((string)$b.icon)}</span>
                     <span>{$b.name}</span>
                 </a>

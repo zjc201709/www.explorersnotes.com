@@ -9,7 +9,7 @@ use think\facade\Db;
 class Forum extends BaseController
 {
     /** 论坛首页 / 版块列表 */
-    public function index(string $board = '')
+    public function index(string $board = '', string $tag = '')
     {
         $page  = max(1, (int) $this->request->param('page', 1));
         $sort  = (string) $this->request->param('sort', 'latest');
@@ -23,6 +23,25 @@ class Forum extends BaseController
         }
 
         $boardRow = null;
+        // 标签页也走这套列表：/bbs/tag/{slug}
+        $tagSlug = trim((string) ($tag !== '' ? $tag : $this->request->param('tag', '')));
+        $activeTag = null;
+        if (!$following && $tagSlug !== '') {
+            $activeTag = Db::name('tags')->where('slug', $tagSlug)->find();
+            if (!$activeTag) {
+                abort(404, '标签不存在');
+            }
+        } elseif (!$following && $board !== '') {
+            // 兼容老链接 /bbs/t/{slug}：先当标签找，找不到再当版块
+            $activeTag = Db::name('tags')->where('slug', $board)->find();
+            if (!$activeTag) {
+                $boardRow = Db::name('boards')->where('slug', $board)->find();
+                if (!$boardRow) {
+                    abort(404, '标签不存在');
+                }
+            }
+        }
+
         $query    = Db::name('topics')->alias('t')
             ->leftJoin('users u', 'u.id = t.user_id')
             ->leftJoin('users r', 'r.id = t.last_reply_uid')
@@ -35,16 +54,15 @@ class Forum extends BaseController
         if ($following) {
             $fIds = Db::name('topic_follows')->where('user_id', $me['id'])->column('topic_id');
             $query->whereIn('t.id', $fIds ?: [0]);
-        } elseif ($board !== '') {
-            $boardRow = Db::name('boards')->where('slug', $board)->find();
-            if (!$boardRow) {
-                abort(404, '版块不存在');
-            }
+        } elseif ($activeTag) {
+            $ids = Db::name('topic_tags')->where('tag_id', $activeTag['id'])->column('topic_id') ?: [0];
+            $query->whereIn('t.id', $ids);
+        } elseif ($boardRow) {
             $query->where('t.board_id', $boardRow['id']);
         } elseif ($hiddenBoards) {
             $query->whereNotIn('t.board_id', $hiddenBoards);
         }
-        $onHome = $board === '' && !$following;
+        $onHome = $board === '' && !$following && !$activeTag;
 
         if ($kw !== '') {
             $query->where('t.title', 'like', '%' . $kw . '%');
@@ -114,7 +132,12 @@ class Forum extends BaseController
         if ($kw !== '') {
             $qs[] = 'kw=' . urlencode($kw);
         }
-        $pagerBase = $following ? '/bbs/following' : ('/bbs' . ($boardRow ? '/t/' . $boardRow['slug'] : '')) . ($qs ? '?' . implode('&', $qs) : '');
+        $pagerBase = $following
+            ? '/bbs/following'
+            : ($activeTag
+                ? '/bbs/tag/' . $activeTag['slug']
+                : ('/bbs' . ($boardRow ? '/t/' . $boardRow['slug'] : '')));
+        $pagerBase .= $qs ? '?' . implode('&', $qs) : '';
         $moreUrl   = $pagerBase . ($qs ? '&' : '?') . 'page=' . ($page + 1);
 
         // 「加载更多」/「刷新」：只回传主题行
@@ -139,6 +162,7 @@ class Forum extends BaseController
             'sideTags'      => $this->tagsWithCount(),
             'identities'    => identity_options(),
             'boardRow'      => $boardRow,
+            'activeTag'     => $activeTag,
             'sort'          => $sort,
             'moreUrl'       => $moreUrl,
             'sortStyle'     => setting('forum_sort_style', 'tabs') === 'select' ? 'select' : 'tabs',
@@ -153,8 +177,12 @@ class Forum extends BaseController
             'active'        => 'forum',
             'kw'            => $kw,
             'following'     => $following,
-            'listBase'      => $following ? '/bbs/following' : ('/bbs' . ($boardRow ? '/t/' . $boardRow['slug'] : '')),
-            'pageTitle'     => $kw !== '' ? '搜索：' . $kw : ($following ? '我的关注' : ($boardRow ? $boardRow['name'] : '全部主题')),
+            'listBase'      => $following
+                ? '/bbs/following'
+                : ($activeTag
+                    ? '/bbs/tag/' . $activeTag['slug']
+                    : ('/bbs' . ($boardRow ? '/t/' . $boardRow['slug'] : ''))),
+            'pageTitle'     => $kw !== '' ? '搜索：' . $kw : ($following ? '我的关注' : ($activeTag ? '#' . $activeTag['name'] : ($boardRow ? $boardRow['name'] : '全部主题'))),
         ]);
     }
 
@@ -512,35 +540,6 @@ class Forum extends BaseController
 
         return view('forum/tags', [
             'tags'   => $tags,
-            'active' => 'forum',
-        ]);
-    }
-
-    /** 标签下的主题 */
-    public function tag(string $slug = '')
-    {
-        $tag = Db::name('tags')->where('slug', $slug)->find();
-        if (!$tag) {
-            abort(404, '标签不存在');
-        }
-
-        $page = max(1, (int) $this->request->param('page', 1));
-        $per  = 15;
-        $ids  = Db::name('topic_tags')->where('tag_id', $tag['id'])->column('topic_id') ?: [0];
-
-        $query = Db::name('topics')->alias('t')
-            ->leftJoin('users u', 'u.id = t.user_id')
-            ->leftJoin('boards b', 'b.id = t.board_id')
-            ->field('t.*,u.nickname,u.username,u.avatar,b.name as board_name,b.slug as board_slug,b.color as board_color')
-            ->whereIn('t.id', $ids)->where('t.status', 1);
-
-        $total = (clone $query)->count();
-        $topics = $query->order('t.last_reply_at desc')->page($page, $per)->select()->toArray();
-
-        return view('forum/tag', [
-            'tag'    => $tag,
-            'topics' => $topics,
-            'pager'  => pager($page, $total, $per, '/bbs/tag/' . $tag['slug']),
             'active' => 'forum',
         ]);
     }

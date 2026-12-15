@@ -36,7 +36,7 @@ Route::get('media/list', 'Media/index');
 Route::get('bbs', 'Forum/index');
 Route::get('bbs/search', 'Forum/index');
 Route::get('bbs/tags', 'Forum/tags');
-Route::get('bbs/tag/:slug', 'Forum/tag');
+Route::get('bbs/tag/:tag', 'Forum/index');
 Route::get('bbs/new', 'Forum/create');
 Route::post('bbs/new', 'Forum/save');
 Route::get('bbs/my', 'Forum/my');
