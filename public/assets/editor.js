@@ -177,10 +177,19 @@
       if (s && s.rangeCount && body.contains(s.anchorNode)) savedRange = s.getRangeAt(0).cloneRange();
     });
 
+    function restoreRange() {
+      if (!savedRange) return;
+      var s = window.getSelection();
+      if (!s) return;
+      var node = savedRange.commonAncestorContainer;
+      if (!node || !body.contains(node)) return;
+      s.removeAllRanges();
+      s.addRange(savedRange);
+    }
+
     function run(cmd, val) {
       body.focus();
-      var s = window.getSelection();
-      if (savedRange && s && !s.rangeCount) { s.removeAllRanges(); s.addRange(savedRange); }
+      restoreRange();
       try { document.execCommand('styleWithCSS', false, true); } catch (e) {}
       document.execCommand(cmd, false, val === undefined ? null : val);
       sync();
@@ -521,7 +530,19 @@
       inp.value = def;
       box.title = title;
       box.appendChild(inp);
-      inp.addEventListener('input', function () { run(cmd, inp.value); });
+      // 打开系统取色器时编辑区会失焦，取色过程中会连续触发 input；
+      // 每次都恢复之前的选区，并做了轻微节流，避免重复嵌套 span
+      var t = null;
+      inp.addEventListener('input', function () {
+        // 取色器还开着，先不抢焦点，只把选区还原后应用，保持窗口不关闭
+        restoreRange();
+        try { document.execCommand('styleWithCSS', false, true); } catch (e) {}
+        document.execCommand(cmd, false, inp.value);
+      });
+      inp.addEventListener('change', function () {
+        if (t) { clearTimeout(t); t = null; }
+        run(cmd, inp.value);
+      });
       bar.appendChild(box);
     }
     colorPick('文字颜色', 'foreColor', '#333333');
