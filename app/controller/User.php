@@ -29,11 +29,19 @@ class User extends BaseController
             ->field('c.*,a.title as article_title')
             ->where('c.user_id', $me['id'])->order('c.id desc')->limit(20)->select()->toArray();
 
+        $cnt = [
+            'topics'   => (int) Db::name('topics')->where('user_id', $me['id'])->count(),
+            'replies'  => (int) Db::name('replies')->where('user_id', $me['id'])->count(),
+            'comments' => (int) Db::name('comments')->where('user_id', $me['id'])->count(),
+            'articles' => (int) Db::name('articles')->where('user_id', $me['id'])->count(),
+        ];
+
         return view('user/index', [
             'user'     => $me,
             'topics'   => $topics,
             'replies'  => $replies,
             'comments' => $comments,
+            'cnt'      => $cnt,
             'active'   => '',
         ]);
     }

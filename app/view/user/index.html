@@ -3,94 +3,132 @@
 {block name="title"}个人中心 · {$site.name}{/block}
 
 {block name="content"}
-<div class="wrap" style="padding: 34px 0 72px; max-width: 960px;">
+<div class="wrap pc-wrap">
     <div class="breadcrumb"><a href="/">首页</a> <span>/</span> <span>个人中心</span></div>
 
-    <div class="profile-hero">
-        <img class="avatar avatar-xl" src="{$user.avatar|default='/assets/img/avatar.svg'}" alt="{$user.nickname}">
-        <div class="info">
-            <h1>{$user.nickname}</h1>
-            <p>{$user.bio|default='还没有写简介。'}</p>
-            <p style="margin-top:6px;font-size:13px;color:#9a9a9a;">@{$user.username} · 注册于 {$user.created_at|substr=0,10}</p>
+    <div class="pc-hero">
+        <div class="pc-cover"></div>
+        <div class="pc-hero-main">
+            <img class="pc-avatar" src="{$user.avatar|default='/assets/img/avatar.svg'}" alt="{$user.nickname}" id="pc-avatar-img">
+            <div class="pc-id">
+                <h1>{$user.nickname|default=$user.username}</h1>
+                <div class="pc-meta">
+                    <span>@{$user.username}</span>
+                    <i>·</i>
+                    <span>注册于 {$user.created_at|substr=0,10}</span>
+                    {if $user.email_verified}
+                    <i>·</i><span class="pc-chip pc-chip-ok">{:icon('check')} 邮箱已验证</span>
+                    {else /}
+                    <i>·</i><a class="pc-chip pc-chip-warn" href="/verify/pending">邮箱未验证</a>
+                    {/if}
+                </div>
+                <p class="pc-bio">{$user.bio|default='还没有填简介，写一句让别人认识你。'}</p>
+            </div>
+            <div class="pc-stats">
+                <a href="/bbs/u/{$user.id}?tab=topics"><b>{$cnt.topics}</b><span>主题</span></a>
+                <a href="/bbs/u/{$user.id}?tab=replies"><b>{$cnt.replies}</b><span>回复</span></a>
+                <a href="/bbs/u/{$user.id}?tab=comments"><b>{$cnt.comments}</b><span>评论</span></a>
+                <a href="/bbs/u/{$user.id}?tab=articles"><b>{$cnt.articles}</b><span>文章</span></a>
+            </div>
         </div>
-        <div class="nums">
-            <div><b>{$user.posts}</b><span>主题</span></div>
-            <div><b>{$user.replies}</b><span>回复</span></div>
+        <div class="pc-hero-foot">
+            <a class="pc-link" href="/bbs/u/{$user.id}">{:icon('user')} 查看我的公开主页</a>
+            {if $user.role == 'admin'}<a class="pc-link" href="/admin">{:icon('settings')} 管理后台</a>{/if}
         </div>
     </div>
 
-    <div class="layout" style="grid-template-columns: minmax(0,1fr) 340px; gap: 24px; margin-top: 26px; padding-bottom: 0;">
-        <div>
-            <div class="section-head"><h2>我的主题</h2><a href="/bbs/my">全部</a></div>
-            <div class="simple-list" style="margin-top:12px;">
-                {volist name="topics" id="t"}
-                <div class="simple-row">
-                    <span class="tag-board" style="color:{$t.board_color};background:rgba(20,20,20,.05);">{$t.board_name}</span>
-                    <div class="grow"><a href="/bbs/d/{$t.id}">{$t.title}</a></div>
-                    <span class="time">{$t.replies} 回复</span>
+    <div class="pc-grid">
+        <div class="pc-main">
+            <div class="card pc-card">
+                <div class="pc-tabs">
+                    <a href="#topics" class="is-on" data-tab="topics">我的主题 <em>{$cnt.topics}</em></a>
+                    <a href="#replies" data-tab="replies">我的回复 <em>{$cnt.replies}</em></a>
+                    <a href="#comments" data-tab="comments">我的评论 <em>{$cnt.comments}</em></a>
                 </div>
-                {/volist}
-                {empty name="topics"}<div class="simple-row"><span class="empty-line">暂无主题</span></div>{/empty}
-            </div>
 
-            <div class="section-head" style="margin-top:28px;"><h2>我的回复</h2></div>
-            <div class="simple-list" style="margin-top:12px;">
-                {volist name="replies" id="r"}
-                <div class="simple-row">
-                    <div class="grow">
-                        <a href="/bbs/d/{$r.topic_id}#reply-{$r.id}">{$r.content|excerpt_of=40}</a>
-                        <div style="font-size:12px;color:#9a9a9a;">《{$r.topic_title|excerpt_of=20}》</div>
+                <div class="pc-pane" data-pane="topics">
+                    {volist name="topics" id="t"}
+                    <div class="pc-item">
+                        <div class="pc-item-top">
+                            <span class="pc-board" style="color:{$t.board_color};border-color:{$t.board_color}">{$t.board_name}</span>
+                            <a class="pc-title" href="/bbs/d/{$t.id}">{$t.title}</a>
+                        </div>
+                        <div class="pc-item-meta">
+                            <span>{:icon('clock')} {$t.created_at|time_ago}</span>
+                            <span>{:icon('chat')} {$t.replies} 回复</span>
+                            <span>{:icon('eye')} {$t.views} 浏览</span>
+                        </div>
                     </div>
-                    <span class="time">{$r.created_at|time_ago}</span>
+                    {/volist}
+                    {empty name="topics"}
+                    <div class="pc-empty">{:icon('chat')}<p>还没有发过主题</p><a class="btn btn-primary" href="/bbs">去论坛逛逛</a></div>
+                    {/empty}
                 </div>
-                {/volist}
-                {empty name="replies"}<div class="simple-row"><span class="empty-line">暂无回复</span></div>{/empty}
-            </div>
 
-            <div class="section-head" style="margin-top:28px;"><h2>我的评论</h2></div>
-            <div class="simple-list" style="margin-top:12px;">
-                {volist name="comments" id="c"}
-                <div class="simple-row">
-                    <div class="grow">
-                        <a href="/archives/{$c.article_id}#comments">{$c.content|excerpt_of=40}</a>
-                        <div style="font-size:12px;color:#9a9a9a;">《{$c.article_title|excerpt_of=20}》</div>
+                <div class="pc-pane" data-pane="replies" hidden>
+                    {volist name="replies" id="r"}
+                    <div class="pc-item">
+                        <a class="pc-title" href="/bbs/d/{$r.topic_id}#reply-{$r.id}">{$r.content|excerpt_of=60}</a>
+                        <div class="pc-item-meta">
+                            <span class="pc-quote">《{$r.topic_title|excerpt_of=22}》</span>
+                            <span>{:icon('clock')} {$r.created_at|time_ago}</span>
+                        </div>
                     </div>
-                    <span class="time">{$c.created_at|time_ago}</span>
+                    {/volist}
+                    {empty name="replies"}
+                    <div class="pc-empty">{:icon('reply')}<p>还没有回复过别人</p></div>
+                    {/empty}
                 </div>
-                {/volist}
-                {empty name="comments"}<div class="simple-row"><span class="empty-line">暂无评论</span></div>{/empty}
+
+                <div class="pc-pane" data-pane="comments" hidden>
+                    {volist name="comments" id="c"}
+                    <div class="pc-item">
+                        <a class="pc-title" href="/archives/{$c.article_id}#comments">{$c.content|excerpt_of=60}</a>
+                        <div class="pc-item-meta">
+                            <span class="pc-quote">《{$c.article_title|excerpt_of=22}》</span>
+                            <span>{:icon('clock')} {$c.created_at|time_ago}</span>
+                        </div>
+                    </div>
+                    {/volist}
+                    {empty name="comments"}
+                    <div class="pc-empty">{:icon('file')}<p>还没有评论过文章</p></div>
+                    {/empty}
+                </div>
             </div>
         </div>
 
-        <aside>
-            <div class="card">
-                <h3 class="card-title"><span>基本资料</span></h3>
+        <aside class="pc-side">
+            <div class="card pc-card">
+                <h3 class="pc-card-title">基本资料</h3>
                 <form action="/user/profile" method="post">
                     {:csrf_field()}
+                    <div class="pc-avatar-row">
+                        <img class="pc-avatar-sm" src="{$user.avatar|default='/assets/img/avatar.svg'}" alt="" id="pc-avatar-preview">
+                        <div>
+                            <label class="btn btn-ghost pc-upload">
+                                {:icon('camera')} 更换头像<input type="file" accept="image/*" id="avatar-file">
+                            </label>
+                            <p class="pc-hint">建议 1:1 正方形，200KB 以内</p>
+                        </div>
+                    </div>
                     <div class="form-row">
                         <label>昵称</label>
                         <input class="input" type="text" name="nickname" value="{$user.nickname}" maxlength="20" required>
                     </div>
                     <div class="form-row">
-                        <label>头像地址 <span class="tip">可上传后粘贴</span></label>
-                        <input class="input" type="text" name="avatar" value="{$user.avatar}" placeholder="/uploads/2026/12/xxx.jpg">
-                        <div class="editor-tools">
-                            <label class="btn btn-ghost" style="padding:6px 14px;font-size:13px;">
-                                上传头像<input type="file" accept="image/*" id="avatar-file">
-                            </label>
-                        </div>
-                        <input type="hidden" id="avatar-temp">
+                        <label>头像地址 <span class="pc-hint-inline">上传后自动填入</span></label>
+                        <input class="input" type="text" name="avatar" value="{$user.avatar}" placeholder="可粘贴图片链接">
                     </div>
                     <div class="form-row">
-                        <label>简介</label>
-                        <textarea class="textarea" name="bio" maxlength="100" style="min-height:80px;">{$user.bio}</textarea>
+                        <label>简介 <span class="pc-hint-inline">最多 100 字</span></label>
+                        <textarea class="textarea" name="bio" maxlength="100" style="min-height:84px;">{$user.bio}</textarea>
                     </div>
                     <button class="btn btn-primary btn-block" type="submit">保存资料</button>
                 </form>
             </div>
 
-            <div class="card">
-                <h3 class="card-title"><span>修改密码</span></h3>
+            <div class="card pc-card">
+                <h3 class="pc-card-title">修改密码</h3>
                 <form action="/user/password" method="post">
                     {:csrf_field()}
                     <div class="form-row">
@@ -108,10 +146,6 @@
                     <button class="btn btn-ghost btn-block" type="submit">更新密码</button>
                 </form>
             </div>
-
-            {if $user.role == 'admin'}
-            <div class="card"><a class="btn btn-primary btn-block" href="/admin">进入管理后台</a></div>
-            {/if}
         </aside>
     </div>
 </div>
@@ -120,8 +154,23 @@
 {block name="script"}
 <script>
 (function () {
+  // 标签切换
+  var tabs = document.querySelectorAll('.pc-tabs a');
+  var panes = document.querySelectorAll('.pc-pane');
+  tabs.forEach(function (a) {
+    a.addEventListener('click', function (e) {
+      e.preventDefault();
+      var key = a.getAttribute('data-tab');
+      tabs.forEach(function (x) { x.classList.toggle('is-on', x === a); });
+      panes.forEach(function (p) { p.hidden = p.getAttribute('data-pane') !== key; });
+    });
+  });
+
+  // 头像上传
   var input = document.getElementById('avatar-file');
   var field = document.querySelector('input[name="avatar"]');
+  var preview = document.getElementById('pc-avatar-preview');
+  var heroImg = document.getElementById('pc-avatar-img');
   if (!input || !field) return;
   input.addEventListener('change', function () {
     var file = input.files && input.files[0];
@@ -135,8 +184,11 @@
     xhr.onload = function () {
       try {
         var res = JSON.parse(xhr.responseText);
-        if (res.code === 0 && res.data.url) { field.value = res.data.url; }
-        else { alert(res.msg || '上传失败'); }
+        if (res.code === 0 && res.data.url) {
+          field.value = res.data.url;
+          if (preview) preview.src = res.data.url;
+          if (heroImg) heroImg.src = res.data.url;
+        } else { alert(res.msg || '上传失败'); }
       } catch (e) { alert('上传失败'); }
     };
     xhr.send(fd);
