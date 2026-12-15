@@ -38,7 +38,7 @@
                 <button type="button" data-act="pin" data-id="{$t.id}">{:icon('arrow-up')} {if $t.is_top}取消置顶{else}置顶主题{/if}</button>
                 {/if}
                 {if can('forum.topic.move')}
-                <button type="button" data-act="move" data-id="{$t.id}">{:icon('list')} 移动版块</button>
+                <button type="button" data-act="move" data-id="{$t.id}">{:icon('list')} 移动标签</button>
                 {/if}
                 {if $t.user_id == $me.id || can('forum.topic.delete')}
                 <button type="button" class="is-danger" data-act="delete" data-id="{$t.id}">{:icon('file')} 删除</button>

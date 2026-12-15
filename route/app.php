@@ -40,6 +40,7 @@ Route::get('bbs/tag/:slug', 'Forum/tag');
 Route::get('bbs/new', 'Forum/create');
 Route::post('bbs/new', 'Forum/save');
 Route::get('bbs/my', 'Forum/my');
+Route::get('bbs/following', 'Forum/index');
 Route::get('bbs/t/:board', 'Forum/index');
 Route::get('bbs/d/:id', 'Forum/topic')->pattern(['id' => '\d+']);
 Route::post('bbs/d/:id/action', 'Forum/action');
@@ -72,10 +73,7 @@ Route::group('admin', function () {
     Route::post('category/save', 'Admin/categorySave');
     Route::post('category/delete', 'Admin/categoryDelete');
 
-    Route::get('boards', 'Admin/boards');
-    Route::post('board/save', 'Admin/boardSave');
-    Route::post('board/delete', 'Admin/boardDelete');
-
+    // 版块已并入标签，旧后台入口下线（数据表保留兼容）
     Route::get('tags', 'Admin/tags');
     Route::post('tag/save', 'Admin/tagSave');
     Route::post('tag/delete', 'Admin/tagDelete');

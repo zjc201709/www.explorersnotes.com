@@ -48,7 +48,7 @@
                     <button type="button" data-act="pin" data-id="{$topic.id}">{:icon('arrow-up')} {if $topic.is_top}取消置顶{else}置顶主题{/if}</button>
                     {/if}
                     {if can('forum.topic.move')}
-                    <button type="button" data-act="move" data-id="{$topic.id}">{:icon('list')} 移动版块</button>
+                    <button type="button" data-act="move" data-id="{$topic.id}">{:icon('list')} 移动标签</button>
                     {/if}
                     {if $topic.user_id == $me.id || can('forum.topic.delete')}
                     <button type="button" class="is-danger" data-act="delete" data-id="{$topic.id}">{:icon('file')} 删除</button>
@@ -177,7 +177,7 @@
 
     {notempty name="related"}
     <section class="card" style="margin-top:22px;">
-        <h3 class="card-title"><span>同版块的其他主题</span></h3>
+        <h3 class="card-title"><span>同标签的其他主题</span></h3>
         {volist name="related" id="rt"}
         <div class="mini-post">
             <a href="/bbs/d/{$rt.id}">

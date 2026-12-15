@@ -8,12 +8,18 @@
 .tg-panel { background: #fff; border: 1px solid #dcdcde; border-radius: 4px; display: flex; flex-direction: column; min-height: 420px; }
 .tg-panel-head { padding: 12px 16px; border-bottom: 1px solid #f0f0f1; font-size: 13px; color: #646970; }
 .tg-list { flex: 1 1 auto; padding: 6px 0; }
-.tg-item { display: flex; align-items: center; gap: 9px; padding: 9px 16px; cursor: pointer; border-left: 3px solid transparent; }
+.tg-item { position: relative; display: flex; align-items: center; gap: 9px; padding: 9px 34px 9px 14px; cursor: pointer; border-left: 3px solid transparent; }
 .tg-item:hover { background: #f6f7f7; }
 .tg-item .ic { width: 18px; height: 18px; flex: 0 0 auto; display: flex; }
 .tg-item .nm { font-size: 13.5px; color: #1d2327; flex: 1 1 auto; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .tg-item .n { font-size: 12px; color: #8c8f94; }
-.tg-child { padding: 7px 16px 7px 44px; font-size: 12.5px; color: #50575e; cursor: pointer; display: flex; gap: 8px; align-items: center; }
+.tg-item.is-active { background: #f0f6fc; border-left-color: #2271b1; }
+.tg-item.is-active .nm { font-weight: 600; }
+.tg-pen { position: absolute; right: 6px; top: 50%; transform: translateY(-50%); width: 22px; height: 22px; display: flex; align-items: center; justify-content: center; border: 0; background: none; border-radius: 3px; color: #8c8f94; cursor: pointer; opacity: .45; padding: 0; }
+.tg-pen svg { width: 15px; height: 15px; }
+.tg-item:hover .tg-pen, .tg-child:hover .tg-pen, .tg-item.is-active .tg-pen { opacity: 1; }
+.tg-pen:hover { background: #e5effa; color: #2271b1; }
+.tg-child { position: relative; padding: 7px 34px 7px 40px; font-size: 12.5px; color: #50575e; cursor: pointer; display: flex; gap: 8px; align-items: center; }
 .tg-child:hover { background: #f6f7f7; }
 .tg-child .n { color: #8c8f94; font-size: 11.5px; }
 .tg-group-title { padding: 8px 16px 2px; font-size: 11.5px; color: #8c8f94; }
@@ -39,9 +45,29 @@
 .tg-card-body label { display: block; font-size: 12.5px; font-weight: 600; color: #1d2327; margin: 12px 0 6px; }
 .tg-card-body label:first-child { margin-top: 0; }
 .tg-card-body .input, .tg-card-body select, .tg-card-body textarea { width: 100%; box-sizing: border-box; }
+.tg-card-body .input, .tg-card-body select { height: 34px; }
 .tg-card-body textarea { min-height: 68px; resize: vertical; }
-.tg-color-row { display: flex; gap: 8px; }
-.tg-color-row input[type="color"] { width: 44px; height: 32px; padding: 2px; border: 1px solid #dcdcde; border-radius: 3px; background: #fff; }
+.tg-row2 { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.tg-color-row { display: flex; gap: 8px; align-items: center; }
+.tg-color-row input[type="color"] { width: 44px; height: 34px; padding: 2px; border: 1px solid #dcdcde; border-radius: 3px; background: #fff; flex: 0 0 auto; }
+.tg-swatches { display: flex; gap: 7px; margin-top: 9px; flex-wrap: wrap; }
+.tg-swatches button { width: 20px; height: 20px; border-radius: 50%; border: 1px solid rgba(0,0,0,.12); cursor: pointer; padding: 0; }
+.tg-swatches button:hover { transform: scale(1.12); }
+.tg-icon-dd { position: relative; }
+.tg-icon-btn { width: 100%; height: 34px; display: flex; align-items: center; gap: 8px; padding: 0 10px; border: 1px solid #dcdcde; border-radius: 4px; background: #fff; cursor: pointer; font-size: 13px; color: #1d2327; text-align: left; }
+.tg-icon-btn:hover { border-color: #2271b1; }
+.tg-icon-btn .tg-icon-cur { display: flex; width: 18px; height: 18px; color: #2271b1; }
+.tg-icon-btn .tg-dd-caret { margin-left: auto; color: #8c8f94; font-size: 11px; }
+.tg-icon-menu { position: absolute; z-index: 20; top: calc(100% + 4px); left: 0; right: 0; max-height: 214px; overflow-y: auto; background: #fff; border: 1px solid #dcdcde; border-radius: 4px; box-shadow: 0 10px 26px rgba(15,23,42,.14); padding: 4px; }
+.tg-icon-menu[hidden] { display: none; }
+.tg-icon-menu button { width: 100%; display: flex; align-items: center; gap: 9px; padding: 7px 9px; border: 0; background: none; border-radius: 3px; cursor: pointer; font-size: 13px; color: #1d2327; text-align: left; }
+.tg-icon-menu button:hover { background: #f0f6fc; }
+.tg-icon-menu button.is-on { background: #f0f6fc; color: #2271b1; }
+.tg-icon-menu .tg-ii { display: flex; width: 18px; height: 18px; align-items: center; justify-content: center; }
+.tg-icon-menu .tg-ic-name { margin-left: auto; font-size: 11.5px; color: #8c8f94; font-family: ui-monospace, Menlo, Consolas, monospace; }
+.tg-icon-manual { margin-top: 8px; height: 32px; font-size: 12.5px; }
+.tg-icon-tip { margin-top: 6px; font-size: 11.5px; color: #8c8f94; line-height: 1.5; }
+.tg-check-line { display: flex; align-items: center; gap: 8px; font-size: 12.5px; color: #50575e; font-weight: 400; margin-top: 16px; }
 .tg-card-foot { display: flex; align-items: center; justify-content: space-between; padding: 14px 20px; border-top: 1px solid #f0f0f1; margin-top: 14px; }
 .tg-del { border: 0; background: none; color: #b32d2e; font-size: 12.5px; cursor: pointer; padding: 0; }
 .tg-del:hover { text-decoration: underline; }
@@ -51,7 +77,7 @@
 <div class="admin-head">
     <div>
         <h1>标签管理</h1>
-        <p>共 <b>{$total}</b> 个标签 · 主标签类似传统版块，次标签挂在主标签下（两级）</p>
+        <p>共 <b>{$total}</b> 个标签 · 主标签即原来的版块，次标签挂在主标签下（两级）</p>
     </div>
     <form action="/admin/tags" method="get" style="display:flex;gap:8px;">
         <input class="input" style="width:180px;background:#fff;" type="search" name="kw" value="{$kw}" placeholder="搜标签名">
@@ -65,10 +91,11 @@
         <div class="tg-panel-head">主标签</div>
         <div class="tg-list">
             {volist name="primaries" id="t"}
-            <div class="tg-item" data-tag='{:json_encode($t, JSON_UNESCAPED_UNICODE|JSON_HEX_APOS|JSON_HEX_QUOT|JSON_HEX_TAG)}'>
-                <span class="ic" style="color:{$t.color};">{:icon($t.icon)}</span>
+            <div class="tg-item" data-id="{$t.id}" data-name="{$t.name}" data-tag='{:json_encode($t, JSON_UNESCAPED_UNICODE|JSON_HEX_APOS|JSON_HEX_QUOT|JSON_HEX_TAG)}'>
+                <span class="ic" style="color:{$t.color};">{:tag_icon((string)$t.icon)}</span>
                 <span class="nm">{$t.name}</span>
                 <span class="n">{$t.topics}</span>
+                <button type="button" class="tg-pen" data-edit title="编辑">{:icon('edit')}</button>
             </div>
             {/volist}
             {empty name="primaries"}<div class="tg-empty">还没有主标签</div>{/empty}
@@ -77,23 +104,11 @@
     </div>
 
     <div class="tg-panel">
-        <div class="tg-panel-head">次标签</div>
-        <div class="tg-list">
-            {volist name="primaries" id="p"}
-            {if !empty($byParent[$p.id])}
-            <div class="tg-group-title">{$p.name}</div>
-            {volist name="byParent[$p.id]" id="c"}
-            <div class="tg-child" data-tag='{:json_encode($c, JSON_UNESCAPED_UNICODE|JSON_HEX_APOS|JSON_HEX_QUOT|JSON_HEX_TAG)}'>
-                <span class="ic" style="color:{$c.color};display:flex;">{:icon($c.icon)}</span>
-                <span style="flex:1 1 auto;">{$c.name}</span>
-                <span class="n">{$c.topics}</span>
-            </div>
-            {/volist}
-            {/if}
-            {/volist}
-            {if !$primaries || !$byParent}<div class="tg-empty">还没有次标签</div>{/if}
-            <button type="button" class="tg-add" data-new="secondary">+ 新建次标签</button>
+        <div class="tg-panel-head" id="tg-child-head">次标签</div>
+        <div class="tg-list" id="tg-children">
+            <div class="tg-empty">请先选择左侧的主标签</div>
         </div>
+        <button type="button" class="tg-add" data-new="secondary" id="tg-add-child" hidden>+ 新建次标签</button>
     </div>
 
     <div class="tg-panel tg-set-col">
@@ -118,7 +133,7 @@
 
             <button class="btn btn-primary" type="submit">保存</button>
 
-            <div class="tg-hint">使用标签对主题帖分类。主标签类似传统论坛的版块，可以分成两级；次标签无层级，可作为次版块。</div>
+            <div class="tg-hint">使用标签对主题帖分类。主标签就是论坛的版块，可以分成两级；次标签无层级，相当于主标签下的细分。</div>
             {if $empty}<div class="tg-hint" style="color:#b32d2e;">当前有 {$empty} 个标签没有任何主题 / 文章。</div>{/if}
         </form>
         {if $empty}
@@ -146,8 +161,16 @@
                 <label>标签名称</label>
                 <input class="input" type="text" name="name" id="f-name" maxlength="20" required>
 
-                <label>英文名称（Slug）</label>
-                <input class="input" type="text" name="slug" id="f-slug" placeholder="留空自动生成">
+                <div class="tg-row2">
+                    <div>
+                        <label>英文名称（Slug）</label>
+                        <input class="input" type="text" name="slug" id="f-slug" placeholder="留空自动生成">
+                    </div>
+                    <div>
+                        <label>排序</label>
+                        <input class="input" type="number" name="sort" id="f-sort" value="0">
+                    </div>
+                </div>
 
                 <label>描述</label>
                 <textarea class="input" name="description" id="f-desc" maxlength="120" placeholder="一句话说明这个标签"></textarea>
@@ -157,26 +180,39 @@
                     <input type="color" id="f-color-pick" value="#2f6fed">
                     <input class="input" type="text" name="color" id="f-color" value="#2f6fed" placeholder="#RRGGBB">
                 </div>
+                <div class="tg-swatches" id="f-swatches">
+                    <button type="button" data-color="#d9251d" style="background:#d9251d" title="红"></button>
+                    <button type="button" data-color="#f97316" style="background:#f97316" title="橙"></button>
+                    <button type="button" data-color="#f59e0b" style="background:#f59e0b" title="琥珀"></button>
+                    <button type="button" data-color="#16a34a" style="background:#16a34a" title="绿"></button>
+                    <button type="button" data-color="#0ea5e9" style="background:#0ea5e9" title="天蓝"></button>
+                    <button type="button" data-color="#2f6fed" style="background:#2f6fed" title="蓝"></button>
+                    <button type="button" data-color="#a855f7" style="background:#a855f7" title="紫"></button>
+                    <button type="button" data-color="#ec4899" style="background:#ec4899" title="粉"></button>
+                    <button type="button" data-color="#64748b" style="background:#64748b" title="灰"></button>
+                    <button type="button" data-color="#1d2327" style="background:#1d2327" title="黑"></button>
+                </div>
 
                 <label>图标</label>
-                <select class="select" name="icon" id="f-icon">
-                    <option value="chat">chat（对话）</option>
-                    <option value="flask">flask（实验）</option>
-                    <option value="help">help（提问）</option>
-                    <option value="check">check（完成）</option>
-                    <option value="image">image（图片）</option>
-                    <option value="heart">heart（心情）</option>
-                    <option value="shield">shield（安全）</option>
-                    <option value="compass">compass（探索）</option>
-                    <option value="tag">tag（标签）</option>
-                    <option value="grid">grid（分类）</option>
-                    <option value="camera">camera（摄影）</option>
-                    <option value="list">list（清单）</option>
-                    <option value="file">file（文档）</option>
-                    <option value="users">users（人群）</option>
-                    <option value="calendar">calendar（日程）</option>
-                    <option value="thumb">thumb（推荐）</option>
-                </select>
+                <input type="hidden" name="icon" id="f-icon" value="fa-solid fa-flask">
+                <div class="tg-icon-dd" id="f-icon-dd">
+                    <button type="button" class="tg-icon-btn" id="f-icon-btn">
+                        <span class="tg-icon-cur" id="f-icon-cur">{:icon('tag')}</span>
+                        <span id="f-icon-name">标签</span>
+                        <span class="tg-dd-caret">▾</span>
+                    </button>
+                    <div class="tg-icon-menu" id="f-icon-menu" hidden>
+                        {volist name="iconOptions" id="o"}
+                        <button type="button" data-icon="fa-solid {$o.k}" data-label="{$o.n}">
+                            <span class="tg-ii"><i class="fa-solid {$o.k}"></i></span>
+                            <span>{$o.n}</span>
+                            <span class="tg-ic-name">{$o.k}</span>
+                        </button>
+                        {/volist}
+                    </div>
+                </div>
+                <input class="input tg-icon-manual" type="text" id="f-icon-input" placeholder="也可以手动输入图标名，例如 fa-flask 或 fa-brands fa-github">
+                <div class="tg-icon-tip">图标库为 Font Awesome 6，图标名可在 fontawesome.com/icons 查到。</div>
 
                 <label>父标签（次标签选所属主标签）</label>
                 <select class="select" id="f-parent-select">
@@ -186,10 +222,7 @@
                     {/volist}
                 </select>
 
-                <label>排序</label>
-                <input class="input" type="number" name="sort" id="f-sort" value="0">
-
-                <label style="font-weight:400;display:flex;align-items:center;gap:6px;margin-top:14px;">
+                <label class="tg-check-line">
                     <input type="checkbox" id="f-hide-box"> 从「全部主题」中隐藏
                 </label>
             </div>
@@ -215,6 +248,91 @@
   var box = document.getElementById('tg-modal');
   function $(id) { return document.getElementById(id); }
 
+  // 次标签数据：只有选中某个主标签时才展示它的次标签
+  var CHILDREN = {:json_encode(isset($byParent) ? $byParent : [], JSON_UNESCAPED_UNICODE|JSON_HEX_APOS|JSON_HEX_QUOT|JSON_HEX_TAG)};
+  var ICON_EDIT = {:json_encode(icon('edit'), JSON_UNESCAPED_UNICODE|JSON_HEX_APOS|JSON_HEX_QUOT|JSON_HEX_TAG)};
+  var currentParent = 0;
+
+  function renderChildren(pid, pname) {
+    var list = $('tg-children');
+    var add  = $('tg-add-child');
+    list.innerHTML = '';
+    currentParent = pid || 0;
+    window.__childParent = currentParent;
+
+    if (!currentParent) {
+      $('tg-child-head').textContent = '次标签';
+      var tip = document.createElement('div');
+      tip.className = 'tg-empty';
+      tip.textContent = '请先选择左侧的主标签';
+      list.appendChild(tip);
+      add.hidden = true;
+      return;
+    }
+
+    $('tg-child-head').textContent = '次标签 · ' + (pname || '');
+    var kids = CHILDREN[currentParent] || [];
+    if (!kids.length) {
+      var e = document.createElement('div');
+      e.className = 'tg-empty';
+      e.textContent = '这个主标签下还没有次标签';
+      list.appendChild(e);
+    } else {
+      kids.forEach(function (c) {
+        var row = document.createElement('div');
+        row.className = 'tg-child';
+        row.setAttribute('data-tag', JSON.stringify(c));
+        var ic = document.createElement('span');
+        ic.className = 'ic';
+        ic.style.color = c.color || '#2f6fed';
+        ic.style.display = 'flex';
+        ic.innerHTML = c.icon_svg || '';
+        var nm = document.createElement('span');
+        nm.style.flex = '1 1 auto';
+        nm.textContent = c.name;
+        var n = document.createElement('span');
+        n.className = 'n';
+        n.textContent = c.topics;
+        var pen = document.createElement('button');
+        pen.type = 'button';
+        pen.className = 'tg-pen';
+        pen.setAttribute('data-edit', '');
+        pen.title = '编辑';
+        pen.innerHTML = ICON_EDIT;
+        row.appendChild(ic); row.appendChild(nm); row.appendChild(n); row.appendChild(pen);
+        list.appendChild(row);
+      });
+    }
+    add.hidden = false;
+  }
+
+  function iconHtml(v) {
+    v = (v || '').trim();
+    if (!v) return '';
+    if (v.indexOf('fa-') !== -1) {
+      var c = /\bfa[srlbdt]?\b/.test(v) ? v : 'fa-solid ' + v;
+      return '<i class="' + c + '"></i>';
+    }
+    return '';
+  }
+
+  function selectIcon(name, syncInput) {
+    name = (name || 'fa-solid fa-flask').trim();
+    $('f-icon').value = name;
+    var opts = document.querySelectorAll('#f-icon-menu button[data-icon]');
+    var hit = null;
+    opts.forEach(function (b) {
+      var on = b.getAttribute('data-icon') === name;
+      b.classList.toggle('is-on', on);
+      if (on) hit = b;
+    });
+    var html = iconHtml(name);
+    if (hit) html = hit.querySelector('.tg-ii').innerHTML;
+    $('f-icon-cur').innerHTML = html || '';
+    $('f-icon-name').textContent = hit ? (hit.getAttribute('data-label') || name) : name;
+    if (syncInput !== false) { $('f-icon-input').value = name; }
+  }
+
   function fill(t, isNew, mode) {
     var isChild = Number(t.parent_id || 0) > 0;
     $('f-id').value = isNew ? 0 : t.id;
@@ -223,7 +341,7 @@
     $('f-desc').value = t.description || '';
     $('f-color').value = t.color || '#2f6fed';
     $('f-color-pick').value = t.color || '#2f6fed';
-    $('f-icon').value = t.icon || 'chat';
+    $('f-icon') && selectIcon(t.icon || 'fa-solid fa-flask');
     $('f-sort').value = isNew ? 0 : (t.sort || 0);
     $('f-hide-box').checked = !!Number(t.hide_home || 0);
     $('f-hide').value = $('f-hide-box').checked ? '1' : '0';
@@ -231,6 +349,7 @@
     if ($('f-parent-select')) { $('f-parent-select').value = isChild ? String(t.parent_id) : '0'; }
     $('f-del').hidden = isNew;
     $('f-del-id').value = t.id || 0;
+    $('f-icon-menu').hidden = true;
 
     var badge = $('tg-badge');
     badge.textContent = (isNew ? '新建' : '') + (isChild ? '次标签' : '主标签') + (isNew ? '' : '：' + (t.name || ''));
@@ -238,12 +357,26 @@
   }
 
   document.addEventListener('click', function (e) {
-    var item = e.target.closest('[data-tag]');
-    if (item) {
-      fill(JSON.parse(item.getAttribute('data-tag')), false);
-      box.hidden = false;
+    // 右侧「编辑」按钮：打开编辑弹窗
+    var pen = e.target.closest('[data-edit]');
+    if (pen) {
+      e.stopPropagation();
+      var host = pen.closest('[data-tag]');
+      if (host) { fill(JSON.parse(host.getAttribute('data-tag')), false); box.hidden = false; }
       return;
     }
+
+    var item = e.target.closest('[data-tag]');
+    if (item) {
+      // 点主标签行 = 选中它（右栏切到它的次标签），不弹窗
+      if (item.classList.contains('tg-item')) {
+        document.querySelectorAll('.tg-item.is-active').forEach(function (x) { x.classList.remove('is-active'); });
+        item.classList.add('is-active');
+        renderChildren(Number(item.getAttribute('data-id')), item.getAttribute('data-name'));
+      }
+      return;
+    }
+
     var add = e.target.closest('[data-new]');
     if (add) {
       var isChild = add.getAttribute('data-new') === 'secondary';
@@ -257,6 +390,36 @@
   $('f-color-pick').addEventListener('input', function () { $('f-color').value = this.value; });
   $('f-color').addEventListener('input', function () {
     if (/^#[0-9a-fA-F]{6}$/.test(this.value)) { $('f-color-pick').value = this.value; }
+  });
+
+  // 图标下拉
+  $('f-icon-btn').addEventListener('click', function (e) {
+    e.stopPropagation();
+    $('f-icon-menu').hidden = !$('f-icon-menu').hidden;
+  });
+  $('f-icon-menu').addEventListener('click', function (e) {
+    e.stopPropagation();
+    var b = e.target.closest('button[data-icon]');
+    if (!b) return;
+    selectIcon(b.getAttribute('data-icon'));
+    $('f-icon-menu').hidden = true;
+  });
+  document.addEventListener('click', function () { $('f-icon-menu').hidden = true; });
+
+  // 手动输入图标名
+  $('f-icon-input').addEventListener('input', function () {
+    var v = this.value.trim();
+    if (!v) return;
+    selectIcon(v, false);
+  });
+
+  // 预设色
+  document.getElementById('f-swatches').addEventListener('click', function (e) {
+    var b = e.target.closest('button[data-color]');
+    if (!b) return;
+    var c = b.getAttribute('data-color');
+    $('f-color').value = c;
+    $('f-color-pick').value = c;
   });
   $('f-hide-box').addEventListener('change', function () { $('f-hide').value = this.checked ? '1' : '0'; });
 

@@ -41,6 +41,8 @@
   var tabs = [];
   try { tabs = JSON.parse(localStorage.getItem(KEY) || '[]') || []; } catch (e) { tabs = []; }
   tabs = tabs.filter(function (t) { return t && t.url; });
+  // 版块已并入标签：丢掉历史遗留的「版块管理」标签
+  tabs = tabs.filter(function (t) { return !/^\/admin\/boards(\?|#|$)/.test(t.url); });
 
   var homeTitle = (document.title || '后台').split('·')[0].trim() || '后台';
 

@@ -929,6 +929,30 @@ if (!function_exists('author_url')) {
     }
 }
 
+if (!function_exists('tag_icon')) {
+    /**
+     * 标签图标：icon 字段存 FontAwesome class（如 fa-flask、fa-solid fa-flask）时输出 <i>，
+     * 存旧的内置图标名（flask/help/…）时退回到内置 SVG，保证老数据不破。
+     */
+    function tag_icon(string $icon): string
+    {
+        $icon = trim($icon);
+        if ($icon === '') {
+            return icon('tag');
+        }
+        if (preg_match('/\bfa[srlbdt]?\b/', $icon) || strpos($icon, 'fa-') !== false) {
+            $cls = preg_replace('/[^a-zA-Z0-9\- ]/', '', $icon);
+            $cls = trim(preg_replace('/\s+/', ' ', $cls));
+            if (!preg_match('/\bfa[srlbdt]?\b/', $cls)) {
+                $cls = 'fa-solid ' . $cls;
+            }
+            return '<i class="' . $cls . ' fa-tag-ico"></i>';
+        }
+
+        return icon($icon);
+    }
+}
+
 if (!function_exists('icon')) {
     /** 内联 SVG 图标（feather 风格，stroke 使用 currentColor） */
     function icon(string $name, string $class = ''): string

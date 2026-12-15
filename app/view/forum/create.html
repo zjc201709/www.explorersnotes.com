@@ -11,14 +11,14 @@
     <form class="form-card" action="/bbs/new" method="post">
         {:csrf_field()}
         <h1>发布主题</h1>
-        <p class="sub">请选择版块并写清楚标题与正文，方便他人快速理解。</p>
+        <p class="sub">请选择标签并写清楚标题与正文，方便他人快速理解。</p>
 
         <div class="form-row">
-            <label>版块</label>
-            <select class="select" name="board_id" required>
-                <option value="">请选择版块</option>
+            <label>标签</label>
+            <select class="select" name="primary_tag" required>
+                <option value="">请选择标签</option>
                 {volist name="boards" id="b"}
-                <option value="{$b.id}" {if $boardId == $b.id}selected{/if}>{$b.name} · {$b.description}</option>
+                <option value="{$b.id}" {if $boardId == $b.id}selected{/if}>{$b.name}</option>
                 {/volist}
             </select>
         </div>

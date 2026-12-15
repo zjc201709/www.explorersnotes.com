@@ -328,16 +328,16 @@ document.addEventListener('DOMContentLoaded', function () {
         var sel = document.querySelector('.move-target-' + id);
         var open = function () {
           window.SyrUI.prompt({
-            title: '移动版块',
-            tip: '输入目标版块 ID' + (item.dataset.boards ? '（可选：' + item.dataset.boards + '）' : ''),
+            title: '移动标签',
+            tip: '输入目标标签 ID' + (item.dataset.tags2 ? '（可选：' + item.dataset.tags2 + '）' : ''),
             required: true,
-            placeholder: '目标版块 ID'
+            placeholder: '目标标签 ID'
           }, function (bid) {
             topicAction(id, 'move', bid, function () { location.reload(); });
           });
         };
         if (window.SyrUI) open(); else {
-          var bid = prompt('输入目标版块 ID', '');
+          var bid = prompt('输入目标标签 ID', '');
           if (bid === null || bid === '') return;
           topicAction(id, 'move', bid, function () { location.reload(); });
         }

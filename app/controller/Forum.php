@@ -15,6 +15,12 @@ class Forum extends BaseController
         $sort  = (string) $this->request->param('sort', 'latest');
         $kw    = trim((string) $this->request->param('kw', ''));
         $per   = 15;
+        $me    = current_user();
+        // 「我的关注」和首页共用一套列表页，只是数据源换成关注的主题
+        $following = $this->request->param('following') || trim($this->request->pathinfo(), '/') === 'bbs/following';
+        if ($following) {
+            $this->needLogin();
+        }
 
         $boardRow = null;
         $query    = Db::name('topics')->alias('t')
@@ -26,7 +32,10 @@ class Forum extends BaseController
 
         // 「不在首页显示」的版块：只在版块页露出，首页列表与侧栏都不出现
         $hiddenBoards = Db::name('boards')->where('hide_home', 1)->column('id');
-        if ($board !== '') {
+        if ($following) {
+            $fIds = Db::name('topic_follows')->where('user_id', $me['id'])->column('topic_id');
+            $query->whereIn('t.id', $fIds ?: [0]);
+        } elseif ($board !== '') {
             $boardRow = Db::name('boards')->where('slug', $board)->find();
             if (!$boardRow) {
                 abort(404, '版块不存在');
@@ -35,7 +44,7 @@ class Forum extends BaseController
         } elseif ($hiddenBoards) {
             $query->whereNotIn('t.board_id', $hiddenBoards);
         }
-        $onHome = $board === '';
+        $onHome = $board === '' && !$following;
 
         if ($kw !== '') {
             $query->where('t.title', 'like', '%' . $kw . '%');
@@ -63,7 +72,6 @@ class Forum extends BaseController
         $topics = $query->order($order)->page($page, $per)->select()->toArray();
 
         // 当前用户在每个主题里还有多少条没看的回帖（列表上显示成「新」角标）
-        $me = current_user();
         if ($me) {
             $um = topic_unread_map((int) $me['id'], array_merge(array_column($topics, 'id'), array_column($pinned, 'id')));
             foreach ($topics as &$tt) {
@@ -106,7 +114,7 @@ class Forum extends BaseController
         if ($kw !== '') {
             $qs[] = 'kw=' . urlencode($kw);
         }
-        $pagerBase = '/bbs' . ($boardRow ? '/t/' . $boardRow['slug'] : '') . ($qs ? '?' . implode('&', $qs) : '');
+        $pagerBase = $following ? '/bbs/following' : ('/bbs' . ($boardRow ? '/t/' . $boardRow['slug'] : '')) . ($qs ? '?' . implode('&', $qs) : '');
         $moreUrl   = $pagerBase . ($qs ? '&' : '?') . 'page=' . ($page + 1);
 
         // 「加载更多」/「刷新」：只回传主题行
@@ -128,6 +136,7 @@ class Forum extends BaseController
             'topics'        => $topics,
             'pinned'        => $pinned,
             'boards'        => $this->boardsWithCount(),
+            'sideTags'      => $this->tagsWithCount(),
             'identities'    => identity_options(),
             'boardRow'      => $boardRow,
             'sort'          => $sort,
@@ -143,7 +152,9 @@ class Forum extends BaseController
             'latestUser'    => $latestUser,
             'active'        => 'forum',
             'kw'            => $kw,
-            'pageTitle'     => $kw !== '' ? '搜索：' . $kw : ($boardRow ? $boardRow['name'] : '全部主题'),
+            'following'     => $following,
+            'listBase'      => $following ? '/bbs/following' : ('/bbs' . ($boardRow ? '/t/' . $boardRow['slug'] : '')),
+            'pageTitle'     => $kw !== '' ? '搜索：' . $kw : ($following ? '我的关注' : ($boardRow ? $boardRow['name'] : '全部主题')),
         ]);
     }
 
@@ -302,7 +313,7 @@ class Forum extends BaseController
         $this->needLogin();
 
         return view('forum/create', [
-            'boards'    => $this->boardsWithCount(),
+            'boards'    => $this->tagsWithCount(),
             'boardId'   => (int) $this->request->param('board', 0),
             'identities' => identity_options(),
             'active'    => 'forum',
@@ -318,7 +329,7 @@ class Forum extends BaseController
             return $this->back('请先激活邮箱后再发帖');
         }
 
-        $boardId = (int) $this->request->post('board_id');
+        $tagId   = (int) $this->request->post('primary_tag', 0);
         $title   = trim((string) $this->request->post('title'));
         $content = trim((string) $this->request->post('content'));
         $tags    = trim((string) $this->request->post('tags', ''));
@@ -329,9 +340,13 @@ class Forum extends BaseController
         $needLogin = (int) $this->request->post('need_login', 0) ? 1 : 0;
         $content = render_content($content);
 
-        if (!Db::name('boards')->where('id', $boardId)->find()) {
-            return $this->back('请选择版块');
+        // 版块已并入标签：发帖必须先选一个主标签
+        $tagRow = $tagId > 0 ? Db::name('tags')->where('id', $tagId)->find() : null;
+        if (!$tagRow) {
+            return $this->back('请选择标签');
         }
+        // 兼容旧字段：把主标签对应到同名版块（没有就留 0）
+        $boardId = (int) Db::name('boards')->where('slug', $tagRow['slug'])->value('id');
         if (mb_strlen($title) < 4 || mb_strlen($title) > 90) {
             return $this->back('标题需在 4–90 字之间');
         }
@@ -357,6 +372,10 @@ class Forum extends BaseController
         ]);
 
         $this->syncTags($id, $tags);
+        // 主标签一定要挂上
+        if (!Db::name('topic_tags')->where('topic_id', $id)->where('tag_id', $tagRow['id'])->find()) {
+            Db::name('topic_tags')->insert(['topic_id' => $id, 'tag_id' => $tagRow['id']]);
+        }
         Db::name('users')->where('id', $as['id'])->inc('posts')->update();
 
         // @ 提及通知
@@ -682,14 +701,19 @@ class Forum extends BaseController
 
             case 'move':
                 if (!can('forum.topic.move')) {
-                    return json(['code' => 1, 'msg' => '没有移动版块权限']);
+                    return json(['code' => 1, 'msg' => '没有移动标签权限']);
                 }
-                $bid = (int) $this->request->post('value');
-                if (!Db::name('boards')->where('id', $bid)->find()) {
-                    return json(['code' => 1, 'msg' => '版块不存在']);
+                $tid = (int) $this->request->post('value');
+                $tag = $tid > 0 ? Db::name('tags')->where('id', $tid)->find() : null;
+                if (!$tag) {
+                    return json(['code' => 1, 'msg' => '标签不存在']);
                 }
+                // 标签即分类：换标签后旧标签一并替换
+                $bid = (int) Db::name('boards')->where('slug', $tag['slug'])->value('id');
                 Db::name('topics')->where('id', $id)->update(['board_id' => $bid]);
-                return json(['code' => 0, 'msg' => '版块已更新']);
+                Db::name('topic_tags')->where('topic_id', $id)->delete();
+                Db::name('topic_tags')->insert(['topic_id' => $id, 'tag_id' => $tag['id']]);
+                return json(['code' => 0, 'msg' => '标签已更新']);
 
             case 'delete':
                 if (!$isOwner && !can('forum.topic.delete')) {
@@ -819,6 +843,20 @@ class Forum extends BaseController
             $b['count'] = Db::name('topics')->where('board_id', $b['id'])->where('status', 1)->count();
         }
         return $boards;
+    }
+
+    /** 侧栏用的主标签（标签即版块） */
+    protected function tagsWithCount(): array
+    {
+        $tags = Db::name('tags')->where('parent_id', 0)->order('sort asc,id asc')->select()->toArray();
+        foreach ($tags as &$t) {
+            $t['count'] = Db::name('topic_tags')->where('tag_id', $t['id'])->count();
+            $t['color'] = !empty($t['color']) ? $t['color'] : '#2f6fed';
+            $t['icon']  = !empty($t['icon']) ? $t['icon'] : board_icon($t['slug']);
+        }
+        unset($t);
+
+        return $tags;
     }
 
     protected function syncTags(int $topicId, string $tags): void

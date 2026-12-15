@@ -23,13 +23,16 @@
         <a class="btn-new" href="/bbs/new" data-composer-open>发布主题</a>
 
         <ul class="fnav">
-            <li><a href="/bbs" class="{if !$boardRow}is-active{/if}">{:icon('chat')}<span>全部主题</span></a></li>
+            <li><a href="/bbs" class="{if !$boardRow && !$following}is-active{/if}">{:icon('chat')}<span>全部主题</span></a></li>
+            {if $me}
+            <li><a href="/bbs/following" class="{if $following}is-active{/if}">{:icon('heart')}<span>我的关注</span></a></li>
+            {/if}
             <li><a href="/bbs/tags">{:icon('grid')}<span>标签</span></a></li>
             <li class="sep"></li>
-            {volist name="boards" id="b"}
+            {volist name="sideTags" id="b"}
             <li>
-                <a href="/bbs/t/{$b.slug}" class="{if $boardRow && $boardRow.id == $b.id}is-active{/if}">
-                    <span style="color:{$b.color};display:flex;">{:icon(board_icon($b['slug']))}</span>
+                <a href="/bbs/tag/{$b.slug}">
+                    <span style="color:{$b.color};display:flex;">{:tag_icon((string)$b.icon)}</span>
                     <span>{$b.name}</span>
                 </a>
             </li>
@@ -63,17 +66,17 @@
                     <span class="ss-caret">▾</span>
                 </button>
                 <div class="ss-menu" id="ss-menu" hidden>
-                    <a class="{if $sort == 'latest'}is-active{/if}" href="/bbs{if $boardRow}/t/{$boardRow.slug}{/if}{if $kw}?kw={$kw}{/if}">最新回复</a>
-                    <a class="{if $sort == 'hot'}is-active{/if}" href="/bbs{if $boardRow}/t/{$boardRow.slug}{/if}?sort=hot{if $kw}&kw={$kw}{/if}">热门主题</a>
-                    <a class="{if $sort == 'new'}is-active{/if}" href="/bbs{if $boardRow}/t/{$boardRow.slug}{/if}?sort=new{if $kw}&kw={$kw}{/if}">新鲜出炉</a>
-                    <a class="{if $sort == 'old'}is-active{/if}" href="/bbs{if $boardRow}/t/{$boardRow.slug}{/if}?sort=old{if $kw}&kw={$kw}{/if}">陈年旧帖</a>
+                    <a class="{if $sort == 'latest'}is-active{/if}" href="{$listBase}{if $kw}?kw={$kw}{/if}">最新回复</a>
+                    <a class="{if $sort == 'hot'}is-active{/if}" href="{$listBase}?sort=hot{if $kw}&kw={$kw}{/if}">热门主题</a>
+                    <a class="{if $sort == 'new'}is-active{/if}" href="{$listBase}?sort=new{if $kw}&kw={$kw}{/if}">新鲜出炉</a>
+                    <a class="{if $sort == 'old'}is-active{/if}" href="{$listBase}?sort=old{if $kw}&kw={$kw}{/if}">陈年旧帖</a>
                 </div>
             </div>
             {else /}
             <div class="sorts">
-                <a class="{if $sort == 'latest'}is-active{/if}" href="/bbs{if $boardRow}/t/{$boardRow.slug}{/if}{if $kw}?kw={$kw}{/if}">最新回复</a>
-                <a class="{if $sort == 'hot'}is-active{/if}" href="/bbs{if $boardRow}/t/{$boardRow.slug}{/if}?sort=hot{if $kw}&kw={$kw}{/if}">热门</a>
-                <a class="{if $sort == 'new'}is-active{/if}" href="/bbs{if $boardRow}/t/{$boardRow.slug}{/if}?sort=new{if $kw}&kw={$kw}{/if}">新鲜出炉</a>
+                <a class="{if $sort == 'latest'}is-active{/if}" href="{$listBase}{if $kw}?kw={$kw}{/if}">最新回复</a>
+                <a class="{if $sort == 'hot'}is-active{/if}" href="{$listBase}?sort=hot{if $kw}&kw={$kw}{/if}">热门</a>
+                <a class="{if $sort == 'new'}is-active{/if}" href="{$listBase}?sort=new{if $kw}&kw={$kw}{/if}">新鲜出炉</a>
             </div>
             {/if}
 
@@ -100,16 +103,16 @@
             {include file="forum/_topic_rows" /}
 
             {if !$topics && !$pinned}
-            <div class="empty">这里还没有主题，来发第一帖吧。</div>
+            <div class="empty">{if $following}这里空空如也...{else}这里还没有主题，来发第一帖吧。{/if}</div>
             {/if}
         </div>
 
-        {if list_mode('forum') == 'more'}
+        {if ($topics || $pinned) && list_mode('forum') == 'more'}
         <div class="load-more" data-more-url="{$moreUrl}" data-more-box="#topic-list">
             <button type="button" class="lm-btn">加载更多</button>
             <span class="lm-end" hidden>没有更多了</span>
         </div>
-        {else /}
+        {elseif ($topics || $pinned) /}
         {$pager|raw}
         {/if}
     </div>

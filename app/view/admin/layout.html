@@ -8,6 +8,7 @@
     <link rel="icon" href="/assets/img/avatar.svg">
     <link rel="stylesheet" href="/assets/app.css?v={:substr(md5((string) @filemtime(public_path() . 'assets/app.css')), 0, 8)}">
     <link rel="stylesheet" href="/assets/admin-shell.css?v={:substr(md5((string) @filemtime(public_path() . 'assets/admin-shell.css')), 0, 8)}">
+    <link rel="stylesheet" href="/assets/fa/css/all.min.css?v={:substr(md5((string) @filemtime(public_path() . 'assets/fa/css/all.min.css')), 0, 8)}">
     <script>
     (function () {
         try {
@@ -51,7 +52,6 @@
                 <a class="{if $menu == 'topics'}is-active{/if}" href="/admin/topics">帖子管理</a>
                 <a class="{if $menu == 'replies'}is-active{/if}" href="/admin/replies">回复管理</a>
                 <a class="{if $menu == 'reports'}is-active{/if}" href="/admin/reports">举报处理{if report_pending() > 0}<span class="side-badge">{:report_pending()}</span>{/if}</a>
-                <a class="{if $menu == 'boards'}is-active{/if}" href="/admin/boards">版块管理</a>
                 <a class="{if $menu == 'tags'}is-active{/if}" href="/admin/tags">标签管理</a>
             </div>
             <div class="fa-side-group" data-group="people">

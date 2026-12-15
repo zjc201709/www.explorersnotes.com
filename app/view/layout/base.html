@@ -9,6 +9,7 @@
     <link rel="icon" href="/assets/img/avatar.svg">
     <meta name="csrf-token" content="{:csrf_token()}">
     <link rel="stylesheet" href="/assets/app.css?v={:substr(md5((string) @filemtime(public_path() . 'assets/app.css')), 0, 8)}">
+    <link rel="stylesheet" href="/assets/fa/css/all.min.css?v={:substr(md5((string) @filemtime(public_path() . 'assets/fa/css/all.min.css')), 0, 8)}">
 </head>
 <body class="page-{$active|default='blog'}">
 

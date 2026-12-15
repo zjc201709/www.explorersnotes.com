@@ -3562,3 +3562,9 @@ html[data-theme="dark"] .tb-btn { background: #1b2229; border-color: #2b333c; co
 .logout-mini button:hover { color: #e5484d; border-color: #f3c7c9; background: #fdf3f3; }
 .logout-mini .ico { width: 16px; height: 16px; }
 @media (max-width: 1000px) { .head-user span { display: none; } }
+
+/* 标签图标：FontAwesome（Flarum 同款）与内置 SVG 共存 */
+.fa-tag-ico { font-size: 16px; line-height: 1; }
+.fnav .fa-tag-ico { font-size: 16px; }
+.tag-card .ico .fa-tag-ico { font-size: 22px; }
+.tg-item .ic .fa-tag-ico, .tg-child .ic .fa-tag-ico { font-size: 16px; }

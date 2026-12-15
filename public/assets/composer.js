@@ -98,14 +98,14 @@
   function submit() {
     var fd = new FormData();
     fd.append('_token', csrf());
-    fd.append('board_id', board ? board.id : '');
+    fd.append('primary_tag', board ? board.id : '');
     fd.append('title', titleEl.value.trim());
     fd.append('content', (contentEl.value || '').trim());
     fd.append('tags', (tagsEl && tagsEl.value) || '');
     fd.append('need_login', needLoginEl && needLoginEl.checked ? '1' : '0');
     if (identityEl) fd.append('as_user_id', identityEl.value || '0');
 
-    if (!board) { showErr('请先选择版块'); tagPop.hidden = false; return; }
+    if (!board) { showErr('请先选择标签'); tagPop.hidden = false; return; }
     if (titleEl.value.trim().length < 4) { showErr('标题至少 4 个字'); titleEl.focus(); return; }
     if ((contentEl.value || '').replace(/<[^>]+>/g, '').trim().length < 10) { showErr('正文至少 10 个字'); return; }
 

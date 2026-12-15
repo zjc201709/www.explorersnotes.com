@@ -32,7 +32,7 @@
         <a class="tag-card{if $t.count == 0} tag-card-empty{/if}" href="/bbs/tag/{$t.slug}" style="background:{$t.color};">
             <div>
                 <div class="tag-card-head">
-                    <span class="ico">{:icon($t.icon)}</span>
+                    <span class="ico">{:tag_icon((string)$t.icon)}</span>
                     <b>{$t.name}</b>
                 </div>
                 <div class="tag-card-desc">{$t.description ?: '共 ' . $t.count . ' 个主题'}</div>

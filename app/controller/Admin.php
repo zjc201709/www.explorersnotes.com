@@ -304,16 +304,10 @@ class Admin extends BaseController
         return redirect(back_url('/admin/users'))->with('success', '已手动激活该用户邮箱');
     }
 
-    /** 版块管理 */
+    /** 版块已并入标签：旧入口直接跳标签管理 */
     public function boards()
     {
-        $list = Db::name('boards')->order('sort asc,id asc')->select()->toArray();
-        foreach ($list as &$b) {
-            $b['count'] = Db::name('topics')->where('board_id', $b['id'])->count();
-        }
-        unset($b);
-
-        return view('admin/boards', ['list' => $list, 'menu' => 'boards']);
+        return redirect('/admin/tags')->with('success', '版块已并入标签，请在这里管理标签');
     }
 
     public function boardSave()
@@ -372,6 +366,7 @@ class Admin extends BaseController
             $t['articles'] = Db::name('article_tags')->where('tag_id', $t['id'])->count();
             $t['icon']     = $t['icon'] ?: board_icon($t['slug']);
             $t['color']    = $t['color'] ?: '#2f6fed';
+            $t['icon_svg'] = tag_icon((string) $t['icon']);
         }
         unset($t);
 
@@ -399,6 +394,29 @@ class Admin extends BaseController
             'kw'        => $kw,
             'total'     => count($all),
             'empty'     => $empty,
+            'tagIcons'  => ['chat', 'flask', 'help', 'check', 'image', 'heart', 'shield', 'compass', 'tag', 'grid', 'camera', 'list', 'file', 'users', 'calendar', 'thumb'],
+            'iconOptions' => [
+                ['k' => 'fa-flask', 'n' => '实验'],
+                ['k' => 'fa-circle-question', 'n' => '提问'],
+                ['k' => 'fa-circle-check', 'n' => '完成'],
+                ['k' => 'fa-image', 'n' => '图片'],
+                ['k' => 'fa-comment', 'n' => '对话'],
+                ['k' => 'fa-heart', 'n' => '心情'],
+                ['k' => 'fa-shield-halved', 'n' => '安全'],
+                ['k' => 'fa-compass', 'n' => '探索'],
+                ['k' => 'fa-tag', 'n' => '标签'],
+                ['k' => 'fa-table-cells-large', 'n' => '分类'],
+                ['k' => 'fa-camera', 'n' => '摄影'],
+                ['k' => 'fa-list', 'n' => '清单'],
+                ['k' => 'fa-file-lines', 'n' => '文档'],
+                ['k' => 'fa-users', 'n' => '人群'],
+                ['k' => 'fa-calendar', 'n' => '日程'],
+                ['k' => 'fa-thumbs-up', 'n' => '推荐'],
+                ['k' => 'fa-fire', 'n' => '热门'],
+                ['k' => 'fa-star', 'n' => '收藏'],
+                ['k' => 'fa-bolt', 'n' => '动态'],
+                ['k' => 'fa-rocket', 'n' => '发布'],
+            ],
             'limits'    => [
                 'pmin' => (int) setting('tag_primary_min', '1'),
                 'pmax' => (int) setting('tag_primary_max', '1'),
@@ -474,8 +492,18 @@ class Admin extends BaseController
 
         $iconNames = ['flask', 'help', 'check', 'image', 'chat', 'heart', 'shield', 'compass', 'tag', 'grid', 'camera', 'list', 'file', 'users', 'user', 'calendar', 'thumb'];
         $icon = trim((string) $this->request->post('icon', ''));
-        if ($icon !== '' && !in_array($icon, $iconNames, true)) {
-            $icon = '';
+        if ($icon !== '') {
+            // 只接受内置图标名或 FontAwesome class（如 fa-flask / fa-solid fa-flask）
+            $icon = trim(preg_replace('/\s+/', ' ', $icon));
+            if (preg_match('/^[a-zA-Z0-9\- ]{1,60}$/', $icon) !== 1) {
+                $icon = '';
+            } elseif (strpos($icon, 'fa-') !== false) {
+                if (!preg_match('/\bfa[srlbdt]?\b/', $icon)) {
+                    $icon = 'fa-solid ' . $icon;
+                }
+            } elseif (!in_array($icon, $iconNames, true)) {
+                $icon = '';
+            }
         }
 
         $data = [
