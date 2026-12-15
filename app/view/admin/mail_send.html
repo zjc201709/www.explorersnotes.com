@@ -116,14 +116,22 @@
                 <input class="input" type="text" id="f-subject" placeholder="【{site}】请重置你的登录密码">
             </div>
             <div class="form-row">
-                <label>邮件正文 <span class="tip">纯文本，空行分段，支持 [文字](链接)</span></label>
-                <textarea class="textarea" id="f-body" rows="14" style="min-height:260px;font-family:ui-monospace,Menlo,Consolas,monospace;font-size:13px;line-height:1.8;"></textarea>
+                <label>邮件正文 <span class="tip">富文本编辑，支持加粗、颜色、列表、引用、链接、图片、对齐等</span></label>
+                <div id="f-body-wrap">
+                    <textarea class="rte-source" id="f-body" data-rte></textarea>
+                </div>
             </div>
-            <div class="form-row">
-                <label>重置链接有效期（分钟）<span class="tip">仅「密码重置」类模板生效</span></label>
-                <input class="input" type="number" id="f-ttl" min="5" max="1440" value="30" style="max-width:180px;">
+            <div class="two-col">
+                <div class="form-row">
+                    <label>按钮文字 <span class="tip">填了才显示按钮，链接固定取 {link}</span></label>
+                    <input class="input" type="text" id="f-btn" placeholder="设置新密码">
+                </div>
+                <div class="form-row">
+                    <label>重置链接有效期（分钟）<span class="tip">仅「密码重置」类模板生效</span></label>
+                    <input class="input" type="number" id="f-ttl" min="5" max="1440" value="30">
+                </div>
             </div>
-            <p class="tip" style="margin:0 0 6px;">可用变量：<code>{'{site}'}</code> 站点名、<code>{'{nickname}'}</code> 昵称、<code>{'{username}'}</code> 用户名、<code>{'{email}'}</code> 邮箱、<code>{'{link}'}</code> 链接、<code>{'{expires}'}</code> 有效期、<code>{'{date}'}</code> 发送时间</p>
+            <p class="tip" style="margin:0 0 6px;">可用变量：<code>{'{site}'}</code> 站点名、<code>{'{nickname}'}</code> 昵称、<code>{'{username}'}</code> 用户名、<code>{'{email}'}</code> 邮箱、<code>{'{link}'}</code> 链接、<code>{'{expires}'}</code> 有效期、<code>{'{date}'}</code> 发送时间、<code>{'{actor}'}</code> 触发人、<code>{'{excerpt}'}</code> 内容摘要</p>
             <p class="tip" id="ms-modal-msg" style="margin:0;"></p>
         </div>
         <div class="ms-modal-foot">
@@ -192,12 +200,30 @@
     sel.addEventListener('change', loadPreview);
 
     // 弹窗
+    function mountEditor(html) {
+        var wrap = document.getElementById('f-body-wrap');
+        wrap.innerHTML = '';
+        var ta = document.createElement('textarea');
+        ta.className = 'rte-source';
+        ta.id = 'f-body';
+        ta.setAttribute('data-rte', '');
+        ta.value = html || '';
+        wrap.appendChild(ta);
+        if (window.SyrEditor) window.SyrEditor.init();
+    }
+
+    function syncEditor() {
+        var ws = document.querySelectorAll('#ms-modal .rte');
+        for (var i = 0; i < ws.length; i++) { if (ws[i]._sync) ws[i]._sync(); }
+    }
+
     function openModal(t) {
         document.getElementById('f-id').value = t ? t.id : 0;
         document.getElementById('f-name').value = t ? t.name : '';
         document.getElementById('f-scene').value = t ? t.scene : 'notice';
         document.getElementById('f-subject').value = t ? t.subject : '';
-        document.getElementById('f-body').value = t ? t.body : '';
+        mountEditor(t ? t.body : '');
+        document.getElementById('f-btn').value = t ? (t.btn_text || '') : '';
         document.getElementById('f-ttl').value = t ? (t.ttl || 30) : 30;
         document.getElementById('ms-modal-title').textContent = t ? '编辑模板：' + t.name : '新建模板';
         msg.textContent = '';
@@ -217,13 +243,15 @@
 
     document.getElementById('ms-modal-save').addEventListener('click', function () {
         var btn = this;
+        syncEditor();
         var fd = new FormData();
         if (token) fd.append('_token', token);
         fd.append('id', document.getElementById('f-id').value);
         fd.append('name', document.getElementById('f-name').value);
         fd.append('scene', document.getElementById('f-scene').value);
         fd.append('subject', document.getElementById('f-subject').value);
-        fd.append('body', document.getElementById('f-body').value);
+        fd.append('body', (document.getElementById('f-body') || {}).value || '');
+        fd.append('btn_text', document.getElementById('f-btn').value || '');
         fd.append('ttl', document.getElementById('f-ttl').value);
         btn.disabled = true;
         msg.style.color = '#646970';

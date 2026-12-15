@@ -25,11 +25,12 @@
       if (!name) { el.classList.toggle('is-active', key === 'dashboard'); return; }
       el.classList.toggle('is-active', key === name);
     });
-    if (!name) { panels.forEach(function (p) { p.hidden = false; }); return; }
+    if (!name) { panels.forEach(function (p) { p.hidden = false; }); side.scrollTop = 0; return; }
     var hit = groupsOf(name).length > 0;
     panels.forEach(function (p) {
       p.hidden = hit ? p.getAttribute('data-group') !== name : false;
     });
+    side.scrollTop = 0;
   }
 
   var initial = side.getAttribute('data-active') || '';
@@ -56,7 +57,7 @@
     [/^\/admin\/(topics|topic|replies|reply|reports|report|boards|board|tags|tag)(\/|$)/, 'community'],
     [/^\/admin\/(users|user|roles|role|identities|identity)(\/|$)/, 'people'],
     [/^\/admin\/(widgets|widget|navs|nav)(\/|$)/, 'appearance'],
-    [/^\/admin\/(settings|settings\/save)(\/|$)/, 'system']
+    [/^\/admin\/(settings|mail|mail_send)(\/|$)/, 'system']
   ];
 
   function applyByUrl(url) {
@@ -81,7 +82,8 @@
 
   window.syrApplyNav = applyByUrl;
   window.addEventListener('syr:nav', function (e) { if (e.detail) applyByUrl(e.detail); });
-  if (window.syrWantNav) applyByUrl(window.syrWantNav);
+  // 启动阶段以服务端渲染的 data-active 为准，只有它为空时才用当前标签地址兜底
+  if (!initial && window.syrWantNav) applyByUrl(window.syrWantNav);
 
   /* 侧栏收起 */
   var collapseBtn = document.getElementById('fa-collapse');

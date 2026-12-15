@@ -72,6 +72,13 @@ html.shell-collapsed .admin-side { display: none; }
 
 .admin-main { padding: 18px 26px 60px; min-width: 0; }
 
+/* 后台的提示条走文档流，别用前台的居中浮层盖住页面标题 */
+.page-admin .flash {
+    position: static; left: auto; top: auto; transform: none;
+    display: block; margin: 0 0 16px;
+    padding: 10px 16px; border-radius: 6px; font-size: 13px;
+}
+
 /* 标签栏贴到顶栏下方 */
 .admin-tabs { top: 46px; }
 .admin-tabs-act {

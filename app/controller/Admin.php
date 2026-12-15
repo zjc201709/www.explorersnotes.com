@@ -1262,20 +1262,26 @@ class Admin extends BaseController
     {
         $u = current_user() ?: ['username' => 'demo', 'nickname' => '示例用户', 'email' => 'demo@example.com'];
         $scene = (string) ($t['scene'] ?? 'notice');
-        $link = $scene === 'reset'
-            ? site_base() . '/reset/0123456789abcdef0123456789abcdef01234567'
-            : ($scene === 'activate' ? site_base() . '/verify/0123456789abcdef0123456789abcdef01234567' : site_base() . '/bbs');
+        $demo = '0123456789abcdef0123456789abcdef01234567';
+        $link = match ($scene) {
+            'reset'    => site_base() . '/reset/' . $demo,
+            'activate' => site_base() . '/verify/' . $demo,
+            default    => site_base() . '/bbs',
+        };
+        $site = (string) setting('site_name', '探索者笔记');
         $vars = [
-            'site'     => (string) setting('site_name', '探索者笔记'),
+            'site'     => $site,
             'nickname' => (string) (($u['nickname'] ?? '') ?: ($u['username'] ?? '示例用户')),
             'username' => (string) ($u['username'] ?? 'demo'),
             'email'    => (string) ($u['email'] ?? 'demo@example.com'),
             'link'     => $link,
             'expires'  => date('Y-m-d H:i', time() + max(5, (int) ($t['ttl'] ?? 30)) * 60),
             'date'     => date('Y-m-d H:i:s'),
+            'title'    => (string) ($t['name'] ?? ''),
+            'actor'    => '林晚星',
+            'excerpt'  => '这是一段示例内容，真实发送时会替换成对方回复的原文摘要，最多显示两行左右。',
         ];
-        $subject = mail_render((string) ($t['subject'] ?? ''), $vars);
-        return mail_html($subject, mail_body_to_html(mail_render((string) ($t['body'] ?? ''), $vars)));
+        return mail_compose($t, $vars, ['link' => $link])['html'];
     }
 
     /** 预览接口：返回整封邮件的 HTML */
@@ -1298,6 +1304,7 @@ class Admin extends BaseController
         $subject = trim((string) $this->request->post('subject', ''));
         $body    = (string) $this->request->post('body', '');
         $ttl     = max(5, min(1440, (int) $this->request->post('ttl', 30)));
+        $btnText = trim((string) $this->request->post('btn_text', ''));
 
         if ($name === '') {
             return json(['code' => 1, 'msg' => '请填写模板名称']);
@@ -1308,14 +1315,17 @@ class Admin extends BaseController
         if (trim($subject) === '') {
             return json(['code' => 1, 'msg' => '请填写邮件主题']);
         }
-        if (trim($body) === '') {
+        if (trim(strip_tags($body)) === '' && trim($body) === '') {
             return json(['code' => 1, 'msg' => '请填写邮件正文']);
         }
 
         $now = date('Y-m-d H:i:s');
+        // 富文本编辑器保存的是 HTML 片段
+        $format = str_contains($body, '<') ? 'html' : 'text';
         $data = [
             'name' => $name, 'scene' => $scene, 'subject' => $subject,
-            'body' => $body, 'ttl' => $ttl, 'updated_at' => $now,
+            'body' => $body, 'format' => $format, 'btn_text' => mb_substr($btnText, 0, 50),
+            'ttl' => $ttl, 'updated_at' => $now,
         ];
         if ($id > 0) {
             Db::name('mail_templates')->where('id', $id)->update($data);
@@ -1385,9 +1395,7 @@ class Admin extends BaseController
         $roleId   = (int) $this->request->post('role_id', 0);
         $verified = (string) $this->request->post('verified', 'all');
         $ttl      = max(5, min(1440, (int) $this->request->post('ttl', (int) ($tpl['ttl'] ?? 30))));
-
-        $subjectTpl = (string) ($tpl['subject'] ?? '');
-        $bodyTpl    = (string) ($tpl['body'] ?? '');
+        $siteName = (string) setting('site_name', '探索者笔记');
 
         $build = function () use ($roleId, $verified) {
             $q = Db::name('users')->where('status', 1)->where('email', '<>', '');
@@ -1433,18 +1441,21 @@ class Admin extends BaseController
             }
 
             $vars = [
-                'site'     => (string) setting('site_name', '探索者笔记'),
+                'site'     => $siteName,
                 'nickname' => $nick,
                 'username' => (string) $u['username'],
                 'email'    => (string) $u['email'],
                 'link'     => $link,
                 'expires'  => $expiresText,
+                'date'     => date('Y-m-d H:i:s'),
+                'title'    => (string) ($tpl['name'] ?? ''),
+                'actor'    => $siteName,
+                'excerpt'  => '',
             ];
 
-            $subject = mail_render($subjectTpl, $vars);
-            $html = mail_html($subject, mail_body_to_html(mail_render($bodyTpl, $vars)));
+            $mail = mail_compose($tpl, $vars, ['link' => $link]);
 
-            if (send_mail((string) $u['email'], $subject, $html)) {
+            if (send_mail((string) $u['email'], $mail['subject'], $mail['html'])) {
                 $sent++;
             } else {
                 $failed++;

@@ -52,6 +52,19 @@
   var fixedUrl = isHomePage ? homeUrl : '/admin';
 
   tabs = tabs.filter(function (t) { return !HOME_RE.test(t.url); });
+
+  // 同一后台页面只保留一个标签：清理历史遗留的重复标签（保留第一次出现时的那条）
+  (function dedupe() {
+    var seen = {}, keep = [];
+    tabs.forEach(function (t) {
+      var p = t.url.split('?')[0].replace(/\/+$/, '') || '/';
+      if (seen[p]) return;
+      seen[p] = 1;
+      keep.push(t);
+    });
+    tabs = keep;
+  })();
+
   tabs.unshift({ url: fixedUrl, title: '仪表盘', fixed: true });
 
   var active = 0;
@@ -67,6 +80,7 @@
 
   var frameMap = {};
   var cur = homeUrl;
+  try { save(); } catch (e) {}
 
   function save() {
     try { localStorage.setItem(KEY, JSON.stringify(tabs)); } catch (e) {}

@@ -565,46 +565,129 @@ if (!function_exists('csrf_token')) {
 /* ---------------- 邮件模板（后台可改） ---------------- */
 
 if (!function_exists('mail_scenes')) {
-    /** 批量发信的三种场景 */
+    /** 邮件模板场景（批量发送 / 自动通知共用） */
     function mail_scenes(): array
     {
         return [
-            'reset'    => '密码重置（安全升级）',
-            'activate' => '邮箱激活提醒',
+            'reset'    => '找回密码 / 安全重置',
+            'activate' => '注册邮箱激活',
+            'reply'    => '被回复提醒',
+            'mention'  => '被 @ 提醒',
+            'deleted'  => '内容被删除提醒',
+            'report'   => '举报处理结果',
+            'security' => '账号安全提醒',
             'notice'   => '自定义通知',
         ];
     }
 }
 
 if (!function_exists('mail_default_tpl')) {
-    /** 各场景的默认模板：['subject' => ..., 'body' => ...] */
+    /**
+     * 各场景的默认模板
+     * @return array ['subject','body','format','btn_text']
+     */
     function mail_default_tpl(string $scene): array
     {
+        $info = function (string $label, string $value) {
+            return '<table role="presentation" cellpadding="0" cellspacing="0" border="0" width="100%" style="margin:0 0 22px;border-collapse:separate;">'
+                . '<tr><td style="padding:14px 18px;background:#f5f8ff;border:1px solid #e2ebfb;border-radius:10px;font-size:14px;line-height:1.7;color:#334155;">'
+                . '<span style="display:block;font-size:12px;letter-spacing:.4px;color:#7b8ca6;margin-bottom:4px;">' . $label . '</span>'
+                . '<b style="color:#0f172a;font-size:15px;">' . $value . '</b>'
+                . '</td></tr></table>';
+        };
+        $quote = function (string $text) {
+            return '<table role="presentation" cellpadding="0" cellspacing="0" border="0" width="100%" style="margin:0 0 22px;">'
+                . '<tr><td style="padding:16px 20px;background:#fafbfd;border-left:3px solid #2563eb;border-radius:0 10px 10px 0;font-size:14px;line-height:1.9;color:#475569;">'
+                . $text . '</td></tr></table>';
+        };
+        $p = function (string $text, string $style = '') {
+            return '<p style="margin:0 0 18px;' . $style . '">' . $text . '</p>';
+        };
+        $hint = function (string $text) {
+            return '<p style="margin:22px 0 0;padding-top:18px;border-top:1px solid #eef2f7;font-size:12.5px;line-height:1.85;color:#94a3b8;">' . $text . '</p>';
+        };
+
         $map = [
             'reset' => [
-                'subject' => '【{site}】请重置你的登录密码',
-                'body'    => "{nickname}，你好：\n\n"
-                    . "我们正在对站点做安全升级，你的登录密码需要重新设置一次。\n\n"
-                    . "请在 {expires} 之前打开下面的链接设置新密码：\n\n"
-                    . "[设置新密码]({link})\n\n"
-                    . "链接在有效期内只能使用一次；如已过期，请到登录页点「忘记密码」重新发起。\n"
-                    . "如果不是你本人操作，忽略这封邮件即可，原密码不会被修改。",
+                'subject'  => '【{site}】请重置你的登录密码',
+                'btn_text' => '设置新密码',
+                'body' => $p('{nickname}，你好：')
+                    . $p('我们收到了你的密码重置请求。为保障账号安全，请点击下方按钮设置一个新的登录密码。')
+                    . $info('链接有效期', '{expires} 前有效')
+                    . $p('该链接仅可使用一次。如果你已经完成重置，可以忽略这封邮件。', 'color:#475569;')
+                    . $hint('这不是你本人操作？那说明有人误填了你的邮箱，原密码不会被修改，你可以直接忽略本邮件。如反复收到，请联系站点管理员。'),
             ],
             'activate' => [
-                'subject' => '【{site}】请激活你的邮箱',
-                'body'    => "{nickname}，你好：\n\n"
-                    . "你的账号还没有完成邮箱激活，激活后才能正常发帖、回复和查看仅登录可见的内容。\n\n"
-                    . "[激活邮箱]({link})\n\n"
-                    . "如果不是你本人操作，忽略这封邮件即可。",
+                'subject'  => '【{site}】请激活你的邮箱',
+                'btn_text' => '激活邮箱',
+                'body' => $p('{nickname}，你好：')
+                    . $p('欢迎加入 <b>{site}</b>。你的账号还差最后一步 —— 验证邮箱，验证后即可正常发帖、回复和接收提醒。')
+                    . $info('当前账号', '{email}')
+                    . $p('点击下方按钮即可完成验证，链接长期有效。', 'color:#475569;')
+                    . $hint('如果这不是你本人的注册行为，忽略本邮件即可，账号不会被激活。'),
+            ],
+            'reply' => [
+                'subject'  => '【{site}】{actor} 回复了你',
+                'btn_text' => '查看回复',
+                'body' => $p('{nickname}，你好：')
+                    . $p('<b>{actor}</b> 回复了你关注的内容：')
+                    . $quote('{excerpt}')
+                    . $p('回复会实时更新，点击下方按钮查看完整对话。', 'color:#475569;')
+                    . $hint('你可以在「个人中心 → 通知设置」里关闭这类邮件提醒。'),
+            ],
+            'mention' => [
+                'subject'  => '【{site}】{actor} 在内容中提到了你',
+                'btn_text' => '查看内容',
+                'body' => $p('{nickname}，你好：')
+                    . $p('<b>{actor}</b> 在帖子里 @ 了你：')
+                    . $quote('{excerpt}')
+                    . $p('别让对方等太久，去看看并回一句吧。', 'color:#475569;')
+                    . $hint('你可以在「个人中心 → 通知设置」里关闭这类邮件提醒。'),
+            ],
+            'deleted' => [
+                'subject'  => '【{site}】你的内容已被处理',
+                'btn_text' => '查看社区规范',
+                'body' => $p('{nickname}，你好：')
+                    . $p('你发布的内容因违反社区规范，已被删除或隐藏：')
+                    . $quote('{excerpt}')
+                    . $p('如果你认为这是误判，可以回复管理员说明情况。', 'color:#475569;')
+                    . $hint('多次违规可能导致账号被限制发言，请遵守社区规范。'),
+            ],
+            'report' => [
+                'subject'  => '【{site}】你的举报已有处理结果',
+                'btn_text' => '返回社区',
+                'body' => $p('{nickname}，你好：')
+                    . $p('感谢你为社区环境出一份力，你提交的举报已完成处理：')
+                    . $quote('{excerpt}')
+                    . $p('我们会持续跟进违规内容，也欢迎继续举报。', 'color:#475569;')
+                    . $hint('这条消息同时会出现在站内消息中心。'),
+            ],
+            'security' => [
+                'subject'  => '【{site}】账号安全提醒',
+                'btn_text' => '查看账号',
+                'body' => $p('{nickname}，你好：')
+                    . $p('你的账号刚刚发生了安全相关的变动：')
+                    . $quote('{excerpt}')
+                    . $info('发生时间', '{date}')
+                    . $p('如果不是你本人操作，请立即重置密码并联系站点管理员。', 'color:#b42318;')
+                    . $hint('为保护账号，安全提醒无法在通知设置中关闭。'),
             ],
             'notice' => [
-                'subject' => '【{site}】站点通知',
-                'body'    => "{nickname}，你好：\n\n"
-                    . "这里写通知内容，支持 [文字](链接) 形式的超链接，空行会分段。\n\n"
-                    . "—— {site}",
+                'subject'  => '【{site}】站点通知',
+                'btn_text' => '前往站点',
+                'body' => $p('{nickname}，你好：')
+                    . $p('这里写通知内容 —— 支持加粗、颜色、列表、引用和链接，编辑器里的排版会原样出现在邮件里。')
+                    . $quote('这是一段引用块，适合放公告要点或重要说明。')
+                    . $p('—— {site} 团队', 'color:#475569;margin-bottom:0;'),
             ],
         ];
-        return $map[$scene] ?? ['subject' => '', 'body' => ''];
+        $t = $map[$scene] ?? ['subject' => '', 'btn_text' => '', 'body' => ''];
+        return [
+            'subject'  => $t['subject'],
+            'body'     => $t['body'],
+            'format'   => 'html',
+            'btn_text' => $t['btn_text'],
+        ];
     }
 }
 
@@ -639,25 +722,64 @@ if (!function_exists('mail_template_seed')) {
                 `name` VARCHAR(100) NOT NULL DEFAULT '',
                 `scene` VARCHAR(20) NOT NULL DEFAULT 'notice',
                 `subject` VARCHAR(255) NOT NULL DEFAULT '',
-                `body` TEXT NULL,
+                `body` LONGTEXT NULL,
+                `format` VARCHAR(10) NOT NULL DEFAULT 'html',
+                `btn_text` VARCHAR(50) NOT NULL DEFAULT '',
                 `ttl` INT NOT NULL DEFAULT 30,
                 `created_at` VARCHAR(25) NOT NULL DEFAULT '',
                 `updated_at` VARCHAR(25) NOT NULL DEFAULT '',
-                PRIMARY KEY (`id`)
+                PRIMARY KEY (`id`),
+                KEY `scene` (`scene`)
             ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4");
 
-            if ((int) Db::name('mail_templates')->count() === 0) {
-                $now = date('Y-m-d H:i:s');
-                foreach (mail_scenes() as $scene => $label) {
-                    $def = mail_default_tpl($scene);
+            // 老表补列
+            $cols = [];
+            foreach (Db::query('SHOW COLUMNS FROM `mail_templates`') as $c) {
+                $cols[strtolower((string) $c['Field'])] = (string) $c['Type'];
+            }
+            if (!isset($cols['format'])) {
+                Db::execute("ALTER TABLE `mail_templates` ADD COLUMN `format` VARCHAR(10) NOT NULL DEFAULT 'html'");
+            }
+            if (!isset($cols['btn_text'])) {
+                Db::execute("ALTER TABLE `mail_templates` ADD COLUMN `btn_text` VARCHAR(50) NOT NULL DEFAULT ''");
+            }
+
+            $now = date('Y-m-d H:i:s');
+            $exists = [];
+            foreach (Db::name('mail_templates')->field('id,scene,format,btn_text,body,created_at,updated_at')->select()->toArray() as $row) {
+                $exists[(string) $row['scene']] = $row;
+            }
+
+            foreach (mail_scenes() as $scene => $label) {
+                $def = mail_default_tpl($scene);
+                if (!isset($exists[$scene])) {
+                    // 缺失场景：直接补一条内置模板
                     Db::name('mail_templates')->insert([
                         'name'       => $label,
                         'scene'      => $scene,
                         'subject'    => $def['subject'],
                         'body'       => $def['body'],
+                        'format'     => $def['format'],
+                        'btn_text'   => $def['btn_text'],
                         'ttl'        => 30,
                         'created_at' => $now,
                         'updated_at' => $now,
+                    ]);
+                    continue;
+                }
+                // 未编辑过的内置模板升级为最新的 HTML 设计（老的纯文本行 / 缺按钮文案的行）
+                $row = $exists[$scene];
+                $unedited = (string) $row['created_at'] === (string) $row['updated_at'];
+                $legacy   = stripos((string) $row['body'], 'role="presentation"') === false;
+                $noBtn    = trim((string) ($row['btn_text'] ?? '')) === '';
+                // 三个条件同时成立才认作「老内置纯文本模板」，避免误伤用户自己新建的模板
+                if ($unedited && $legacy && $noBtn && mb_strlen((string) $row['body']) < 400) {
+                    Db::name('mail_templates')->where('id', $row['id'])->update([
+                        'name'     => $label,
+                        'subject'  => $def['subject'],
+                        'body'     => $def['body'],
+                        'format'   => $def['format'],
+                        'btn_text' => $def['btn_text'],
                     ]);
                 }
             }
@@ -668,7 +790,7 @@ if (!function_exists('mail_template_seed')) {
 }
 
 if (!function_exists('mail_templates')) {
-    /** 全部模板（失败时退回默认三条，保证下拉不空） */
+    /** 全部模板（失败时退回内置默认，保证下拉不空） */
     function mail_templates(): array
     {
         mail_template_seed();
@@ -686,7 +808,8 @@ if (!function_exists('mail_templates')) {
             $def = mail_default_tpl($scene);
             $out[] = [
                 'id' => $i++, 'name' => $label, 'scene' => $scene,
-                'subject' => $def['subject'], 'body' => $def['body'], 'ttl' => 30,
+                'subject' => $def['subject'], 'body' => $def['body'],
+                'format' => 'html', 'btn_text' => $def['btn_text'], 'ttl' => 30,
             ];
         }
         return $out;
@@ -698,6 +821,19 @@ if (!function_exists('mail_template')) {
     {
         foreach (mail_templates() as $t) {
             if ((int) $t['id'] === $id) {
+                return $t;
+            }
+        }
+        return null;
+    }
+}
+
+if (!function_exists('mail_template_for_scene')) {
+    /** 按场景取第一条模板（自动通知用） */
+    function mail_template_for_scene(string $scene): ?array
+    {
+        foreach (mail_templates() as $t) {
+            if ((string) $t['scene'] === $scene) {
                 return $t;
             }
         }
@@ -817,25 +953,104 @@ if (!function_exists('mail_enabled')) {
 }
 
 if (!function_exists('mail_html')) {
-    /** 统一的邮件 HTML 模板 */
+    /** 统一的邮件母版：高端卡片式排版（表格布局，兼容主流邮箱） */
     function mail_html(string $title, string $bodyHtml, string $btnText = '', string $btnUrl = ''): string
     {
         $site = e((string) setting('site_name', '探索者笔记'));
+        $host = e(preg_replace('#^https?://#', '', site_base()));
+        $font = "-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,'Helvetica Neue',Arial,'PingFang SC','Microsoft YaHei',sans-serif";
+
         $btn = '';
         if ($btnText !== '' && $btnUrl !== '') {
-            $btn = '<p style="margin:26px 0 6px;"><a href="' . e($btnUrl) . '" style="display:inline-block;padding:11px 26px;background:#1c60f3;color:#fff;border-radius:5px;text-decoration:none;font-size:14px;">' . e($btnText) . '</a></p>'
-                . '<p style="font-size:12px;color:#9aa4b2;word-break:break-all;margin:8px 0 0;">如果按钮无法点击，请复制链接：<br>' . e($btnUrl) . '</p>';
+            $btn = '<table role="presentation" cellpadding="0" cellspacing="0" border="0" style="margin:26px 0 0;">'
+                . '<tr><td align="center" bgcolor="#2563eb" style="border-radius:10px;background:#2563eb;box-shadow:0 6px 16px rgba(37,99,235,.24);">'
+                . '<a href="' . e($btnUrl) . '" target="_blank" style="display:inline-block;padding:14px 36px;font-family:' . $font . ';font-size:15px;font-weight:600;color:#ffffff;text-decoration:none;border-radius:10px;letter-spacing:.4px;">' . e($btnText) . '</a>'
+                . '</td></tr></table>'
+                . '<p style="margin:18px 0 0;font-size:12px;line-height:1.8;color:#98a4b6;">按钮点不动时，把下面的链接复制到浏览器打开：<br>'
+                . '<a href="' . e($btnUrl) . '" target="_blank" style="color:#2563eb;text-decoration:none;word-break:break-all;">' . e($btnUrl) . '</a></p>';
         }
-        return '<div style="background:#f3f5f7;padding:28px 12px;font-family:-apple-system,BlinkMacSystemFont,\'Segoe UI\',Roboto,\'Helvetica Neue\',Arial,\'PingFang SC\',\'Microsoft YaHei\',sans-serif;">'
-            . '<div style="max-width:560px;margin:0 auto;background:#fff;border-radius:8px;overflow:hidden;box-shadow:0 1px 3px rgba(0,0,0,.06);">'
-            . '<div style="padding:16px 24px;background:#1c60f3;color:#fff;font-size:15px;font-weight:600;">' . $site . '</div>'
-            . '<div style="padding:26px 24px 30px;color:#343a40;font-size:14px;line-height:1.85;">'
-            . '<h2 style="margin:0 0 14px;font-size:19px;color:#1e2a36;font-weight:600;">' . e($title) . '</h2>'
+
+        return '<div style="margin:0;padding:0;background:#eef2f8;">'
+            . '<div style="display:none;max-height:0;overflow:hidden;opacity:0;color:transparent;">' . e($title) . ' · ' . $site . '</div>'
+            . '<table role="presentation" cellpadding="0" cellspacing="0" border="0" width="100%" style="background:#eef2f8;padding:36px 14px;">'
+            . '<tr><td align="center">'
+            . '<table role="presentation" cellpadding="0" cellspacing="0" border="0" width="600" style="width:100%;max-width:600px;background:#ffffff;border-radius:16px;overflow:hidden;border:1px solid #e2e8f2;">'
+            . '<tr><td height="5" style="height:5px;background:#2563eb;background-image:linear-gradient(90deg,#2563eb 0%,#5b7cf7 55%,#8b5cf6 100%);font-size:0;line-height:0;">&nbsp;</td></tr>'
+            . '<tr><td style="padding:24px 34px 0;">'
+            . '<table role="presentation" cellpadding="0" cellspacing="0" border="0"><tr>'
+            . '<td width="34" style="width:34px;height:34px;border-radius:9px;background:#eef4ff;color:#2563eb;font-size:16px;font-weight:700;text-align:center;line-height:34px;">' . mb_substr($site, 0, 1) . '</td>'
+            . '<td style="padding-left:10px;font-family:' . $font . ';font-size:14px;font-weight:600;letter-spacing:.4px;color:#0f172a;">' . $site . '</td>'
+            . '</tr></table>'
+            . '</td></tr>'
+            . '<tr><td style="padding:24px 34px 0;">'
+            . '<h1 style="margin:0;font-family:' . $font . ';font-size:22px;line-height:1.45;font-weight:700;color:#0f172a;">' . e($title) . '</h1>'
+            . '<div style="width:44px;height:3px;margin:16px 0 24px;background:#2563eb;border-radius:2px;font-size:0;line-height:0;">&nbsp;</div>'
+            . '</td></tr>'
+            . '<tr><td style="padding:0 34px 34px;font-family:' . $font . ';font-size:15px;line-height:1.95;color:#334155;">'
             . $bodyHtml . $btn
+            . '</td></tr>'
+            . '<tr><td style="padding:20px 34px 22px;background:#f8fafc;border-top:1px solid #e8edf6;font-family:' . $font . ';font-size:12px;line-height:1.85;color:#94a3b8;">'
+            . '本邮件由系统自动发送，请勿直接回复。<br>'
+            . $site . ' · ' . $host . '<br>发送时间：' . date('Y-m-d H:i')
+            . '</td></tr>'
+            . '</table>'
+            . '<div style="max-width:600px;margin:16px auto 0;font-family:' . $font . ';font-size:11.5px;line-height:1.8;color:#a6b1c2;text-align:center;">'
+            . '收到这封邮件是因为你在 ' . $site . ' 注册或订阅了提醒；如非本人操作，直接忽略即可。'
             . '</div>'
-            . '<div style="padding:14px 24px;border-top:1px solid #eef0f3;color:#9aa4b2;font-size:12px;line-height:1.7;">'
-            . '本邮件由系统自动发送，请勿直接回复。<br>' . $site
-            . '</div></div></div>';
+            . '</td></tr></table></div>';
+    }
+}
+
+if (!function_exists('mail_render_html')) {
+    /** HTML 正文里的变量替换（变量值做转义，避免注入） */
+    function mail_render_html(string $html, array $vars): string
+    {
+        $safe = [];
+        foreach ($vars as $k => $v) {
+            $safe['{' . $k . '}'] = e((string) $v);
+        }
+        return str_replace(array_keys($safe), array_values($safe), $html);
+    }
+}
+
+if (!function_exists('mail_compose')) {
+    /**
+     * 用一条模板 + 变量组装出一封完整邮件
+     * @param array $tpl mail_templates 行
+     * @param array $vars 模板变量
+     * @param array $opt ['link' => 按钮链接, 'btn' => 覆盖按钮文案]
+     * @return array ['subject','html']
+     */
+    function mail_compose(array $tpl, array $vars, array $opt = []): array
+    {
+        $vars['date'] = $vars['date'] ?? date('Y-m-d H:i:s');
+        $vars['site'] = $vars['site'] ?? (string) setting('site_name', '探索者笔记');
+
+        $subject = mail_render((string) ($tpl['subject'] ?? ''), $vars);
+        $body = (string) ($tpl['body'] ?? '');
+        $format = (string) ($tpl['format'] ?? 'html');
+
+        if ($format === 'html') {
+            $bodyHtml = mail_render_html($body, $vars);
+        } else {
+            $bodyHtml = mail_body_to_html(mail_render($body, $vars));
+        }
+
+        $btnText = trim((string) ($opt['btn'] ?? ($tpl['btn_text'] ?? '')));
+        $btnUrl  = trim((string) ($opt['link'] ?? ($vars['link'] ?? '')));
+        // 链接为空时不显示按钮（避免出现死按钮）
+        if ($btnUrl === '' || str_starts_with($btnUrl, '/')) {
+            if ($btnUrl !== '') {
+                $btnUrl = site_base() . $btnUrl;
+            } else {
+                $btnText = '';
+            }
+        }
+
+        return [
+            'subject' => $subject,
+            'html'    => mail_html($subject, $bodyHtml, $btnText, $btnUrl),
+        ];
     }
 }
 
@@ -954,7 +1169,7 @@ if (!function_exists('notify_allowed')) {
 
 if (!function_exists('notify_mail')) {
     /**
-     * 发通知邮件。$event 见 notify_events()
+     * 发通知邮件：优先用「邮件模板」里对应场景的模板
      * @return bool
      */
     function notify_mail(int $uid, string $event, string $title, string $bodyHtml, string $btnText = '', string $btnUrl = ''): bool
@@ -962,7 +1177,7 @@ if (!function_exists('notify_mail')) {
         if (!mail_enabled()) {
             return false;
         }
-        $u = Db::name('users')->field('id,email,email_verified,status,notify_prefs')->where('id', $uid)->find();
+        $u = Db::name('users')->field('id,username,nickname,email,email_verified,status,notify_prefs')->where('id', $uid)->find();
         if (!$u || (int) $u['status'] !== 1) {
             return false;
         }
@@ -972,7 +1187,34 @@ if (!function_exists('notify_mail')) {
         if (!notify_prefs($u)['mail'][$event]) {
             return false;
         }
-        $subject = '【' . setting('site_name', '探索者笔记') . '】' . $title;
+
+        $site = (string) setting('site_name', '探索者笔记');
+        $nick = (string) ($u['nickname'] ?: $u['username']);
+
+        $tpl = mail_template_for_scene($event);
+        if ($tpl) {
+            // 把调用方给的引文/摘要抽成纯文本，填进模板变量
+            $excerpt = trim(strip_tags($bodyHtml));
+            $actor = '';
+            if (preg_match('/^(.{1,40}?)\s*(回复|在内容中|提到)/u', $excerpt, $m)) {
+                $actor = $m[1];
+            }
+            $mail = mail_compose($tpl, [
+                'site'     => $site,
+                'nickname' => $nick,
+                'username' => (string) $u['username'],
+                'email'    => (string) $u['email'],
+                'title'    => $title,
+                'actor'    => $actor !== '' ? $actor : $site,
+                'excerpt'  => mb_substr($excerpt, 0, 200),
+                'link'     => $btnUrl !== '' ? $btnUrl : site_base(),
+                'expires'  => '',
+                'date'     => date('Y-m-d H:i:s'),
+            ], ['link' => $btnUrl !== '' ? $btnUrl : site_base(), 'btn' => $tpl['btn_text'] ?? $btnText]);
+            return send_mail((string) $u['email'], $mail['subject'], $mail['html']);
+        }
+
+        $subject = '【' . $site . '】' . $title;
         return send_mail((string) $u['email'], $subject, mail_html($title, $bodyHtml, $btnText, $btnUrl));
     }
 }
@@ -1055,10 +1297,7 @@ if (!function_exists('notification_add')) {
             return;
         }
 
-        // 邮件提醒：只在邮件功能开启且用户订阅时发送
-        if ($event === 'security' || !notify_allowed($toUid, 'mail', $event)) {
-            return;
-        }
+        // 邮件提醒：只在邮件功能开启且用户订阅时发送（notify_mail 内部已校验偏好）
         $link = $url !== '' ? site_base() . $url : site_base();
         $text = nl2br(e($excerpt !== '' ? $excerpt : ''));
         [$title, $intro] = match ($event) {
