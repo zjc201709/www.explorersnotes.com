@@ -105,19 +105,16 @@
                     <div class="pc-avatar-row">
                         <img class="pc-avatar-sm" src="{$user.avatar|default='/assets/img/avatar.svg'}" alt="" id="pc-avatar-preview">
                         <div>
-                            <label class="btn btn-ghost pc-upload">
-                                {:icon('camera')} 更换头像<input type="file" accept="image/*" id="avatar-file">
-                            </label>
-                            <p class="pc-hint">建议 1:1 正方形，200KB 以内</p>
+                            <button type="button" class="btn btn-ghost pc-upload" id="pc-avatar-open">
+                                {:icon('camera')} 更换头像
+                            </button>
+                            <p class="pc-hint">从我的附件库选一张，建议 1:1 正方形</p>
                         </div>
                     </div>
+                    <input type="hidden" name="avatar" value="{$user.avatar}" id="pc-avatar-value">
                     <div class="form-row">
                         <label>昵称</label>
                         <input class="input" type="text" name="nickname" value="{$user.nickname}" maxlength="20" required>
-                    </div>
-                    <div class="form-row">
-                        <label>头像地址 <span class="pc-hint-inline">上传后自动填入</span></label>
-                        <input class="input" type="text" name="avatar" value="{$user.avatar}" placeholder="可粘贴图片链接">
                     </div>
                     <div class="form-row">
                         <label>简介 <span class="pc-hint-inline">最多 100 字</span></label>
@@ -149,6 +146,23 @@
         </aside>
     </div>
 </div>
+
+<div class="av-modal" id="av-modal" hidden>
+    <div class="av-mask" data-av-close></div>
+    <div class="av-card" role="dialog" aria-label="选择头像">
+        <div class="av-head">
+            <b>我的附件库</b>
+            <button type="button" class="av-x" data-av-close aria-label="关闭">×</button>
+        </div>
+        <div class="av-bar">
+            <label class="btn btn-primary av-upload">
+                上传新图片<input type="file" accept="image/*" id="av-upload-file">
+            </label>
+            <span class="av-tip" id="av-tip"></span>
+        </div>
+        <div class="av-grid" id="av-grid"></div>
+    </div>
+</div>
 {/block}
 
 {block name="script"}
@@ -166,35 +180,86 @@
     });
   });
 
-  // 头像上传
-  var input = document.getElementById('avatar-file');
-  var field = document.querySelector('input[name="avatar"]');
+  // 头像：从「我的附件库」里选
+  var field = document.getElementById('pc-avatar-value');
   var preview = document.getElementById('pc-avatar-preview');
   var heroImg = document.getElementById('pc-avatar-img');
-  if (!input || !field) return;
-  input.addEventListener('change', function () {
-    var file = input.files && input.files[0];
-    if (!file) return;
-    var fd = new FormData();
-    fd.append('file', file);
-    var token = document.querySelector('input[name="_token"]');
-    var xhr = new XMLHttpRequest();
-    xhr.open('POST', '/upload/image');
-    if (token) xhr.setRequestHeader('X-CSRF-Token', token.value);
-    xhr.onload = function () {
-      try {
-        var res = JSON.parse(xhr.responseText);
-        if (res.code === 0 && res.data.url) {
-          field.value = res.data.url;
-          if (preview) preview.src = res.data.url;
-          if (heroImg) heroImg.src = res.data.url;
-        } else { alert(res.msg || '上传失败'); }
-      } catch (e) { alert('上传失败'); }
-    };
-    xhr.send(fd);
-  });
-})();
+  var openBtn = document.getElementById('pc-avatar-open');
+  var modal = document.getElementById('av-modal');
+  var grid = document.getElementById('av-grid');
+  var tip = document.getElementById('av-tip');
+  var tokenInput = document.querySelector('input[name="_token"]');
+
+  function applyAvatar(url) {
+    field.value = url;
+    if (preview) preview.src = url;
+    if (heroImg) heroImg.src = url;
+    modal.hidden = true;
+  }
+
+  function renderList(list) {
+    if (!list.length) {
+      grid.innerHTML = '<div class="av-empty">附件库里还没有图片，先上传一张吧</div>';
+      return;
+    }
+    grid.innerHTML = list.map(function (it) {
+      return '<button type="button" class="av-item" data-url="' + it.url + '">' +
+        '<img src="' + it.url + '" alt="" loading="lazy">' +
+        '<span class="av-pick">使用</span></button>';
+    }).join('');
+  }
+
+  function load() {
+    tip.textContent = '加载中…';
+    fetch('/media/list?mine=1&limit=120&kind=image', { credentials: 'same-origin' })
+      .then(function (r) { return r.json(); })
+      .then(function (res) {
+        tip.textContent = '';
+        renderList((res && res.data) || []);
+      })
+      .catch(function () { tip.textContent = '加载失败，请重试'; });
+  }
+
+  if (openBtn && modal) {
+    openBtn.addEventListener('click', function () {
+      modal.hidden = false;
+      load();
+    });
+    modal.addEventListener('click', function (e) {
+      if (e.target.closest('[data-av-close]')) { modal.hidden = true; }
+      var item = e.target.closest('.av-item');
+      if (item) { applyAvatar(item.getAttribute('data-url')); }
+    });
+    document.addEventListener('keydown', function (e) {
+      if (e.key === 'Escape') modal.hidden = true;
+    });
+
+    var upInput = document.getElementById('av-upload-file');
+    if (upInput) {
+      upInput.addEventListener('change', function () {
+        var file = upInput.files && upInput.files[0];
+        if (!file) return;
+        tip.textContent = '上传中…';
+        var fd = new FormData();
+        fd.append('file', file);
+        var xhr = new XMLHttpRequest();
+        xhr.open('POST', '/upload/image');
+        if (tokenInput) xhr.setRequestHeader('X-CSRF-Token', tokenInput.value);
+        xhr.onload = function () {
+          tip.textContent = '';
+          try {
+            var res = JSON.parse(xhr.responseText);
+            if (res.code === 0 && res.data.url) { applyAvatar(res.data.url); }
+            else { tip.textContent = res.msg || '上传失败'; }
+          } catch (err) { tip.textContent = '上传失败'; }
+        };
+        xhr.onerror = function () { tip.textContent = '上传失败'; };
+        xhr.send(fd);
+      });
+    }
+  }})();
 </script>
 {/block}
+
 
 

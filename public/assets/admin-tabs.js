@@ -36,6 +36,7 @@
 
   var homeUrl = path + location.search;
   var KEY = 'syr.admin.tabs.v2';
+  var KEY_ACTIVE = 'syr.admin.active.v1';
 
   var tabs = [];
   try { tabs = JSON.parse(localStorage.getItem(KEY) || '[]') || []; } catch (e) { tabs = []; }
@@ -155,6 +156,20 @@
     return -1;
   }
 
+  function pathOf(url) {
+    try { return new URL(url, location.origin).pathname.replace(/\/+$/, '') || '/'; } catch (e) { return url; }
+  }
+
+  // 同一个后台页面（路径相同）只允许有一个标签，查询串不同也算同一个
+  function findByPath(url) {
+    var p = pathOf(url);
+    for (var i = 0; i < tabs.length; i++) {
+      if (tabs[i].fixed) continue;
+      if (pathOf(tabs[i].url) === p) return i;
+    }
+    return -1;
+  }
+
   function ensureFrame(url) {
     if (url === homeUrl || frameMap[url]) return;
     var f = document.createElement('iframe');
@@ -184,12 +199,29 @@
     });
     render();
     save();
+    try { localStorage.setItem(KEY_ACTIVE, cur); } catch (e) {}
   }
 
   function open(url, title) {
     // 任何指向仪表盘的链接都归到固定的首页标签，避免出现两个「仪表盘」
     if (HOME_RE.test(url)) { url = tabs[0].url; title = '仪表盘'; }
     var i = find(url);
+    if (i === -1) {
+      // 同一页面已有标签：复用该标签，把 iframe 指到新地址，不重复开
+      var j = findByPath(url);
+      if (j > -1) {
+        var old = tabs[j].url;
+        tabs[j].url = url;
+        if (title) tabs[j].title = title;
+        if (frameMap[old]) {
+          frameMap[url] = frameMap[old];
+          delete frameMap[old];
+          frameMap[url].dataset.url = url;
+          try { frameMap[url].contentWindow.location.href = url; } catch (err) { frameMap[url].src = url; }
+        }
+        i = j;
+      }
+    }
     if (i === -1) {
       tabs.push({ url: url, title: title || '加载中…' });
       i = tabs.length - 1;
@@ -382,4 +414,14 @@
   frames.style.display = 'none';
   render();
   save();
+
+  // 刷新外壳页时留在原来那个标签，不回落到仪表盘
+  if (!isHomePage) {
+    try { localStorage.setItem(KEY_ACTIVE, cur); } catch (e) {}
+  } else {
+    var savedActive = '';
+    try { savedActive = localStorage.getItem(KEY_ACTIVE) || ''; } catch (e) { savedActive = ''; }
+    var si = savedActive ? find(savedActive) : -1;
+    if (si > 0) { activate(si); }
+  }
 })();

@@ -720,16 +720,55 @@ class Admin extends BaseController
     {
         $page = max(1, (int) $this->request->param('page', 1));
         $per  = 20;
+        $kw   = trim((string) $this->request->param('kw', ''));
+        $roleId = (int) $this->request->param('role_id', 0);
+        $status = $this->request->param('status', '');
+        $status = ($status === '0' || $status === '1') ? (int) $status : null;
 
-        $query = Db::name('users');
-        $total = (clone $query)->count();
-        $list  = $query->order('id desc')->page($page, $per)->select()->toArray();
+        $build = function () use ($kw, $roleId, $status) {
+            $q = Db::name('users');
+            if ($kw !== '') {
+                $q->where(function ($w) use ($kw) {
+                    $w->whereLike('nickname', '%' . $kw . '%')
+                      ->whereOr('username', 'like', '%' . $kw . '%')
+                      ->whereOr('email', 'like', '%' . $kw . '%');
+                });
+            }
+            if ($roleId > 0) {
+                $q->where('role_id', $roleId);
+            }
+            if ($status !== null) {
+                $q->where('status', $status);
+            }
+            return $q;
+        };
+
+        $total = $build()->count();
+        $list  = $build()->order('id desc')->page($page, $per)->select()->toArray();
+
+        $roleMap = [];
+        $roles = Db::name('roles')->order('sort asc,id asc')->select()->toArray();
+        foreach ($roles as $r) {
+            $roleMap[$r['id']] = $r['name'];
+        }
+        foreach ($list as &$u) {
+            $u['role_name'] = $roleMap[$u['role_id']] ?? ($u['role'] === 'admin' ? '管理员' : '普通用户');
+        }
+        unset($u);
+
+        $qs = http_build_query(array_filter(['kw' => $kw, 'role_id' => $roleId ?: '', 'status' => $status === null ? '' : $status], function ($v) {
+            return $v !== '' && $v !== null;
+        }));
 
         return view('admin/users', [
-            'list'  => $list,
-            'roles' => Db::name('roles')->order('sort asc,id asc')->select()->toArray(),
-            'pager' => pager($page, $total, $per, '/admin/users'),
-            'menu'  => 'users',
+            'list'    => $list,
+            'roles'   => $roles,
+            'kw'      => $kw,
+            'roleId'  => $roleId,
+            'status'  => $status,
+            'total'   => $total,
+            'pager'   => pager($page, $total, $per, '/admin/users' . ($qs ? '?' . $qs : '')),
+            'menu'    => 'users',
         ]);
     }
 
@@ -755,6 +794,46 @@ class Admin extends BaseController
             'role_id' => $roleId > 0 ? $roleId : 3,
             'status'  => $status ? 1 : 0,
         ];
+
+        // 昵称 / 用户名 / 邮箱：允许后台直接改，需保持唯一
+        $nickname = trim((string) $this->request->post('nickname', ''));
+        if ($nickname !== '') {
+            if (mb_strlen($nickname) > 20) {
+                return redirect(back_url())->with('error', '昵称不超过 20 字');
+            }
+            if (Db::name('users')->where('nickname', $nickname)->where('id', '<>', $id)->find()) {
+                return redirect(back_url())->with('error', '昵称「' . $nickname . '」已被其他用户使用');
+            }
+            if (Db::name('users')->where('username', $nickname)->where('id', '<>', $id)->find()) {
+                return redirect(back_url())->with('error', '昵称不能与已有用户名重复');
+            }
+            $data['nickname'] = $nickname;
+        }
+
+        $username = trim((string) $this->request->post('username', ''));
+        if ($username !== '' && can('user.edit_account')) {
+            if (!preg_match('/^[A-Za-z0-9_.-]{2,20}$/', $username)) {
+                return redirect(back_url())->with('error', '用户名只能用字母、数字、下划线、点或短横，2-20 位');
+            }
+            if (Db::name('users')->where('username', $username)->where('id', '<>', $id)->find()) {
+                return redirect(back_url())->with('error', '用户名「' . $username . '」已被占用');
+            }
+            if (Db::name('users')->where('nickname', $username)->where('id', '<>', $id)->find()) {
+                return redirect(back_url())->with('error', '用户名不能与已有昵称重复');
+            }
+            $data['username'] = $username;
+        }
+
+        $email = trim((string) $this->request->post('email', ''));
+        if ($email !== '' && can('user.edit_account')) {
+            if (!filter_var($email, FILTER_VALIDATE_EMAIL)) {
+                return redirect(back_url())->with('error', '邮箱格式不正确');
+            }
+            if (Db::name('users')->where('email', $email)->where('id', '<>', $id)->find()) {
+                return redirect(back_url())->with('error', '邮箱「' . $email . '」已被其他账号使用');
+            }
+            $data['email'] = $email;
+        }
         if ($roleId > 0) {
             $data['role'] = $roleId === 1 ? 'admin' : 'user';
         }
@@ -1117,7 +1196,10 @@ class Admin extends BaseController
                 'article.delete_any' => '删除任意文章',
                 'comment.delete'     => '删除评论',
             ],
-            '用户'   => ['user.manage' => '管理用户'],
+            '用户'   => [
+                'user.manage'       => '管理用户',
+                'user.edit_account' => '修改用户的用户名 / 邮箱',
+            ],
             '发布身份' => [
                 'post.as_other' => '以绑定的账号发帖 / 回帖 / 发文',
             ],
