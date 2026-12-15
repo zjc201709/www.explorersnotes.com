@@ -59,6 +59,15 @@ class User extends BaseController
         if ($nickname === '' || mb_strlen($nickname) > 20) {
             return redirect(back_url())->with('error', '昵称不能为空且不超过 20 字');
         }
+        // 昵称与用户名、昵称都不能重复
+        $dupNick = Db::name('users')->where('nickname', $nickname)->where('id', '<>', $me['id'])->find();
+        if ($dupNick) {
+            return redirect(back_url())->with('error', '该昵称已被其他用户使用，换一个吧');
+        }
+        $dupUser = Db::name('users')->where('username', $nickname)->where('id', '<>', $me['id'])->find();
+        if ($dupUser) {
+            return redirect(back_url())->with('error', '该昵称与已有用户名重复，换一个吧');
+        }
 
         Db::name('users')->where('id', $me['id'])->update([
             'nickname' => $nickname,

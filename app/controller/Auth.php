@@ -114,7 +114,13 @@ class Auth extends BaseController
             return $this->back('两次输入的密码不一致');
         }
         if (Db::name('users')->where('username', $username)->find()) {
-            return $this->back('该用户名已被占用');
+            return $this->back('该用户名已被占用，换一个试试');
+        }
+        if ($nickname !== '' && Db::name('users')->where('nickname', $nickname)->find()) {
+            return $this->back('该昵称已被使用，换一个试试');
+        }
+        if ($nickname !== '' && Db::name('users')->where('username', $nickname)->find()) {
+            return $this->back('该昵称与已有用户名重复，换一个试试');
         }
         if ($email !== '' && Db::name('users')->where('email', $email)->find()) {
             return $this->back('该邮箱已被注册');

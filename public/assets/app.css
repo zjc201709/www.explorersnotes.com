@@ -3506,3 +3506,9 @@ html[data-theme="dark"] .tb-btn { background: #1b2229; border-color: #2b333c; co
 
 /* 窄屏时隐藏顶部搜索，避免横向滚动条 */
 @media (max-width:1000px){ .search-mini{display:none} }
+
+/* 作者页侧栏卡片：补横向内边距，避免内容贴边被“切掉” */
+.author-side-card { padding: 0 18px 10px; }
+.author-side-card .card-title { margin: 0 -18px; padding: 13px 18px 11px; }
+.author-side-card .author-side-row { padding: 9px 0; gap: 14px; }
+.author-side-card .author-side-row b { flex: none; text-align: right; }
