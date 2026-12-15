@@ -45,6 +45,7 @@ class Forum extends BaseController
         $order = match ($sort) {
             'hot'  => 't.replies desc,t.views desc',
             'new'  => 't.created_at desc,t.id desc',
+            'old'  => 't.created_at asc,t.id asc',
             default => 't.last_reply_at desc,t.id desc',
         };
 
@@ -60,6 +61,20 @@ class Forum extends BaseController
         }
 
         $topics = $query->order($order)->page($page, $per)->select()->toArray();
+
+        // 当前用户在每个主题里还有多少条没看的回帖（列表上显示成「新」角标）
+        $me = current_user();
+        if ($me) {
+            $um = topic_unread_map((int) $me['id'], array_merge(array_column($topics, 'id'), array_column($pinned, 'id')));
+            foreach ($topics as &$tt) {
+                $tt['unread'] = (int) ($um[(int) $tt['id']] ?? 0);
+            }
+            unset($tt);
+            foreach ($pinned as &$pp) {
+                $pp['unread'] = (int) ($um[(int) $pp['id']] ?? 0);
+            }
+            unset($pp);
+        }
 
         $latestReplies = Db::name('replies')->alias('r')
             ->leftJoin('users u', 'u.id = r.user_id')
@@ -92,6 +107,22 @@ class Forum extends BaseController
             $qs[] = 'kw=' . urlencode($kw);
         }
         $pagerBase = '/bbs' . ($boardRow ? '/t/' . $boardRow['slug'] : '') . ($qs ? '?' . implode('&', $qs) : '');
+        $moreUrl   = $pagerBase . ($qs ? '&' : '?') . 'page=' . ($page + 1);
+
+        // 「加载更多」/「刷新」：只回传主题行
+        if ($this->request->param('_partial')) {
+            $html = '';
+            if ($page === 1 && $sort === 'latest' && $pinned) {
+                $html .= '<div class="pin-group">'
+                    . \think\facade\View::fetch('forum/_topic_rows', ['topics' => $pinned])
+                    . '</div>';
+            }
+            $html .= \think\facade\View::fetch('forum/_topic_rows', ['topics' => $topics]);
+            return json([
+                'html'    => $html,
+                'hasMore' => $page * $per < $total + count($pinned),
+            ]);
+        }
 
         return view('forum/index', [
             'topics'        => $topics,
@@ -100,6 +131,9 @@ class Forum extends BaseController
             'identities'    => identity_options(),
             'boardRow'      => $boardRow,
             'sort'          => $sort,
+            'moreUrl'       => $moreUrl,
+            'sortStyle'     => setting('forum_sort_style', 'tabs') === 'select' ? 'select' : 'tabs',
+            'unreadTotal'   => $me ? unread_notifications((int) $me['id']) : 0,
             'pager'         => pager($page, $total, $per, $pagerBase),
             'total'         => $total,
             'latestReplies' => $latestReplies,
@@ -278,6 +312,9 @@ class Forum extends BaseController
     {
         $this->needLogin();
         $me = current_user();
+        if (!email_ok($me)) {
+            return $this->back('请先激活邮箱后再发帖');
+        }
 
         $boardId = (int) $this->request->post('board_id');
         $title   = trim((string) $this->request->post('title'));
@@ -335,6 +372,9 @@ class Forum extends BaseController
     {
         $this->needLogin();
         $me = current_user();
+        if (!email_ok($me)) {
+            return $this->back('请先激活邮箱后再回帖');
+        }
 
         $topicId = (int) $this->request->post('topic_id');
         $content = trim((string) $this->request->post('content'));
@@ -855,6 +895,17 @@ class Forum extends BaseController
             'pager'       => pager($page, $total, $per, '/bbs/notify'),
             'active'      => 'forum',
         ]);
+    }
+
+    /** 论坛首页的「一键全部已读」：清通知 + 把所有主题标成看过 */
+    public function readAll()
+    {
+        $this->needLogin();
+        $me = current_user();
+        Db::name('notifications')->where('user_id', $me['id'])->where('is_read', 0)->update(['is_read' => 1]);
+        topic_read_all((int) $me['id']);
+
+        return json(['code' => 0, 'msg' => '已全部标为已读']);
     }
 
     /** 全部标为已读 */

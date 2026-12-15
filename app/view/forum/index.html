@@ -54,15 +54,39 @@
         </div>
         {/if}
         <div class="toolbar">
+            {if $sortStyle == 'select'}
+            <div class="sort-select" id="sort-select">
+                <button type="button" class="ss-btn" id="ss-btn">
+                    <span id="ss-label">{if $sort == 'hot'}热门主题{elseif $sort == 'new'}新鲜出炉{elseif $sort == 'old'}陈年旧帖{else}最新回复{/if}</span>
+                    <span class="ss-caret">▾</span>
+                </button>
+                <div class="ss-menu" id="ss-menu" hidden>
+                    <a class="{if $sort == 'latest'}is-active{/if}" href="/bbs{if $boardRow}/t/{$boardRow.slug}{/if}{if $kw}?kw={$kw}{/if}">最新回复</a>
+                    <a class="{if $sort == 'hot'}is-active{/if}" href="/bbs{if $boardRow}/t/{$boardRow.slug}{/if}?sort=hot{if $kw}&kw={$kw}{/if}">热门主题</a>
+                    <a class="{if $sort == 'new'}is-active{/if}" href="/bbs{if $boardRow}/t/{$boardRow.slug}{/if}?sort=new{if $kw}&kw={$kw}{/if}">新鲜出炉</a>
+                    <a class="{if $sort == 'old'}is-active{/if}" href="/bbs{if $boardRow}/t/{$boardRow.slug}{/if}?sort=old{if $kw}&kw={$kw}{/if}">陈年旧帖</a>
+                </div>
+            </div>
+            {else /}
             <div class="sorts">
                 <a class="{if $sort == 'latest'}is-active{/if}" href="/bbs{if $boardRow}/t/{$boardRow.slug}{/if}{if $kw}?kw={$kw}{/if}">最新回复</a>
                 <a class="{if $sort == 'hot'}is-active{/if}" href="/bbs{if $boardRow}/t/{$boardRow.slug}{/if}?sort=hot{if $kw}&kw={$kw}{/if}">热门</a>
                 <a class="{if $sort == 'new'}is-active{/if}" href="/bbs{if $boardRow}/t/{$boardRow.slug}{/if}?sort=new{if $kw}&kw={$kw}{/if}">新鲜出炉</a>
             </div>
-            <a href="/bbs{if $boardRow}/t/{$boardRow.slug}{/if}" class="hint" title="刷新">{:icon('reply')} 刷新</a>
+            {/if}
+
+            <div class="toolbar-acts">
+                <button type="button" class="tb-btn" id="tb-refresh" title="刷新列表">{:icon('refresh')}</button>
+                {if $me}
+                <button type="button" class="tb-btn{if $unreadTotal > 0} has-dot{/if}" id="tb-readall" title="一键全部已读">
+                    {:icon('check')}
+                    {if $unreadTotal > 0}<em class="tb-dot">{$unreadTotal > 99 ? '99+' : $unreadTotal}</em>{/if}
+                </button>
+                {/if}
+            </div>
         </div>
 
-        <div class="topic-list">
+        <div class="topic-list" id="topic-list">
             {if $pinned}
             <div class="pin-group">
                 {volist name="pinned" id="t"}
@@ -71,20 +95,64 @@
             </div>
             {/if}
 
-            {volist name="topics" id="t"}
-            {include file="forum/topic_row" /}
-            {/volist}
+            {include file="forum/_topic_rows" /}
 
             {if !$topics && !$pinned}
             <div class="empty">这里还没有主题，来发第一帖吧。</div>
             {/if}
         </div>
 
+        {if list_mode('forum') == 'more'}
+        <div class="load-more" data-more-url="{$moreUrl}" data-more-box="#topic-list">
+            <button type="button" class="lm-btn">加载更多</button>
+            <span class="lm-end" hidden>没有更多了</span>
+        </div>
+        {else /}
         {$pager|raw}
+        {/if}
     </div>
 </div>
 
 {if $me}
 {include file="forum/composer" /}
 {/if}
+
+<script>
+(function () {
+    var sortBtn = document.getElementById('ss-btn'), menu = document.getElementById('ss-menu');
+    if (sortBtn && menu) {
+        sortBtn.addEventListener('click', function (e) { e.stopPropagation(); menu.hidden = !menu.hidden; });
+        document.addEventListener('click', function (e) {
+            if (!menu.hidden && !menu.contains(e.target) && !sortBtn.contains(e.target)) menu.hidden = true;
+        });
+    }
+
+    var list = document.getElementById('topic-list');
+    var refresh = document.getElementById('tb-refresh');
+    if (refresh && list) refresh.addEventListener('click', function () {
+        refresh.classList.add('is-busy');
+        fetch(location.pathname + location.search + (location.search ? '&' : '?') + '_partial=1', { credentials: 'same-origin' })
+            .then(function (r) { return r.json(); })
+            .then(function (res) { if (res && res.html) list.innerHTML = res.html; })
+            .finally(function () { refresh.classList.remove('is-busy'); });
+    });
+
+    var readAll = document.getElementById('tb-readall');
+    if (readAll) readAll.addEventListener('click', function () {
+        var meta = document.querySelector('meta[name=csrf-token]');
+        fetch('/bbs/read-all', {
+            method: 'POST',
+            credentials: 'same-origin',
+            headers: { 'X-Requested-With': 'XMLHttpRequest', 'X-CSRF-TOKEN': meta ? meta.getAttribute('content') : '' }
+        }).then(function (r) { return r.json(); }).then(function () {
+            list && list.querySelectorAll('.reply-count.is-new').forEach(function (c) { c.classList.remove('is-new'); });
+            var dot = document.querySelector('.f-bell .dot');
+            if (dot) dot.remove();
+            var td = readAll.querySelector('.tb-dot');
+            if (td) td.remove();
+            readAll.classList.remove('has-dot');
+        });
+    });
+})();
+</script>
 {/block}

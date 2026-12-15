@@ -101,7 +101,10 @@ class Auth extends BaseController
         if ($nickname === '' || mb_strlen($nickname) > 20) {
             return $this->back('昵称不能为空且不超过 20 字');
         }
-        if ($email !== '' && !filter_var($email, FILTER_VALIDATE_EMAIL)) {
+        if ($email === '') {
+            return $this->back('请填写邮箱，注册后需要验证激活');
+        }
+        if (!filter_var($email, FILTER_VALIDATE_EMAIL)) {
             return $this->back('邮箱格式不正确');
         }
         if (strlen($password) < 6) {
@@ -117,11 +120,15 @@ class Auth extends BaseController
             return $this->back('该邮箱已被注册');
         }
 
-        $now = date('Y-m-d H:i:s');
+        $now   = date('Y-m-d H:i:s');
+        $token = bin2hex(random_bytes(20));
         $id = Db::name('users')->insertGetId([
             'username'       => $username,
             'nickname'       => $nickname,
             'email'          => $email,
+            'email_verified' => 0,
+            'verify_token'   => $token,
+            'verify_sent_at' => $now,
             'password'       => password_hash($password, PASSWORD_DEFAULT),
             'role'           => 'user',
             'status'         => 1,
@@ -131,9 +138,76 @@ class Auth extends BaseController
         ]);
 
         session('user_id', $id);
+        session('verify_uid', $id);
         \think\facade\Session::regenerate();
 
-        return redirect('/bbs');
+        $user = Db::name('users')->where('id', $id)->find();
+        $sent = send_verify_mail($user);
+        session('verify_mail_sent', $sent ? 1 : 0);
+
+        return redirect('/verify/pending');
+    }
+
+    /** 待激活提示页 */
+    public function verifyPending()
+    {
+        $me = current_user();
+        if (!$me) {
+            return redirect('/login');
+        }
+        if (email_ok($me)) {
+            return redirect('/bbs');
+        }
+        return view('auth/verify_pending', [
+            'active' => '',
+            'email'  => (string) $me['email'],
+            'sent'   => (int) session('verify_mail_sent'),
+            // 本地没有 SMTP 时，直接把激活链接给用户，方便自己先跑通流程
+            'link'   => (string) $me['verify_token'] ? email_verify_link($me) : '',
+        ]);
+    }
+
+    /** 重新发送激活邮件 */
+    public function verifyResend()
+    {
+        $me = current_user();
+        if (!$me) {
+            return redirect('/login');
+        }
+        $token = (string) ($me['verify_token'] ?? '');
+        if ($token === '') {
+            $token = bin2hex(random_bytes(20));
+        }
+        Db::name('users')->where('id', $me['id'])->update([
+            'verify_token'   => $token,
+            'verify_sent_at' => date('Y-m-d H:i:s'),
+        ]);
+        $user = Db::name('users')->where('id', $me['id'])->find();
+        $sent = send_verify_mail($user);
+        session('verify_mail_sent', $sent ? 1 : 0);
+        session('success', $sent ? '激活邮件已重新发送' : '邮件服务未配置，可点下方链接直接激活');
+
+        return redirect('/verify/pending');
+    }
+
+    /** 点邮件里的链接：激活 */
+    public function verify(string $token = '')
+    {
+        $token = trim($token);
+        if ($token === '') {
+            abort(404, '激活链接无效');
+        }
+        $user = Db::name('users')->where('verify_token', $token)->find();
+        if (!$user) {
+            return view('auth/verify_done', ['ok' => false, 'active' => '']);
+        }
+        Db::name('users')->where('id', $user['id'])->update([
+            'email_verified' => 1,
+            'verify_token'   => '',
+            'last_active_at' => date('Y-m-d H:i:s'),
+        ]);
+
+        return view('auth/verify_done', ['ok' => true, 'active' => '']);
     }
 
     public function logout()

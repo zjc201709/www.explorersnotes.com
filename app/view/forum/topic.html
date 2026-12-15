@@ -61,11 +61,15 @@
 
     <div class="topic-main">
         <div class="topic-content">
-            {if $topic.need_login && !$me}
+            {if $topic.need_login && (!$me || !email_ok($me))}
             <div class="login-gate">
                 <h3>本主题正文仅登录用户可见</h3>
-                <p>登录后即可查看完整内容，并参与回帖讨论。</p>
+                <p>{if $me}激活邮箱后即可查看完整内容，并参与回帖讨论。{else}登录后即可查看完整内容，并参与回帖讨论。{/if}</p>
+                {if $me}
+                <a class="btn btn-primary" href="/verify/pending">去激活邮箱</a>
+                {else}
                 <button type="button" class="btn btn-primary" data-login-open>登录后查看</button>
+                {/if}
             </div>
             {else /}
             {:render_content($topic['content'])}

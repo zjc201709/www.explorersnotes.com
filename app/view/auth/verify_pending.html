@@ -1,0 +1,30 @@
+{extend name="layout/base" /}
+
+{block name="title"}激活邮箱 · {$site.name}{/block}
+
+{block name="content"}
+<div class="auth-page">
+    <div class="auth-card">
+        <h1>还差一步：激活邮箱</h1>
+        <p class="sub">已发送激活邮件到 <b>{$email}</b>，点邮件里的链接就能用全部功能。</p>
+
+        <div class="verify-tip">
+            在激活之前，发帖、回帖、评论以及「仅登录可见」的内容都还是锁着的。
+        </div>
+
+        {if $link}
+        <div class="verify-dev">
+            <p>当前站点还没有配置发信服务，可直接点下面的链接激活：</p>
+            <a class="verify-link" href="{$link}">{$link}</a>
+        </div>
+        {/if}
+
+        <form action="/verify/resend" method="post" style="margin-top:16px;">
+            {:csrf_field()}
+            <button class="btn btn-block" type="submit">重新发送激活邮件</button>
+        </form>
+
+        <div class="foot">邮箱填错了？<a href="/user">去个人中心修改</a></div>
+    </div>
+</div>
+{/block}

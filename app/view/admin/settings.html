@@ -36,6 +36,36 @@
         </div>
 
         <div class="setting-group">
+            <div class="setting-group-head">列表展示方式</div>
+            <div class="two-col">
+                <div class="form-row">
+                    <label>博客列表 <span class="tip">首页、分类、搜索</span></label>
+                    <select class="input" name="list_mode_blog">
+                        <option value="pager" {if $settings.list_mode_blog != 'more'}selected{/if}>分页页码</option>
+                        <option value="more" {if $settings.list_mode_blog == 'more'}selected{/if}>加载更多</option>
+                    </select>
+                </div>
+                <div class="form-row">
+                    <label>论坛列表 <span class="tip">全部主题与版块页</span></label>
+                    <select class="input" name="list_mode_forum">
+                        <option value="pager" {if $settings.list_mode_forum != 'more'}selected{/if}>分页页码</option>
+                        <option value="more" {if $settings.list_mode_forum == 'more'}selected{/if}>加载更多</option>
+                    </select>
+                </div>
+                <div class="form-row">
+                    <label>论坛排序样式 <span class="tip">列表顶部的排序控件</span></label>
+                    <select class="input" name="forum_sort_style">
+                        <option value="tabs" {if $settings.forum_sort_style != 'select'}selected{/if}>横铺标签（最新回复 / 热门 / 新鲜出炉）</option>
+                        <option value="select" {if $settings.forum_sort_style == 'select'}selected{/if}>下拉框（含陈年旧帖）</option>
+                    </select>
+                </div>
+            </div>
+            <div class="form-row">
+                <label class="tip" style="font-weight:400;">选「加载更多」时页面底部只显示一个按钮，点一次拉一页；选「分页页码」显示页码条。</label>
+            </div>
+        </div>
+
+        <div class="setting-group">
             <div class="setting-group-head">登录安全</div>
             <label class="switch-row">
                 <input type="checkbox" name="login_limit_enable" value="1" {if $settings.login_limit_enable == '1'}checked{/if}>

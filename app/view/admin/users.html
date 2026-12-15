@@ -21,7 +21,7 @@
                 </div>
             </td>
             <td>@{$u.username}</td>
-            <td>{$u.email|default='—'}</td>
+            <td>{$u.email|default='—'}{if !$u.email_verified}<br><span style="font-size:11px;color:#b25c00;">未激活</span>{/if}</td>
             <td>{$u.posts}</td>
             <td>{$u.created_at|substr=0,10}</td>
             <td>
@@ -40,6 +40,13 @@
                     <input class="input" type="text" name="password" placeholder="重置密码（可选）" style="width:150px;padding:6px 10px;font-size:13px;">
                     <button class="btn btn-ghost" type="submit" style="padding:6px 12px;font-size:13px;">保存</button>
                 </form>
+                {if !$u.email_verified}
+                <form action="/admin/user/verify" method="post" style="margin-top:6px;">
+                    {:csrf_field()}
+                    <input type="hidden" name="id" value="{$u.id}">
+                    <button class="btn btn-ghost" type="submit" style="padding:5px 10px;font-size:12px;">手动激活邮箱</button>
+                </form>
+                {/if}
             </td>
         </tr>
         {/volist}

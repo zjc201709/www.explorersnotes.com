@@ -3364,3 +3364,72 @@ html[data-theme="dark"] .notify-body > a:first-child { color: #e6ebf2; }
 html[data-theme="dark"] .n-act { background: #1c232b; border-color: #2b333c; color: #b9c3ce; }
 html[data-theme="dark"] .n-count { color: #cfd8e3; }
 html[data-theme="dark"] .n-count.is-read { color: #5a6672; }
+
+/* ---------------- 加载更多 ---------------- */
+.load-more { display: flex; flex-direction: column; align-items: center; gap: 6px; margin: 22px 0 8px; }
+.lm-btn {
+    min-width: 160px; height: 38px; padding: 0 22px; border-radius: 19px;
+    border: 1px solid #dde3ea; background: #fff; color: #2f3b4a; font-size: 14px; cursor: pointer; transition: .15s;
+}
+.lm-btn:hover { border-color: #c3d1e3; background: #f5f9ff; color: #2456c4; }
+.lm-btn[hidden] { display: none; }
+.lm-end { font-size: 13px; color: #a3adb8; }
+html[data-theme="dark"] .lm-btn { background: #1b2229; border-color: #2b333c; color: #c3ccd7; }
+
+/* ---------------- 邮箱未激活 ---------------- */
+.f-verify {
+    background: #fff4e5; color: #b25c00 !important; border-radius: 12px;
+    padding: 2px 9px; font-size: 12px; font-weight: 600;
+}
+.verify-tip {
+    margin: 14px 0; padding: 11px 13px; border-radius: 8px;
+    background: #fff8e9; border: 1px solid #f6e3c2; color: #8a5a12; font-size: 13px; line-height: 1.7;
+}
+.verify-dev {
+    margin-top: 14px; padding: 12px 13px; border-radius: 8px;
+    background: #f4f8ff; border: 1px dashed #c8d9f5; font-size: 13px; color: #40506a;
+}
+.verify-dev p { margin: 0 0 6px; }
+.verify-link { word-break: break-all; color: #2f5bd0; }
+html[data-theme="dark"] .verify-tip { background: #2a2318; border-color: #4a3a20; color: #d8b26a; }
+html[data-theme="dark"] .verify-dev { background: #182130; border-color: #2b3d59; color: #a9bad2; }
+
+/* ---------------- 论坛工具条：排序下拉 + 刷新/一键已读 ---------------- */
+.toolbar-acts { display: flex; gap: 6px; margin-left: auto; }
+.tb-btn {
+    position: relative; display: inline-flex; align-items: center; justify-content: center;
+    width: 32px; height: 32px; border-radius: 6px; border: 1px solid #e3e8ef; background: #f6f8fb;
+    color: #4a5868; cursor: pointer; transition: .15s;
+}
+.tb-btn .ico { width: 16px; height: 16px; }
+.tb-btn:hover { background: #eef3fa; border-color: #cfdae8; color: #1f2d3d; }
+.tb-btn.is-busy .ico { animation: n-spin .8s linear infinite; }
+.tb-btn.has-dot { background: #eef4ff; border-color: #cfdcf5; color: #2f5bd0; }
+.tb-dot {
+    position: absolute; top: -5px; right: -5px; min-width: 15px; height: 15px; padding: 0 4px;
+    border-radius: 8px; background: #e5484d; color: #fff; font-size: 10px; font-style: normal;
+    line-height: 15px; text-align: center; font-weight: 600;
+}
+.sort-select { position: relative; }
+.ss-btn {
+    display: inline-flex; align-items: center; gap: 6px; height: 32px; padding: 0 11px;
+    border: 1px solid #dfe5ee; background: #fff; border-radius: 6px; color: #2f3b4a;
+    font-size: 13px; cursor: pointer;
+}
+.ss-btn:hover { border-color: #c8d5e5; }
+.ss-caret { color: #97a3b1; font-size: 10px; }
+.ss-menu {
+    position: absolute; z-index: 40; top: 38px; left: 0; min-width: 132px; padding: 6px;
+    background: #fff; border: 1px solid #e2e8f0; border-radius: 8px;
+    box-shadow: 0 10px 26px rgba(20, 35, 60, .12);
+}
+.ss-menu a {
+    display: block; padding: 7px 10px; border-radius: 5px; color: #34424f; font-size: 13px; white-space: nowrap;
+}
+.ss-menu a:hover { background: #f2f6fc; }
+.ss-menu a.is-active { color: #1f2d3d; font-weight: 600; background: #f4f7fc; }
+.reply-count.is-new { color: #1f2d3d; font-weight: 600; }
+html[data-theme="dark"] .ss-btn, html[data-theme="dark"] .ss-menu { background: #1b2229; border-color: #2b333c; color: #c8d2dd; }
+html[data-theme="dark"] .ss-menu a { color: #c1ccd8; }
+html[data-theme="dark"] .ss-menu a:hover { background: #222b34; }
+html[data-theme="dark"] .tb-btn { background: #1b2229; border-color: #2b333c; color: #b9c3ce; }

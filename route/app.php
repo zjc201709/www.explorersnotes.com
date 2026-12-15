@@ -18,6 +18,9 @@ Route::get('login', 'Auth/login');
 Route::post('login', 'Auth/doLogin');
 Route::get('register', 'Auth/register');
 Route::post('register', 'Auth/doRegister');
+Route::get('verify/pending', 'Auth/verifyPending');
+Route::post('verify/resend', 'Auth/verifyResend');
+Route::get('verify/:token', 'Auth/verify')->pattern(['token' => '[A-Za-z0-9]+']);
 Route::post('logout', 'Auth/logout');
 Route::get('logout', 'Auth/logout');
 
@@ -48,6 +51,7 @@ Route::get('bbs/u/:id', 'Profile/show')->pattern(['id' => '\d+']);
 Route::get('bbs/mention/search', 'Forum/mentionSearch');
 Route::get('bbs/notify', 'Forum/notify');
 Route::post('bbs/notify/read-all', 'Forum/notifyReadAll');
+Route::post('bbs/read-all', 'Forum/readAll');
 Route::post('bbs/notify/read/:id', 'Forum/notifyRead')->pattern(['id' => '\d+']);
 
 // ------------------ 上传 ------------------
@@ -88,6 +92,7 @@ Route::group('admin', function () {
 
     Route::get('users', 'Admin/users');
     Route::post('user/save', 'Admin/userSave');
+    Route::post('user/verify', 'Admin/userVerify');
 
     Route::get('settings', 'Admin/settings');
     Route::post('settings/save', 'Admin/settingsSave');

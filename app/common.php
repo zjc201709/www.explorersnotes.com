@@ -157,6 +157,15 @@ if (!function_exists('setting')) {
     }
 }
 
+if (!function_exists('list_mode')) {
+    /** 列表翻页方式：pager（页码） / more（加载更多），后台可切换 */
+    function list_mode(string $scope = 'blog'): string
+    {
+        $v = setting('list_mode_' . $scope, 'pager');
+        return $v === 'more' ? 'more' : 'pager';
+    }
+}
+
 if (!function_exists('md_to_html')) {
     /** 极简 Markdown 渲染：标题、加粗、斜体、行内代码、图片、链接、引用、列表、段落 */
     function md_to_html(string $text): string
@@ -728,6 +737,36 @@ if (!function_exists('unread_notifications')) {
         }
     }
 
+    /** 一键已读：所有主题的「看到哪一楼」都推到最新 */
+    function topic_read_all(int $uid): void
+    {
+        if ($uid <= 0) {
+            return;
+        }
+        try {
+            $rows = Db::name('replies')->where('status', 1)
+                ->field('topic_id,MAX(id) as last_id')->group('topic_id')->select()->toArray();
+            if (!$rows) {
+                return;
+            }
+            $have = Db::name('topic_reads')->where('user_id', $uid)->column('id', 'topic_id');
+            $now  = date('Y-m-d H:i:s');
+            foreach ($rows as $r) {
+                $tid  = (int) $r['topic_id'];
+                $last = (int) $r['last_id'];
+                if (isset($have[$tid])) {
+                    Db::name('topic_reads')->where('id', $have[$tid])->update(['last_reply_id' => $last, 'updated_at' => $now]);
+                } else {
+                    Db::name('topic_reads')->insert([
+                        'user_id' => $uid, 'topic_id' => $tid,
+                        'last_reply_id' => $last, 'updated_at' => $now,
+                    ]);
+                }
+            }
+        } catch (\Throwable $e) {
+        }
+    }
+
     /** 批量取「某人在这些主题里还有多少条回帖没看」 */
     function topic_unread_map(int $uid, array $topicIds): array
     {
@@ -751,6 +790,66 @@ if (!function_exists('unread_notifications')) {
             return $map;
         } catch (\Throwable $e) {
             return [];
+        }
+    }
+
+    /** 邮箱是否已激活：管理员不受限制，老数据默认已激活 */
+    function email_ok(?array $user = null): bool
+    {
+        if ($user === null) {
+            $user = current_user();
+        }
+        if (!$user) {
+            return false;
+        }
+        if ((string) ($user['role'] ?? '') === 'admin' || (int) ($user['role_id'] ?? 0) === 1) {
+            return true;
+        }
+        return (int) ($user['email_verified'] ?? 0) === 1;
+    }
+
+    /** 站点根地址（CLI 下回落到 127.0.0.1:8899） */
+    function site_base(): string
+    {
+        try {
+            $d = request()->domain();
+            if ($d) {
+                return rtrim($d, '/');
+            }
+        } catch (\Throwable $e) {
+        }
+        return 'http://127.0.0.1:8899';
+    }
+
+    /** 激活链接 */
+    function email_verify_link(array $user): string
+    {
+        return site_base() . '/verify/' . (string) ($user['verify_token'] ?? '');
+    }
+
+    /**
+     * 发激活邮件。没有配 SMTP 时 PHP mail() 通常发不出去，
+     * 这时由页面把链接直接给用户（后台可改 SMTP 后自然生效）。
+     */
+    function send_verify_mail(array $user): bool
+    {
+        $to = (string) ($user['email'] ?? '');
+        if ($to === '' || !filter_var($to, FILTER_VALIDATE_EMAIL)) {
+            return false;
+        }
+        $link = email_verify_link($user);
+        $site = (string) setting('site_name', '探索者笔记');
+        $subject = '=?UTF-8?B?' . base64_encode('【' . $site . '】请激活你的邮箱') . '?=';
+        $body = "你好 " . ($user['nickname'] ?? $user['username'] ?? '') . "：\r\n\r\n"
+            . "点击下面的链接完成邮箱激活，激活后才能发帖、回帖和查看仅登录可见的内容：\r\n"
+            . $link . "\r\n\r\n"
+            . "如果不是你本人操作，忽略这封邮件即可。\r\n";
+        $headers = "MIME-Version: 1.0\r\nContent-Type: text/plain; charset=UTF-8\r\n"
+            . "From: no-reply@" . (parse_url(site_base(), PHP_URL_HOST) ?: 'localhost') . "\r\n";
+        try {
+            return @mail($to, $subject, $body, $headers);
+        } catch (\Throwable $e) {
+            return false;
         }
     }
 }

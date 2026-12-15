@@ -295,6 +295,15 @@ class Admin extends BaseController
         return redirect('/admin/categories')->with('success', '已删除');
     }
 
+    /** 手动激活用户邮箱 */
+    public function userVerify()
+    {
+        $id = (int) $this->request->post('id');
+        Db::name('users')->where('id', $id)->update(['email_verified' => 1, 'verify_token' => '']);
+
+        return redirect(back_url('/admin/users'))->with('success', '已手动激活该用户邮箱');
+    }
+
     /** 版块管理 */
     public function boards()
     {
@@ -785,7 +794,8 @@ class Admin extends BaseController
     public function settingsSave()
     {
         $fields = ['site_name', 'site_slogan', 'forum_name', 'site_notice', 'site_icp',
-                   'notice_modal_title', 'notice_modal_body', 'notice_modal_link_text', 'notice_modal_link_url'];
+                   'notice_modal_title', 'notice_modal_body', 'notice_modal_link_text', 'notice_modal_link_url',
+                   'list_mode_blog', 'list_mode_forum', 'forum_sort_style'];
         foreach ($fields as $f) {
             $value = trim((string) $this->request->post($f, ''));
             $exists = Db::name('settings')->where('name', $f)->find();

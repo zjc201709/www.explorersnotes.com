@@ -16,7 +16,11 @@
     </div>
     <div class="topic-side">
         <span class="tag-board" style="--tag-bg:{$t.board_color};">{$t.board_name}</span>
-        <span class="reply-count {if $t.replies > 20}hot{/if}">{:icon('chat')} {$t.replies}</span>
+        {if isset($t['unread']) && $t['unread'] > 0}
+        <span class="reply-count is-new" title="这个主题还有 {$t.unread} 条回帖你没看">{:icon('chat')} {$t.unread}</span>
+        {else /}
+        <span class="reply-count{if $t.replies > 20} hot{/if}" title="共 {$t.replies} 条回帖">{:icon('chat')} {$t.replies}</span>
+        {/if}
         {if $me}
         <div class="topic-more">
             <button class="more-btn" type="button" data-more title="更多操作">⋮</button>

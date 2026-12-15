@@ -180,6 +180,9 @@ class Article extends BaseController
     {
         $this->needLogin();
         $me = current_user();
+        if (!email_ok($me)) {
+            return $this->back('请先激活邮箱后再评论');
+        }
 
         $id      = (int) $this->request->post('article_id');
         $content = trim((string) $this->request->post('content'));

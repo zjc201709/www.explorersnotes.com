@@ -34,11 +34,20 @@ class Index extends BaseController
             ->where('c.status', 1)
             ->order('c.id desc')->limit(5)->select()->toArray();
 
+        // 「加载更多」：只回传卡片片段
+        if ($this->request->param('_partial')) {
+            return json([
+                'html'    => \think\facade\View::fetch('index/_cards', ['list' => $list]),
+                'hasMore' => $page * $per < $total,
+            ]);
+        }
+
         return view('index/index', [
             'list'           => $list,
             'total'          => $total,
             'page'           => $page,
             'per'            => $per,
+            'moreUrl'        => '/?page=' . ($page + 1),
             'pager'          => pager($page, $total, $per, '/'),
             'hot'            => $hot,
             'latestComments' => $latestComments,
@@ -70,11 +79,19 @@ class Index extends BaseController
 
         $hot = Db::name('articles')->where('status', 1)->order('views desc')->limit(6)->select()->toArray();
 
+        if ($this->request->param('_partial')) {
+            return json([
+                'html'    => \think\facade\View::fetch('index/_cards', ['list' => $list]),
+                'hasMore' => $page * $per < $total,
+            ]);
+        }
+
         return view('index/index', [
             'list'           => $list,
             'total'          => $total,
             'page'           => $page,
             'per'            => $per,
+            'moreUrl'        => '/archives/category/' . $category['slug'] . '?page=' . ($page + 1),
             'pager'          => pager($page, $total, $per, '/archives/category/' . $category['slug']),
             'hot'            => $hot,
             'latestComments' => [],
