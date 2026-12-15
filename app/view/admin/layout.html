@@ -26,7 +26,7 @@
         <nav class="fa-topnav" id="fa-topnav">
             <a href="/admin" data-nav="dashboard" class="{if empty($menu) || $menu == 'dashboard'}is-active{/if}">仪表盘</a>
             <button type="button" data-nav="content" class="{if in_array($menu, ['articles','categories','comments'])}is-active{/if}">内容管理</button>
-            <button type="button" data-nav="community" class="{if in_array($menu, ['topics','replies','reports','boards'])}is-active{/if}">社区</button>
+            <button type="button" data-nav="community" class="{if in_array($menu, ['topics','replies','reports','boards','tags'])}is-active{/if}">社区</button>
             <button type="button" data-nav="people" class="{if in_array($menu, ['users','roles','identities'])}is-active{/if}">用户与权限</button>
             <button type="button" data-nav="appearance" class="{if in_array($menu, ['widgets','navs'])}is-active{/if}">外观</button>
             <button type="button" data-nav="system" class="{if $menu == 'settings'}is-active{/if}">系统</button>
@@ -39,7 +39,7 @@
     </header>
 
     <div class="fa-body">
-        <aside class="admin-side" id="fa-side" data-active="{if in_array($menu, ['articles','categories','comments'])}content{elseif in_array($menu, ['topics','replies','reports','boards'])}community{elseif in_array($menu, ['users','roles','identities'])}people{elseif in_array($menu, ['widgets','navs'])}appearance{elseif $menu == 'settings'}system{/if}">
+        <aside class="admin-side" id="fa-side" data-active="{if in_array($menu, ['articles','categories','comments'])}content{elseif in_array($menu, ['topics','replies','reports','boards','tags'])}community{elseif in_array($menu, ['users','roles','identities'])}people{elseif in_array($menu, ['widgets','navs'])}appearance{elseif $menu == 'settings'}system{/if}">
             <div class="fa-side-group" data-group="content">
                 <div class="fa-side-title">内容管理</div>
                 <a class="{if $menu == 'articles'}is-active{/if}" href="/admin/articles">文章管理</a>
@@ -52,6 +52,7 @@
                 <a class="{if $menu == 'replies'}is-active{/if}" href="/admin/replies">回复管理</a>
                 <a class="{if $menu == 'reports'}is-active{/if}" href="/admin/reports">举报处理{if report_pending() > 0}<span class="side-badge">{:report_pending()}</span>{/if}</a>
                 <a class="{if $menu == 'boards'}is-active{/if}" href="/admin/boards">版块管理</a>
+                <a class="{if $menu == 'tags'}is-active{/if}" href="/admin/tags">标签管理</a>
             </div>
             <div class="fa-side-group" data-group="people">
                 <div class="fa-side-title">用户与权限</div>

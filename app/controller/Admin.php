@@ -356,6 +356,98 @@ class Admin extends BaseController
         return redirect('/admin/boards')->with('success', '已删除');
     }
 
+    /** 标签管理 */
+    public function tags()
+    {
+        $kw = trim((string) $this->request->param('kw', ''));
+
+        $query = Db::name('tags');
+        if ($kw !== '') {
+            $query->whereLike('name', '%' . $kw . '%');
+        }
+        $list = $query->order('id asc')->select()->toArray();
+
+        $empty = 0;
+        foreach ($list as &$t) {
+            $t['topics']   = Db::name('topic_tags')->where('tag_id', $t['id'])->count();
+            $t['articles'] = Db::name('article_tags')->where('tag_id', $t['id'])->count();
+            if ($t['topics'] === 0 && $t['articles'] === 0) {
+                $empty++;
+            }
+        }
+        unset($t);
+
+        return view('admin/tags', [
+            'list'  => $list,
+            'kw'    => $kw,
+            'total' => count($list),
+            'empty' => $empty,
+            'menu'  => 'tags',
+        ]);
+    }
+
+    public function tagSave()
+    {
+        $id   = (int) $this->request->post('id');
+        $name = trim((string) $this->request->post('name'));
+        $slug = trim((string) $this->request->post('slug'));
+
+        if ($name === '') {
+            return redirect(back_url('/admin/tags'))->with('error', '标签名不能为空');
+        }
+        if (mb_strlen($name) > 20) {
+            return redirect(back_url('/admin/tags'))->with('error', '标签名不超过 20 字');
+        }
+        $dup = Db::name('tags')->where('name', $name)->where('id', '<>', $id)->find();
+        if ($dup) {
+            return redirect(back_url('/admin/tags'))->with('error', '标签「' . $name . '」已存在');
+        }
+        if ($slug === '') {
+            $slug = 'tag' . bin2hex(random_bytes(3));
+        } else {
+            $slug = preg_replace('/[^A-Za-z0-9_\-]/', '', $slug) ?: ('tag' . bin2hex(random_bytes(3)));
+        }
+        if (Db::name('tags')->where('slug', $slug)->where('id', '<>', $id)->find()) {
+            return redirect(back_url('/admin/tags'))->with('error', '别名「' . $slug . '」已被占用');
+        }
+
+        $data = ['name' => $name, 'slug' => $slug];
+        if ($id) {
+            Db::name('tags')->where('id', $id)->update($data);
+        } else {
+            $data['created_at'] = date('Y-m-d H:i:s');
+            Db::name('tags')->insert($data);
+        }
+
+        return redirect('/admin/tags')->with('success', '已保存');
+    }
+
+    public function tagDelete()
+    {
+        $id = (int) $this->request->post('id');
+        Db::name('topic_tags')->where('tag_id', $id)->delete();
+        Db::name('article_tags')->where('tag_id', $id)->delete();
+        Db::name('tags')->where('id', $id)->delete();
+
+        return redirect('/admin/tags')->with('success', '已删除该标签及其关联');
+    }
+
+    /** 一键清理没有任何主题 / 文章的标签 */
+    public function tagClean()
+    {
+        $ids = Db::name('tags')->column('id');
+        $n = 0;
+        foreach ($ids as $id) {
+            $used = Db::name('topic_tags')->where('tag_id', $id)->count() + Db::name('article_tags')->where('tag_id', $id)->count();
+            if ($used === 0) {
+                Db::name('tags')->where('id', $id)->delete();
+                $n++;
+            }
+        }
+
+        return redirect('/admin/tags')->with('success', '已清理 ' . $n . ' 个空标签');
+    }
+
     /** 帖子管理 */
     public function topics()
     {

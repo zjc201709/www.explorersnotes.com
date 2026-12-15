@@ -76,6 +76,11 @@ Route::group('admin', function () {
     Route::post('board/save', 'Admin/boardSave');
     Route::post('board/delete', 'Admin/boardDelete');
 
+    Route::get('tags', 'Admin/tags');
+    Route::post('tag/save', 'Admin/tagSave');
+    Route::post('tag/delete', 'Admin/tagDelete');
+    Route::post('tag/clean', 'Admin/tagClean');
+
     Route::get('topics', 'Admin/topics');
     Route::post('topic/toggle', 'Admin/topicToggle');
     Route::post('topic/delete', 'Admin/topicDelete');
