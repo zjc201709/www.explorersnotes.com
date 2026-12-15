@@ -1239,6 +1239,12 @@ class Admin extends BaseController
         $curId = (int) $this->request->param('tpl', $templates[0]['id'] ?? 0);
         $cur = mail_template($curId) ?: ($templates[0] ?? null);
 
+        $sceneKeys = array_keys(mail_scenes());
+        $sceneVars = [];
+        foreach ($sceneKeys as $k) {
+            $sceneVars[$k] = mail_scene_vars($k);
+        }
+
         return view('admin/mail_send', [
             'templates' => $templates,
             'cur'       => $cur,
@@ -1250,6 +1256,7 @@ class Admin extends BaseController
             'tplJson'   => json_encode([
                 'templates' => $templates,
                 'scenes'    => mail_scenes(),
+                'sceneVars' => $sceneVars,
                 'preview'   => $cur ? $this->mailPreviewHtml($cur) : '',
             ], JSON_UNESCAPED_UNICODE | JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT),
             'ttlDefault' => (int) setting('mail_reset_ttl', '30'),

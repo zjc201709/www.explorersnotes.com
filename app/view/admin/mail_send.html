@@ -116,7 +116,7 @@
                 <input class="input" type="text" id="f-subject" placeholder="【{site}】请重置你的登录密码">
             </div>
             <div class="form-row">
-                <label>邮件正文 <span class="tip">富文本编辑，支持加粗、颜色、列表、引用、链接、图片、对齐等</span></label>
+                <label>邮件正文 <span class="tip">富文本编辑；变量点下方标签直接插入光标处</span></label>
                 <div id="f-body-wrap">
                     <textarea class="rte-source" id="f-body" data-rte></textarea>
                 </div>
@@ -131,8 +131,11 @@
                     <input class="input" type="number" id="f-ttl" min="5" max="1440" value="30">
                 </div>
             </div>
-            <p class="tip" style="margin:0 0 6px;">可用变量：<code>{'{site}'}</code> 站点名、<code>{'{nickname}'}</code> 昵称、<code>{'{username}'}</code> 用户名、<code>{'{email}'}</code> 邮箱、<code>{'{link}'}</code> 链接、<code>{'{expires}'}</code> 有效期、<code>{'{date}'}</code> 发送时间、<code>{'{actor}'}</code> 触发人、<code>{'{excerpt}'}</code> 内容摘要</p>
-            <p class="tip" id="ms-modal-msg" style="margin:0;"></p>
+            <div class="ms-vars">
+                <div class="ms-vars-title">本类型可用变量 <span id="f-scene-name"></span></div>
+                <div class="ms-vars-list" id="f-vars"></div>
+            </div>
+            <p class="tip" id="ms-modal-msg" style="margin:8px 0 0;"></p>
         </div>
         <div class="ms-modal-foot">
             <button class="btn btn-ghost" type="button" id="ms-modal-cancel">取消</button>
@@ -155,6 +158,13 @@
 .ms-close { border: 0; background: none; font-size: 20px; line-height: 1; cursor: pointer; color: #646970; }
 .ms-modal-body { padding: 16px 18px; overflow: auto; }
 .ms-modal-foot { padding: 12px 18px; border-top: 1px solid #e5e7eb; display: flex; justify-content: flex-end; gap: 8px; }
+.ms-vars { margin-top: 4px; padding: 10px 12px; background: #f6f8fc; border: 1px dashed #cfd9ea; border-radius: 8px; }
+.ms-vars-title { font-size: 12.5px; color: #4a5568; margin-bottom: 8px; }
+.ms-vars-title span { color: #2271b1; }
+.ms-vars-list { display: flex; flex-wrap: wrap; gap: 6px; }
+.ms-var-chip { border: 1px solid #ccd6e5; background: #fff; border-radius: 999px; padding: 3px 10px; font-size: 12px; color: #2c3338; cursor: pointer; line-height: 1.6; }
+.ms-var-chip:hover { border-color: #2271b1; color: #2271b1; }
+.ms-var-chip em { font-style: normal; color: #8c8f94; margin-left: 4px; font-size: 11px; }
 </style>
 <script>
 (function () {
@@ -217,6 +227,46 @@
         for (var i = 0; i < ws.length; i++) { if (ws[i]._sync) ws[i]._sync(); }
     }
 
+    // 按当前模板类型列出可用变量，点一下插到光标处
+    function insertVar(token) {
+        var body = document.querySelector('#ms-modal .rte-body');
+        var ta = document.getElementById('f-body');
+        if (body) {
+            body.focus();
+            var ok = false;
+            try { ok = document.execCommand('insertText', false, token); } catch (e) { ok = false; }
+            if (!ok) { body.innerHTML = (body.innerHTML || '') + token; }
+            var rte = body.closest ? body.closest('.rte') : null;
+            if (rte && rte._sync) rte._sync();
+        } else if (ta) {
+            ta.value = (ta.value || '') + token;
+        }
+    }
+
+    function renderVars(scene) {
+        var list = document.getElementById('f-vars');
+        var nameEl = document.getElementById('f-scene-name');
+        var vars = (data.sceneVars && data.sceneVars[scene]) || {};
+        var sceneName = (data.scenes && data.scenes[scene]) || '';
+        if (nameEl) nameEl.textContent = sceneName ? '· ' + sceneName : '';
+        if (!list) return;
+        list.innerHTML = '';
+        Object.keys(vars).forEach(function (k) {
+            var b = document.createElement('button');
+            b.type = 'button';
+            b.className = 'ms-var-chip';
+            b.innerHTML = '{' + k + '}<em>' + vars[k] + '</em>';
+            b.addEventListener('mousedown', function (e) { e.preventDefault(); });
+            b.addEventListener('click', function () { insertVar('{' + k + '}'); });
+            list.appendChild(b);
+        });
+        if (!Object.keys(vars).length) {
+            list.innerHTML = '<span class="tip">该类型没有专属变量</span>';
+        }
+    }
+
+    document.getElementById('f-scene').addEventListener('change', function () { renderVars(this.value); });
+
     function openModal(t) {
         document.getElementById('f-id').value = t ? t.id : 0;
         document.getElementById('f-name').value = t ? t.name : '';
@@ -225,6 +275,7 @@
         mountEditor(t ? t.body : '');
         document.getElementById('f-btn').value = t ? (t.btn_text || '') : '';
         document.getElementById('f-ttl').value = t ? (t.ttl || 30) : 30;
+        renderVars(t ? t.scene : 'notice');
         document.getElementById('ms-modal-title').textContent = t ? '编辑模板：' + t.name : '新建模板';
         msg.textContent = '';
         modal.hidden = false;

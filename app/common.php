@@ -1014,6 +1014,43 @@ if (!function_exists('mail_html')) {
     }
 }
 
+if (!function_exists('mail_scene_vars')) {
+    /**
+     * 每个场景能用的模板变量（变量名 => 说明）
+     * 不同场景可用变量不同：只有对应场景会把这些值填进去
+     */
+    function mail_scene_vars(string $scene = ''): array
+    {
+        $common = [
+            'site'     => '站点名称',
+            'nickname' => '收件人昵称',
+            'username' => '用户名',
+            'email'    => '收件邮箱',
+            'date'     => '发送时间',
+            'link'     => '按钮链接',
+        ];
+        $map = [
+            'reset'    => ['expires' => '链接有效期', 'excerpt' => '重置说明'],
+            'activate' => ['expires' => '链接有效期'],
+            'reply'    => ['actor' => '回复人', 'excerpt' => '回复摘要', 'title' => '主题标题'],
+            'mention'  => ['actor' => '提及你的人', 'excerpt' => '内容摘要', 'title' => '主题标题'],
+            'deleted'  => ['actor' => '操作人', 'excerpt' => '被处理内容摘要', 'title' => '主题标题'],
+            'report'   => ['actor' => '处理人', 'excerpt' => '举报结果说明'],
+            'security' => ['excerpt' => '变动说明'],
+            'login'    => ['ip' => '登录 IP', 'device' => '登录设备', 'location' => '登录地点', 'excerpt' => '登录摘要'],
+            'notice'   => ['actor' => '发送人', 'excerpt' => '内容摘要'],
+        ];
+        if ($scene === '') {
+            $all = [];
+            foreach ($map as $vars) {
+                $all += $vars;
+            }
+            return array_merge($common, $all);
+        }
+        return array_merge($common, $map[$scene] ?? []);
+    }
+}
+
 if (!function_exists('mail_render_html')) {
     /** HTML 正文里的变量替换（变量值做转义，避免注入） */
     function mail_render_html(string $html, array $vars): string
@@ -1022,7 +1059,9 @@ if (!function_exists('mail_render_html')) {
         foreach ($vars as $k => $v) {
             $safe['{' . $k . '}'] = e((string) $v);
         }
-        return str_replace(array_keys($safe), array_values($safe), $html);
+        $html = str_replace(array_keys($safe), array_values($safe), $html);
+        // 没有对应值的占位符直接清掉，别把 {ip} 这种原样发出去
+        return (string) preg_replace('/\{[a-z][a-z0-9_]{0,19}\}/i', '', $html);
     }
 }
 
