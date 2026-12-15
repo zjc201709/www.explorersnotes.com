@@ -356,7 +356,7 @@ class Admin extends BaseController
         return redirect('/admin/boards')->with('success', '已删除');
     }
 
-    /** 标签管理 */
+    /** 标签管理（Flarum 式：主标签 / 次标签 / 数量限制） */
     public function tags()
     {
         $kw = trim((string) $this->request->param('kw', ''));
@@ -365,25 +365,68 @@ class Admin extends BaseController
         if ($kw !== '') {
             $query->whereLike('name', '%' . $kw . '%');
         }
-        $list = $query->order('sort asc,id asc')->select()->toArray();
+        $all = $query->order('sort asc,id asc')->select()->toArray();
 
-        $empty = 0;
-        foreach ($list as &$t) {
+        foreach ($all as &$t) {
             $t['topics']   = Db::name('topic_tags')->where('tag_id', $t['id'])->count();
             $t['articles'] = Db::name('article_tags')->where('tag_id', $t['id'])->count();
+            $t['icon']     = $t['icon'] ?: board_icon($t['slug']);
+            $t['color']    = $t['color'] ?: '#2f6fed';
+        }
+        unset($t);
+
+        $primaries = [];
+        $byParent  = [];
+        foreach ($all as $t) {
+            if ((int) $t['parent_id'] === 0) {
+                $primaries[] = $t;
+            } else {
+                $byParent[(int) $t['parent_id']][] = $t;
+            }
+        }
+
+        $empty = 0;
+        foreach ($all as $t) {
             if ($t['topics'] === 0 && $t['articles'] === 0) {
                 $empty++;
             }
         }
-        unset($t);
 
         return view('admin/tags', [
-            'list'  => $list,
-            'kw'    => $kw,
-            'total' => count($list),
-            'empty' => $empty,
-            'menu'  => 'tags',
+            'all'       => $all,
+            'primaries' => $primaries,
+            'byParent'  => $byParent,
+            'kw'        => $kw,
+            'total'     => count($all),
+            'empty'     => $empty,
+            'limits'    => [
+                'pmin' => (int) setting('tag_primary_min', '1'),
+                'pmax' => (int) setting('tag_primary_max', '1'),
+                'smin' => (int) setting('tag_secondary_min', '0'),
+                'smax' => (int) setting('tag_secondary_max', '3'),
+            ],
+            'menu'      => 'tags',
         ]);
+    }
+
+    /** 标签数量限制 */
+    public function tagSettings()
+    {
+        $pmin = max(0, (int) $this->request->post('tag_primary_min', 1));
+        $pmax = max($pmin, (int) $this->request->post('tag_primary_max', 1));
+        $smin = max(0, (int) $this->request->post('tag_secondary_min', 0));
+        $smax = max($smin, (int) $this->request->post('tag_secondary_max', 3));
+
+        foreach (['tag_primary_min' => $pmin, 'tag_primary_max' => $pmax, 'tag_secondary_min' => $smin, 'tag_secondary_max' => $smax] as $k => $v) {
+            $exists = Db::name('settings')->where('name', $k)->find();
+            if ($exists) {
+                Db::name('settings')->where('name', $k)->update(['value' => (string) $v]);
+            } else {
+                Db::name('settings')->insert(['name' => $k, 'value' => (string) $v]);
+            }
+        }
+
+        return redirect('/admin/tags')->with('success', '标签数量限制已保存');
     }
 
     public function tagSave()
@@ -411,6 +454,30 @@ class Admin extends BaseController
             return redirect(back_url('/admin/tags'))->with('error', '别名「' . $slug . '」已被占用');
         }
 
+        $parentId = (int) $this->request->post('parent_id', 0);
+        if ($parentId === $id && $id > 0) {
+            $parentId = 0;
+        }
+        if ($parentId > 0) {
+            if (!Db::name('tags')->where('id', $parentId)->find()) {
+                return redirect(back_url('/admin/tags'))->with('error', '父标签不存在');
+            }
+            // 只能两级：父标签本身必须是一级标签
+            $p = Db::name('tags')->where('id', $parentId)->find();
+            if ((int) ($p['parent_id'] ?? 0) !== 0) {
+                return redirect(back_url('/admin/tags'))->with('error', '只支持两级标签，请选择一级标签作为父标签');
+            }
+            if ($id > 0 && Db::name('tags')->where('parent_id', $id)->count() > 0) {
+                return redirect(back_url('/admin/tags'))->with('error', '该标签下还有次标签，不能变成次标签');
+            }
+        }
+
+        $iconNames = ['flask', 'help', 'check', 'image', 'chat', 'heart', 'shield', 'compass', 'tag', 'grid', 'camera', 'list', 'file', 'users', 'user', 'calendar', 'thumb'];
+        $icon = trim((string) $this->request->post('icon', ''));
+        if ($icon !== '' && !in_array($icon, $iconNames, true)) {
+            $icon = '';
+        }
+
         $data = [
             'name'        => $name,
             'slug'        => $slug,
@@ -418,6 +485,8 @@ class Admin extends BaseController
             'sort'        => (int) $this->request->post('sort', 0),
             'hide_home'   => $this->request->post('hide_home') ? 1 : 0,
             'description' => trim((string) $this->request->post('description', '')),
+            'parent_id'   => $parentId,
+            'icon'        => $icon,
         ];
         if ($data['color'] !== '' && !preg_match('/^#[0-9a-fA-F]{3,8}$/', $data['color'])) {
             return redirect(back_url('/admin/tags'))->with('error', '颜色请填 #RRGGBB 格式');

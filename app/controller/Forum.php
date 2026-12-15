@@ -470,7 +470,7 @@ class Forum extends BaseController
         foreach ($tags as &$t) {
             $t['count'] = Db::name('topic_tags')->where('tag_id', $t['id'])->count();
             $t['color'] = $t['color'] ?: '#2f6fed';
-            $t['icon']  = board_icon($t['slug']);
+            $t['icon']  = !empty($t['icon']) ? $t['icon'] : board_icon($t['slug']);
             // 该标签下最新主题，用于宫格卡片底部
             $ids = Db::name('topic_tags')->where('tag_id', $t['id'])->column('topic_id') ?: [0];
             $latest = Db::name('topics')->whereIn('id', $ids)->where('status', 1)

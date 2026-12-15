@@ -4,108 +4,275 @@
 
 {block name="content"}
 <style>
-.tag-add { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin-bottom: 12px; }
-.tag-add .input { height: 32px; font-size: 13px; }
-.tag-row-form { display: block; }
-.tag-row-form .tr { display: flex; align-items: center; gap: 6px; margin-bottom: 6px; }
-.tr-check { display: inline-flex; align-items: center; gap: 4px; font-size: 12px; color: #646970; white-space: nowrap; }
-.tag-row-form .input { height: 28px; font-size: 12.5px; padding: 3px 8px; }
-.tag-row-form input[type="color"] { width: 34px; height: 28px; padding: 1px; border: 1px solid #dcdcde; border-radius: 3px; background: #fff; cursor: pointer; }
-.tag-chip { display: inline-flex; align-items: center; gap: 6px; padding: 2px 10px; border-radius: 11px; font-size: 12.5px; font-weight: 600; text-decoration: none; white-space: nowrap; }
-.tag-chip .dot { width: 7px; height: 7px; border-radius: 50%; background: currentColor; }
-.tag-list table { table-layout: fixed; }
-.tag-desc { font-size: 12px; color: #8c8f94; margin-top: 3px; }
-.linklike { border: 0; background: none; padding: 0; color: #b32d2e; font-size: 12.5px; cursor: pointer; font-family: inherit; }
-.linklike:hover { text-decoration: underline; }
+.tg-wrap { display: grid; grid-template-columns: 1fr 1fr 320px; gap: 16px; align-items: start; }
+.tg-panel { background: #fff; border: 1px solid #dcdcde; border-radius: 4px; display: flex; flex-direction: column; min-height: 420px; }
+.tg-panel-head { padding: 12px 16px; border-bottom: 1px solid #f0f0f1; font-size: 13px; color: #646970; }
+.tg-list { flex: 1 1 auto; padding: 6px 0; }
+.tg-item { display: flex; align-items: center; gap: 9px; padding: 9px 16px; cursor: pointer; border-left: 3px solid transparent; }
+.tg-item:hover { background: #f6f7f7; }
+.tg-item .ic { width: 18px; height: 18px; flex: 0 0 auto; display: flex; }
+.tg-item .nm { font-size: 13.5px; color: #1d2327; flex: 1 1 auto; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.tg-item .n { font-size: 12px; color: #8c8f94; }
+.tg-child { padding: 7px 16px 7px 44px; font-size: 12.5px; color: #50575e; cursor: pointer; display: flex; gap: 8px; align-items: center; }
+.tg-child:hover { background: #f6f7f7; }
+.tg-child .n { color: #8c8f94; font-size: 11.5px; }
+.tg-group-title { padding: 8px 16px 2px; font-size: 11.5px; color: #8c8f94; }
+.tg-add { margin: 6px 16px 14px; padding: 8px 0; border: 1px dashed #c3c4c7; border-radius: 4px; background: #fff; color: #646970; font-size: 13px; cursor: pointer; width: calc(100% - 32px); }
+.tg-add:hover { border-color: #2271b1; color: #2271b1; }
+.tg-empty { padding: 20px 16px; color: #8c8f94; font-size: 12.5px; }
+.tg-set { padding: 14px 16px; }
+.tg-set h4 { margin: 0 0 4px; font-size: 13px; color: #1d2327; }
+.tg-set p { margin: 0 0 8px; font-size: 12px; color: #8c8f94; line-height: 1.6; }
+.tg-set .row { display: flex; align-items: center; gap: 8px; margin-bottom: 18px; }
+.tg-set .row input { width: 68px; height: 32px; text-align: center; }
+.tg-set .row span { font-size: 12.5px; color: #646970; }
+.tg-hint { margin-top: 12px; font-size: 12px; color: #8c8f94; line-height: 1.7; }
+
+.tg-modal { position: fixed; inset: 0; z-index: 900; display: flex; align-items: center; justify-content: center; padding: 20px; }
+.tg-modal[hidden] { display: none; }
+.tg-mask { position: absolute; inset: 0; background: rgba(15,23,42,.45); }
+.tg-card { position: relative; width: 460px; max-width: 100%; max-height: 92vh; overflow-y: auto; background: #fff; border-radius: 8px; box-shadow: 0 24px 60px rgba(15,23,42,.26); }
+.tg-card-head { position: relative; padding: 18px 20px 0; text-align: center; }
+.tg-card-head .badge { display: inline-flex; align-items: center; gap: 6px; padding: 3px 12px; border-radius: 12px; font-size: 12.5px; font-weight: 600; color: #fff; }
+.tg-x { position: absolute; top: 14px; right: 14px; border: 0; background: none; font-size: 20px; line-height: 1; color: #8c8f94; cursor: pointer; }
+.tg-card-body { padding: 16px 20px 6px; }
+.tg-card-body label { display: block; font-size: 12.5px; font-weight: 600; color: #1d2327; margin: 12px 0 6px; }
+.tg-card-body label:first-child { margin-top: 0; }
+.tg-card-body .input, .tg-card-body select, .tg-card-body textarea { width: 100%; box-sizing: border-box; }
+.tg-card-body textarea { min-height: 68px; resize: vertical; }
+.tg-color-row { display: flex; gap: 8px; }
+.tg-color-row input[type="color"] { width: 44px; height: 32px; padding: 2px; border: 1px solid #dcdcde; border-radius: 3px; background: #fff; }
+.tg-card-foot { display: flex; align-items: center; justify-content: space-between; padding: 14px 20px; border-top: 1px solid #f0f0f1; margin-top: 14px; }
+.tg-del { border: 0; background: none; color: #b32d2e; font-size: 12.5px; cursor: pointer; padding: 0; }
+.tg-del:hover { text-decoration: underline; }
+@media (max-width: 860px) { .tg-wrap { grid-template-columns: 1fr 1fr; } .tg-set-col { grid-column: 1 / -1; } }
 </style>
 
 <div class="admin-head">
     <div>
         <h1>标签管理</h1>
-        <p>共 <b>{$total}</b> 个标签{if $empty}，其中 <b>{$empty}</b> 个没有任何主题 / 文章{/if} · 标签同时充当版块，可设颜色、排序与首页隐藏</p>
+        <p>共 <b>{$total}</b> 个标签 · 主标签类似传统版块，次标签挂在主标签下（两级）</p>
+    </div>
+    <form action="/admin/tags" method="get" style="display:flex;gap:8px;">
+        <input class="input" style="width:180px;background:#fff;" type="search" name="kw" value="{$kw}" placeholder="搜标签名">
+        <button class="btn btn-ghost" type="submit">搜索</button>
+        {if $kw}<a class="btn btn-ghost" href="/admin/tags">重置</a>{/if}
+    </form>
+</div>
+
+<div class="tg-wrap">
+    <div class="tg-panel">
+        <div class="tg-panel-head">主标签</div>
+        <div class="tg-list">
+            {volist name="primaries" id="t"}
+            <div class="tg-item" data-tag='{:json_encode($t, JSON_UNESCAPED_UNICODE|JSON_HEX_APOS|JSON_HEX_QUOT|JSON_HEX_TAG)}'>
+                <span class="ic" style="color:{$t.color};">{:icon($t.icon)}</span>
+                <span class="nm">{$t.name}</span>
+                <span class="n">{$t.topics}</span>
+            </div>
+            {/volist}
+            {empty name="primaries"}<div class="tg-empty">还没有主标签</div>{/empty}
+            <button type="button" class="tg-add" data-new="primary">+ 新建主标签</button>
+        </div>
+    </div>
+
+    <div class="tg-panel">
+        <div class="tg-panel-head">次标签</div>
+        <div class="tg-list">
+            {volist name="primaries" id="p"}
+            {if !empty($byParent[$p.id])}
+            <div class="tg-group-title">{$p.name}</div>
+            {volist name="byParent[$p.id]" id="c"}
+            <div class="tg-child" data-tag='{:json_encode($c, JSON_UNESCAPED_UNICODE|JSON_HEX_APOS|JSON_HEX_QUOT|JSON_HEX_TAG)}'>
+                <span class="ic" style="color:{$c.color};display:flex;">{:icon($c.icon)}</span>
+                <span style="flex:1 1 auto;">{$c.name}</span>
+                <span class="n">{$c.topics}</span>
+            </div>
+            {/volist}
+            {/if}
+            {/volist}
+            {if !$primaries || !$byParent}<div class="tg-empty">还没有次标签</div>{/if}
+            <button type="button" class="tg-add" data-new="secondary">+ 新建次标签</button>
+        </div>
+    </div>
+
+    <div class="tg-panel tg-set-col">
+        <div class="tg-panel-head">设置</div>
+        <form class="tg-set" action="/admin/tag/settings" method="post">
+            {:csrf_field()}
+            <h4>主标签数量限制</h4>
+            <p>设置每个主题需添加的主标签数量。</p>
+            <div class="row">
+                <input class="input" type="number" min="0" max="9" name="tag_primary_min" value="{$limits.pmin}">
+                <span>至</span>
+                <input class="input" type="number" min="0" max="9" name="tag_primary_max" value="{$limits.pmax}">
+            </div>
+
+            <h4>次标签数量限制</h4>
+            <p>设置每个主题可以添加的次标签数量。</p>
+            <div class="row">
+                <input class="input" type="number" min="0" max="9" name="tag_secondary_min" value="{$limits.smin}">
+                <span>至</span>
+                <input class="input" type="number" min="0" max="9" name="tag_secondary_max" value="{$limits.smax}">
+            </div>
+
+            <button class="btn btn-primary" type="submit">保存</button>
+
+            <div class="tg-hint">使用标签对主题帖分类。主标签类似传统论坛的版块，可以分成两级；次标签无层级，可作为次版块。</div>
+            {if $empty}<div class="tg-hint" style="color:#b32d2e;">当前有 {$empty} 个标签没有任何主题 / 文章。</div>{/if}
+        </form>
+        {if $empty}
+        <form action="/admin/tag/clean" method="post" style="padding:0 16px 16px;" onsubmit="return confirm('将删除 {$empty} 个没有任何内容的标签，确定吗？')">
+            {:csrf_field()}
+            <button class="btn btn-ghost" type="submit" style="width:100%;">清理空标签（{$empty}）</button>
+        </form>
+        {/if}
     </div>
 </div>
 
-<form class="tag-add" action="/admin/tag/save" method="post">
-    {:csrf_field()}
-    <input type="hidden" name="id" value="0">
-    <input class="input" style="width:170px;" type="text" name="name" placeholder="标签名，如 探索开发" maxlength="20" required>
-    <input class="input" style="width:150px;" type="text" name="slug" placeholder="别名（可留空）">
-    <input type="color" name="color" value="#2f6fed" title="标签颜色">
-    <input class="input" style="width:80px;" type="text" name="sort" placeholder="排序" value="0">
-    <input class="input" style="width:200px;" type="text" name="description" placeholder="描述（可选）" maxlength="120">
-    <button class="btn btn-primary" type="submit">新增标签</button>
-</form>
+<div class="tg-modal" id="tg-modal" hidden>
+    <div class="tg-mask" data-close></div>
+    <div class="tg-card">
+        <div class="tg-card-head">
+            <button type="button" class="tg-x" data-close>×</button>
+            <span class="badge" id="tg-badge">标签</span>
+        </div>
+        <form action="/admin/tag/save" method="post" id="tg-form">
+            {:csrf_field()}
+            <input type="hidden" name="id" id="f-id" value="0">
+            <input type="hidden" name="parent_id" id="f-parent" value="0">
+            <input type="hidden" name="hide_home" id="f-hide" value="0">
+            <div class="tg-card-body">
+                <label>标签名称</label>
+                <input class="input" type="text" name="name" id="f-name" maxlength="20" required>
 
-{if $empty}
-<form class="tag-add" action="/admin/tag/clean" method="post" onsubmit="return confirm('将删除 {$empty} 个没有任何内容的标签，确定吗？')">
-    {:csrf_field()}
-    <button class="btn btn-ghost" type="submit">清理空标签（{$empty}）</button>
-</form>
-{/if}
+                <label>英文名称（Slug）</label>
+                <input class="input" type="text" name="slug" id="f-slug" placeholder="留空自动生成">
 
-<form class="tag-add" action="/admin/tags" method="get">
-    <input class="input" style="width:200px;" type="search" name="kw" value="{$kw}" placeholder="搜标签名">
-    <button class="btn btn-ghost" type="submit">搜索</button>
-    {if $kw}<a class="btn btn-ghost" href="/admin/tags">重置</a>{/if}
-</form>
+                <label>描述</label>
+                <textarea class="input" name="description" id="f-desc" maxlength="120" placeholder="一句话说明这个标签"></textarea>
 
-<div class="wp-list tag-list">
-    <table>
-        <colgroup>
-            <col style="width:52px">
-            <col style="width:26%">
-            <col style="width:8%">
-            <col style="width:7%">
-            <col style="width:7%">
-            <col style="width:52%">
-        </colgroup>
-        <thead>
-        <tr><th>ID</th><th>标签</th><th>主题</th><th>文章</th><th>排序</th><th>编辑</th></tr>
-        </thead>
-        <tbody>
-        {volist name="list" id="t"}
-        <tr>
-            <td>{$t.id}</td>
-            <td>
-                <a class="tag-chip" href="/bbs/tag/{$t.slug}" target="_blank"
-                   style="color:{$t.color ?: '#2271b1'};background:{:($t.color ?: '#2271b1')}14;border:1px solid {::($t.color ?: '#2271b1')}33;">
-                    <span class="dot"></span>#{$t.name}
-                </a>
-                {if $t.hide_home}<span class="tag-desc">（首页隐藏）</span>{/if}
-                {if $t.topics == 0 && $t.articles == 0}<span class="tag-desc">（空标签）</span>{/if}
-                {if $t.description}<div class="tag-desc">{$t.description}</div>{/if}
-            </td>
-            <td>{$t.topics}</td>
-            <td>{$t.articles}</td>
-            <td>{$t.sort}</td>
-            <td>
-                <form class="tag-row-form" action="/admin/tag/save" method="post">
-                    {:csrf_field()}
-                    <input type="hidden" name="id" value="{$t.id}">
-                    <div class="tr">
-                        <input class="input" type="text" name="name" value="{$t.name}" style="width:100px;" maxlength="20" title="标签名">
-                        <input class="input" type="text" name="slug" value="{$t.slug}" style="width:104px;" title="别名">
-                        <input type="color" name="color" value="{$t.color ?: '#2271b1'}" title="颜色">
-                        <input class="input" type="text" name="sort" value="{$t.sort}" style="width:50px;" title="排序">
-                    </div>
-                    <div class="tr">
-                        <input class="input" type="text" name="description" value="{$t.description}" style="flex:1 1 auto;min-width:0;" placeholder="描述" maxlength="120">
-                        <label class="tr-check"><input type="checkbox" name="hide_home" value="1" {if $t.hide_home}checked{/if}>首页隐藏</label>
-                        <button class="btn btn-ghost" type="submit" style="padding:4px 10px;font-size:12px;">保存</button>
-                    </div>
-                </form>
-                <form action="/admin/tag/delete" method="post" style="margin:6px 0 0;" onsubmit="return confirm('删除标签「{$t.name}」？它与 {$t.topics} 个主题的关联也会一起移除。')">
-                    {:csrf_field()}
-                    <input type="hidden" name="id" value="{$t.id}">
-                    <button class="linklike" type="submit">删除该标签</button>
-                </form>
-            </td>
-        </tr>
-        {/volist}
-        {empty name="list"}<tr><td colspan="6"><div style="padding:30px 0;text-align:center;color:#8c8f94;">没有匹配的标签</div></td></tr>{/empty}
-        </tbody>
-    </table>
+                <label>颜色</label>
+                <div class="tg-color-row">
+                    <input type="color" id="f-color-pick" value="#2f6fed">
+                    <input class="input" type="text" name="color" id="f-color" value="#2f6fed" placeholder="#RRGGBB">
+                </div>
+
+                <label>图标</label>
+                <select class="select" name="icon" id="f-icon">
+                    <option value="chat">chat（对话）</option>
+                    <option value="flask">flask（实验）</option>
+                    <option value="help">help（提问）</option>
+                    <option value="check">check（完成）</option>
+                    <option value="image">image（图片）</option>
+                    <option value="heart">heart（心情）</option>
+                    <option value="shield">shield（安全）</option>
+                    <option value="compass">compass（探索）</option>
+                    <option value="tag">tag（标签）</option>
+                    <option value="grid">grid（分类）</option>
+                    <option value="camera">camera（摄影）</option>
+                    <option value="list">list（清单）</option>
+                    <option value="file">file（文档）</option>
+                    <option value="users">users（人群）</option>
+                    <option value="calendar">calendar（日程）</option>
+                    <option value="thumb">thumb（推荐）</option>
+                </select>
+
+                <label>父标签（次标签选所属主标签）</label>
+                <select class="select" id="f-parent-select">
+                    <option value="0">无（作为主标签）</option>
+                    {volist name="primaries" id="p"}
+                    <option value="{$p.id}">{$p.name}</option>
+                    {/volist}
+                </select>
+
+                <label>排序</label>
+                <input class="input" type="number" name="sort" id="f-sort" value="0">
+
+                <label style="font-weight:400;display:flex;align-items:center;gap:6px;margin-top:14px;">
+                    <input type="checkbox" id="f-hide-box"> 从「全部主题」中隐藏
+                </label>
+            </div>
+            <div class="tg-card-foot">
+                <button type="button" class="tg-del" id="f-del" hidden>删除标签</button>
+                <div style="margin-left:auto;display:flex;gap:8px;">
+                    <button type="button" class="btn btn-ghost" data-close>取消</button>
+                    <button type="submit" class="btn btn-primary">保存</button>
+                </div>
+            </div>
+        </form>
+        <form action="/admin/tag/delete" method="post" id="tg-del-form" style="display:none;">
+            {:csrf_field()}
+            <input type="hidden" name="id" id="f-del-id" value="0">
+        </form>
+    </div>
 </div>
 {/block}
 
+{block name="script"}
+<script>
+(function () {
+  var box = document.getElementById('tg-modal');
+  function $(id) { return document.getElementById(id); }
+
+  function fill(t, isNew, mode) {
+    var isChild = Number(t.parent_id || 0) > 0;
+    $('f-id').value = isNew ? 0 : t.id;
+    $('f-name').value = t.name || '';
+    $('f-slug').value = isNew ? '' : (t.slug || '');
+    $('f-desc').value = t.description || '';
+    $('f-color').value = t.color || '#2f6fed';
+    $('f-color-pick').value = t.color || '#2f6fed';
+    $('f-icon').value = t.icon || 'chat';
+    $('f-sort').value = isNew ? 0 : (t.sort || 0);
+    $('f-hide-box').checked = !!Number(t.hide_home || 0);
+    $('f-hide').value = $('f-hide-box').checked ? '1' : '0';
+    $('f-parent').value = isChild ? t.parent_id : 0;
+    if ($('f-parent-select')) { $('f-parent-select').value = isChild ? String(t.parent_id) : '0'; }
+    $('f-del').hidden = isNew;
+    $('f-del-id').value = t.id || 0;
+
+    var badge = $('tg-badge');
+    badge.textContent = (isNew ? '新建' : '') + (isChild ? '次标签' : '主标签') + (isNew ? '' : '：' + (t.name || ''));
+    badge.style.background = t.color || '#2f6fed';
+  }
+
+  document.addEventListener('click', function (e) {
+    var item = e.target.closest('[data-tag]');
+    if (item) {
+      fill(JSON.parse(item.getAttribute('data-tag')), false);
+      box.hidden = false;
+      return;
+    }
+    var add = e.target.closest('[data-new]');
+    if (add) {
+      var isChild = add.getAttribute('data-new') === 'secondary';
+      fill({ parent_id: isChild ? Number(window.__childParent || 0) : 0, color: '#2f6fed', icon: 'chat' }, true);
+      box.hidden = false;
+      return;
+    }
+    if (e.target.closest('[data-close]')) { box.hidden = true; }
+  });
+
+  $('f-color-pick').addEventListener('input', function () { $('f-color').value = this.value; });
+  $('f-color').addEventListener('input', function () {
+    if (/^#[0-9a-fA-F]{6}$/.test(this.value)) { $('f-color-pick').value = this.value; }
+  });
+  $('f-hide-box').addEventListener('change', function () { $('f-hide').value = this.checked ? '1' : '0'; });
+
+  var parentSel = $('f-parent-select');
+  if (parentSel) {
+    parentSel.addEventListener('change', function () { $('f-parent').value = this.value; });
+  }
+
+  $('f-del').addEventListener('click', function () {
+    var name = $('f-name').value;
+    if (!confirm('删除标签「' + name + '」？它与主题的关联也会一起移除。')) return;
+    $('f-del-id').value = $('f-id').value;
+    document.getElementById('tg-del-form').submit();
+  });
+
+  document.addEventListener('keydown', function (e) { if (e.key === 'Escape') box.hidden = true; });
+})();
+</script>
+{/block}
