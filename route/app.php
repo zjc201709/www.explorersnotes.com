@@ -18,6 +18,10 @@ Route::get('login', 'Auth/login');
 Route::post('login', 'Auth/doLogin');
 Route::get('register', 'Auth/register');
 Route::post('register', 'Auth/doRegister');
+Route::get('forgot', 'Auth/forgot');
+Route::post('forgot', 'Auth/doForgot');
+Route::get('reset/:token', 'Auth/reset')->pattern(['token' => '[a-f0-9]{20,64}']);
+Route::post('reset', 'Auth/doReset');
 Route::get('verify/pending', 'Auth/verifyPending');
 Route::post('verify/resend', 'Auth/verifyResend');
 Route::get('verify/:token', 'Auth/verify')->pattern(['token' => '[A-Za-z0-9]+']);
@@ -28,6 +32,7 @@ Route::get('logout', 'Auth/logout');
 Route::get('user', 'User/index');
 Route::post('user/profile', 'User/update');
 Route::post('user/password', 'User/password');
+Route::post('user/notify', 'User/notify');
 
 // ------------------ 附件库 ------------------
 Route::get('media/list', 'Media/index');
@@ -100,6 +105,11 @@ Route::group('admin', function () {
 
     Route::get('settings', 'Admin/settings');
     Route::post('settings/save', 'Admin/settingsSave');
+Route::post('mail/test', 'Admin/mailTest');
+Route::get('mail', 'Admin/mail');
+Route::post('mail/save', 'Admin/mailSave');
+Route::post('mail/tpl/save', 'Admin/mailTplSave');
+Route::post('mail/batch', 'Admin/mailBatch');
 
     Route::get('widgets', 'Admin/widgets');
     Route::post('widget/save', 'Admin/widgetSave');

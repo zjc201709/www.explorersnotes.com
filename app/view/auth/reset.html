@@ -1,0 +1,32 @@
+{extend name="layout/base" /}
+
+{block name="title"}设置新密码 · {$site.name}{/block}
+
+{block name="content"}
+<div class="auth-page">
+    <div class="auth-card">
+        {if $invalid}
+        <h1>链接已失效</h1>
+        <p class="sub">重置链接过期或已被使用，请重新发起找回密码。</p>
+        <a class="btn btn-primary btn-block" href="/forgot">重新发送重置邮件</a>
+        {else /}
+        <h1>设置新密码</h1>
+        <p class="sub">{$name}，请为你的账号设置一个新密码。</p>
+        <form action="/reset" method="post">
+            {:csrf_field()}
+            <input type="hidden" name="token" value="{$token}">
+            <div class="form-row">
+                <label>新密码</label>
+                <input class="input" type="password" name="password" minlength="6" autocomplete="new-password" required autofocus>
+            </div>
+            <div class="form-row">
+                <label>确认新密码</label>
+                <input class="input" type="password" name="password_confirm" minlength="6" autocomplete="new-password" required>
+            </div>
+            <button class="btn btn-primary btn-block" type="submit">保存新密码</button>
+        </form>
+        {/if}
+        <div class="foot"><a href="/login">返回登录</a></div>
+    </div>
+</div>
+{/block}

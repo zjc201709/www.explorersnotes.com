@@ -1,0 +1,23 @@
+{extend name="layout/base" /}
+
+{block name="title"}找回密码 · {$site.name}{/block}
+
+{block name="content"}
+<div class="auth-page">
+    <div class="auth-card">
+        <h1>找回密码</h1>
+        <p class="sub">填写注册邮箱或用户名，我们会把重置链接发到你的邮箱。</p>
+
+        <form action="/forgot" method="post">
+            {:csrf_field()}
+            <div class="form-row">
+                <label>邮箱 / 用户名</label>
+                <input class="input" type="text" name="account" autocomplete="username" required autofocus>
+            </div>
+            <button class="btn btn-primary btn-block" type="submit">发送重置邮件</button>
+        </form>
+
+        <div class="foot">想起来了？<a href="/login">返回登录</a>{if !mail_enabled()} <span style="color:#999;">· 站点未开启邮件服务</span>{/if}</div>
+    </div>
+</div>
+{/block}

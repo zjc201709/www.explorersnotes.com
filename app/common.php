@@ -562,6 +562,338 @@ if (!function_exists('csrf_token')) {
     }
 }
 
+/* ---------------- 邮件模板（后台可改） ---------------- */
+
+if (!function_exists('mail_scenes')) {
+    /** 批量发信的三种场景 */
+    function mail_scenes(): array
+    {
+        return [
+            'reset'    => '密码重置（安全升级）',
+            'activate' => '邮箱激活提醒',
+            'notice'   => '自定义通知',
+        ];
+    }
+}
+
+if (!function_exists('mail_default_tpl')) {
+    /** 各场景的默认模板：['subject' => ..., 'body' => ...] */
+    function mail_default_tpl(string $scene): array
+    {
+        $map = [
+            'reset' => [
+                'subject' => '【{site}】请重置你的登录密码',
+                'body'    => "{nickname}，你好：\n\n"
+                    . "我们正在对站点做安全升级，你的登录密码需要重新设置一次。\n\n"
+                    . "请在 {expires} 之前打开下面的链接设置新密码：\n\n"
+                    . "[设置新密码]({link})\n\n"
+                    . "链接在有效期内只能使用一次；如已过期，请到登录页点「忘记密码」重新发起。\n"
+                    . "如果不是你本人操作，忽略这封邮件即可，原密码不会被修改。",
+            ],
+            'activate' => [
+                'subject' => '【{site}】请激活你的邮箱',
+                'body'    => "{nickname}，你好：\n\n"
+                    . "你的账号还没有完成邮箱激活，激活后才能正常发帖、回复和查看仅登录可见的内容。\n\n"
+                    . "[激活邮箱]({link})\n\n"
+                    . "如果不是你本人操作，忽略这封邮件即可。",
+            ],
+            'notice' => [
+                'subject' => '【{site}】站点通知',
+                'body'    => "{nickname}，你好：\n\n"
+                    . "这里写通知内容，支持 [文字](链接) 形式的超链接，空行会分段。\n\n"
+                    . "—— {site}",
+            ],
+        ];
+        return $map[$scene] ?? ['subject' => '', 'body' => ''];
+    }
+}
+
+if (!function_exists('mail_scene_tpl')) {
+    /** 读取某场景已保存的模板（没存过就用默认） */
+    function mail_scene_tpl(string $scene): array
+    {
+        $def = mail_default_tpl($scene);
+        $subject = (string) setting('mail_tpl_' . $scene . '_subject', '');
+        $body = (string) setting('mail_tpl_' . $scene . '_body', '');
+        return [
+            'subject' => $subject !== '' ? $subject : $def['subject'],
+            'body'    => $body !== '' ? $body : $def['body'],
+        ];
+    }
+}
+
+/* ---------------- 密码重置链接 ---------------- */
+
+if (!function_exists('issue_reset_token')) {
+    /**
+     * 给用户签发一枚重置密码令牌
+     * @param int $ttl 有效期（分钟）
+     * @return array [token, 过期时间字符串]
+     */
+    function issue_reset_token(int $uid, int $ttl = 30): array
+    {
+        $token = bin2hex(random_bytes(24));
+        $expires = date('Y-m-d H:i:s', time() + max(5, $ttl) * 60);
+        Db::name('users')->where('id', $uid)->update([
+            'reset_token'   => $token,
+            'reset_expires' => $expires,
+        ]);
+        return [$token, $expires];
+    }
+}
+
+if (!function_exists('reset_link')) {
+    function reset_link(string $token): string
+    {
+        return site_base() . '/reset/' . $token;
+    }
+}
+
+if (!function_exists('reset_token_ok')) {
+    /** 校验令牌是否有效，返回用户行或 null */
+    function reset_token_ok(string $token): ?array
+    {
+        $token = trim($token);
+        if ($token === '' || !preg_match('/^[a-f0-9]{20,64}$/', $token)) {
+            return null;
+        }
+        $u = Db::name('users')->where('reset_token', $token)->find();
+        if (!$u) {
+            return null;
+        }
+        $exp = (string) ($u['reset_expires'] ?? '');
+        if ($exp === '' || strtotime($exp) < time()) {
+            return null;
+        }
+        return $u;
+    }
+}
+
+if (!function_exists('mail_body_to_html')) {
+    /**
+     * 邮件正文纯文本 → HTML：支持 [文字](链接)、**加粗**、换行分段
+     */
+    function mail_body_to_html(string $text): string
+    {
+        $text = str_replace(["\r\n", "\r"], "\n", $text);
+        $blocks = preg_split('/\n{2,}/', trim($text)) ?: [];
+        $out = '';
+        foreach ($blocks as $b) {
+            $b = trim($b);
+            if ($b === '') {
+                continue;
+            }
+            $b = e($b);
+            $b = preg_replace('/\[([^\]]+)\]\((https?:\/\/[^\s\)]+)\)/u', '<a href="$2" style="color:#1c60f3;text-decoration:underline;">$1</a>', $b);
+            $b = preg_replace('/\*\*([^\*]+)\*\*/u', '<b>$1</b>', $b);
+            $b = nl2br($b);
+            $out .= '<p style="margin:0 0 12px;">' . $b . '</p>';
+        }
+        return $out;
+    }
+}
+
+if (!function_exists('mail_render')) {
+    /** 替换邮件模板里的变量：{site} {nickname} {username} {email} {link} {expires} {date} */
+    function mail_render(string $tpl, array $vars): string
+    {
+        $map = ['{date}' => date('Y-m-d H:i:s')];
+        foreach ($vars as $k => $v) {
+            $map['{' . $k . '}'] = (string) $v;
+        }
+        return strtr($tpl, $map);
+    }
+}
+
+/* ---------------- 邮件服务 ---------------- */
+
+if (!function_exists('mail_config')) {
+    /** SMTP 配置 */
+    function mail_config(): array
+    {
+        return [
+            'enable'    => (string) setting('mail_enable', '0') === '1',
+            'host'      => (string) setting('mail_host', ''),
+            'port'      => (int) setting('mail_port', '465'),
+            'secure'    => (string) setting('mail_secure', 'ssl') ?: 'ssl',
+            'user'      => (string) setting('mail_user', ''),
+            'pass'      => (string) setting('mail_pass', ''),
+            'from'      => (string) setting('mail_from', ''),
+            'from_name' => (string) setting('mail_from_name', ''),
+        ];
+    }
+}
+
+if (!function_exists('mail_enabled')) {
+    /** 邮件功能是否可用 */
+    function mail_enabled(): bool
+    {
+        $c = mail_config();
+        return $c['enable'] && $c['host'] !== '' && $c['from'] !== '';
+    }
+}
+
+if (!function_exists('mail_html')) {
+    /** 统一的邮件 HTML 模板 */
+    function mail_html(string $title, string $bodyHtml, string $btnText = '', string $btnUrl = ''): string
+    {
+        $site = e((string) setting('site_name', '探索者笔记'));
+        $btn = '';
+        if ($btnText !== '' && $btnUrl !== '') {
+            $btn = '<p style="margin:26px 0 6px;"><a href="' . e($btnUrl) . '" style="display:inline-block;padding:11px 26px;background:#1c60f3;color:#fff;border-radius:5px;text-decoration:none;font-size:14px;">' . e($btnText) . '</a></p>'
+                . '<p style="font-size:12px;color:#9aa4b2;word-break:break-all;margin:8px 0 0;">如果按钮无法点击，请复制链接：<br>' . e($btnUrl) . '</p>';
+        }
+        return '<div style="background:#f3f5f7;padding:28px 12px;font-family:-apple-system,BlinkMacSystemFont,\'Segoe UI\',Roboto,\'Helvetica Neue\',Arial,\'PingFang SC\',\'Microsoft YaHei\',sans-serif;">'
+            . '<div style="max-width:560px;margin:0 auto;background:#fff;border-radius:8px;overflow:hidden;box-shadow:0 1px 3px rgba(0,0,0,.06);">'
+            . '<div style="padding:16px 24px;background:#1c60f3;color:#fff;font-size:15px;font-weight:600;">' . $site . '</div>'
+            . '<div style="padding:26px 24px 30px;color:#343a40;font-size:14px;line-height:1.85;">'
+            . '<h2 style="margin:0 0 14px;font-size:19px;color:#1e2a36;font-weight:600;">' . e($title) . '</h2>'
+            . $bodyHtml . $btn
+            . '</div>'
+            . '<div style="padding:14px 24px;border-top:1px solid #eef0f3;color:#9aa4b2;font-size:12px;line-height:1.7;">'
+            . '本邮件由系统自动发送，请勿直接回复。<br>' . $site
+            . '</div></div></div>';
+    }
+}
+
+if (!function_exists('send_mail')) {
+    /** 发送 HTML 邮件（未开启或发送失败返回 false，不抛异常） */
+    function send_mail(string $to, string $subject, string $html, string $text = ''): bool
+    {
+        if (!mail_enabled()) {
+            return false;
+        }
+        if ($to === '' || !filter_var($to, FILTER_VALIDATE_EMAIL)) {
+            return false;
+        }
+        try {
+            $m = new \app\service\Mailer(mail_config());
+            $ok = $m->send($to, $subject, $html, $text);
+            if (!$ok) {
+                \think\facade\Log::record('[mail] ' . $m->error . ' -> ' . $to, 'warning');
+            }
+            return $ok;
+        } catch (\Throwable $e) {
+            \think\facade\Log::record('[mail] ' . $e->getMessage(), 'warning');
+            return false;
+        }
+    }
+}
+
+if (!function_exists('mail_test')) {
+    /** 后台「发送测试邮件」：返回 [bool, 说明] */
+    function mail_test(string $to): array
+    {
+        if (!mail_enabled()) {
+            return [false, '邮件功能未开启，或 SMTP 配置 / 发件邮箱为空'];
+        }
+        if (!filter_var($to, FILTER_VALIDATE_EMAIL)) {
+            return [false, '收件邮箱格式不正确'];
+        }
+        $html = mail_html(
+            '测试邮件发送成功',
+            '<p>看到这封邮件，说明站点的 SMTP 配置已经可以正常发信了。</p>'
+            . '<p style="color:#8b949e;font-size:13px;">发送时间：' . date('Y-m-d H:i:s') . '</p>'
+        );
+        $m = new \app\service\Mailer(mail_config());
+        $ok = $m->send($to, '【' . setting('site_name', '探索者笔记') . '】邮件配置测试', $html);
+        return [$ok, $ok ? '发送成功，请查收（也看看垃圾邮件箱）' : ('发送失败：' . $m->error)];
+    }
+}
+
+/* ---------------- 通知偏好 ---------------- */
+
+if (!function_exists('notify_events')) {
+    /** 可订阅的通知事件：key => 名称 */
+    function notify_events(): array
+    {
+        return [
+            'reply'    => '帖子 / 博客被回复',
+            'mention'  => '被 @ 提及',
+            'deleted'  => '内容被删除或隐藏',
+            'report'   => '举报处理结果',
+            'security' => '账号安全提醒',
+        ];
+    }
+}
+
+if (!function_exists('notify_prefs')) {
+    /** 读取通知偏好：返回 ['site'=>[], 'mail'=>[]]，缺省视为开启（security 强制） */
+    function notify_prefs(?array $user = null): array
+    {
+        if ($user === null) {
+            $user = current_user();
+        }
+        $default = [];
+        foreach (array_keys(notify_events()) as $k) {
+            $default[$k] = true;
+        }
+        $out = ['site' => $default, 'mail' => $default];
+        if (!$user) {
+            return $out;
+        }
+        $raw = (string) ($user['notify_prefs'] ?? '');
+        if ($raw === '') {
+            return $out;
+        }
+        $data = json_decode($raw, true);
+        if (!is_array($data)) {
+            return $out;
+        }
+        foreach (['site', 'mail'] as $ch) {
+            if (!isset($data[$ch]) || !is_array($data[$ch])) {
+                continue;
+            }
+            foreach (array_keys($default) as $k) {
+                if (array_key_exists($k, $data[$ch])) {
+                    $out[$ch][$k] = (bool) $data[$ch][$k];
+                }
+            }
+        }
+        // 安全问题不可关闭
+        $out['site']['security'] = true;
+        return $out;
+    }
+}
+
+if (!function_exists('notify_allowed')) {
+    /** 某个用户是否订阅了某事件（channel = site | mail） */
+    function notify_allowed(int $uid, string $channel, string $event): bool
+    {
+        $u = Db::name('users')->field('id,notify_prefs,email,email_verified,status,role_id')->where('id', $uid)->find();
+        if (!$u) {
+            return false;
+        }
+        $prefs = notify_prefs($u);
+        return !empty($prefs[$channel][$event]);
+    }
+}
+
+if (!function_exists('notify_mail')) {
+    /**
+     * 发通知邮件。$event 见 notify_events()
+     * @return bool
+     */
+    function notify_mail(int $uid, string $event, string $title, string $bodyHtml, string $btnText = '', string $btnUrl = ''): bool
+    {
+        if (!mail_enabled()) {
+            return false;
+        }
+        $u = Db::name('users')->field('id,email,email_verified,status,notify_prefs')->where('id', $uid)->find();
+        if (!$u || (int) $u['status'] !== 1) {
+            return false;
+        }
+        if (empty($u['email']) || !filter_var($u['email'], FILTER_VALIDATE_EMAIL)) {
+            return false;
+        }
+        if (!notify_prefs($u)['mail'][$event]) {
+            return false;
+        }
+        $subject = '【' . setting('site_name', '探索者笔记') . '】' . $title;
+        return send_mail((string) $u['email'], $subject, mail_html($title, $bodyHtml, $btnText, $btnUrl));
+    }
+}
+
 /* ---------------- @ 提及与通知 ---------------- */
 
 if (!function_exists('mention_uids')) {
@@ -580,15 +912,45 @@ if (!function_exists('mention_uids')) {
     }
 }
 
+if (!function_exists('notify_event_of')) {
+    /** 站内通知类型 → 订阅事件 */
+    function notify_event_of(string $type): string
+    {
+        return match ($type) {
+            'reply', 'replyed', 'comment' => 'reply',
+            'mention'                     => 'mention',
+            'deleted'                     => 'deleted',
+            'report'                      => 'report',
+            default                       => $type,
+        };
+    }
+}
+
 if (!function_exists('notification_add')) {
+    /**
+     * 写一条站内通知，并按用户偏好决定是否同时发邮件
+     * @param string $type reply | replyed | comment | mention | deleted | report | security
+     */
     function notification_add(int $toUid, int $actorId, string $type, array $data = []): void
     {
         if ($toUid <= 0 || $toUid === $actorId) {
             return;
         }
+        $event = notify_event_of($type);
+
+        // 站点消息：按用户订阅过滤（安全提醒强制发送）
+        if ($event !== 'security' && !notify_allowed($toUid, 'site', $event)) {
+            return;
+        }
+
+        $url = (string) ($data['url'] ?? '');
+        $actor = $actorId > 0 ? Db::name('users')->field('nickname,username')->where('id', $actorId)->find() : null;
+        $actorName = $actor ? (string) ($actor['nickname'] ?: $actor['username']) : '系统';
+        $excerpt = mb_substr((string) ($data['excerpt'] ?? ''), 0, 120);
+
         try {
             $exists = Db::name('notifications')->where('user_id', $toUid)->where('actor_id', $actorId)
-                ->where('type', $type)->where('url', (string) ($data['url'] ?? ''))
+                ->where('type', $type)->where('url', $url)
                 ->where('created_at', date('Y-m-d H:i:s'))->count();
             if ($exists) {
                 return;
@@ -600,14 +962,33 @@ if (!function_exists('notification_add')) {
                 'topic_id'   => (int) ($data['topic_id'] ?? 0),
                 'reply_id'   => (int) ($data['reply_id'] ?? 0),
                 'article_id' => (int) ($data['article_id'] ?? 0),
-                'excerpt'    => mb_substr((string) ($data['excerpt'] ?? ''), 0, 120),
-                'url'        => (string) ($data['url'] ?? ''),
+                'excerpt'    => $excerpt,
+                'url'        => $url,
                 'is_read'    => 0,
                 'created_at' => date('Y-m-d H:i:s'),
             ]);
         } catch (\Throwable $e) {
             // 通知失败不影响主流程
+            return;
         }
+
+        // 邮件提醒：只在邮件功能开启且用户订阅时发送
+        if ($event === 'security' || !notify_allowed($toUid, 'mail', $event)) {
+            return;
+        }
+        $link = $url !== '' ? site_base() . $url : site_base();
+        $text = nl2br(e($excerpt !== '' ? $excerpt : ''));
+        [$title, $intro] = match ($event) {
+            'reply'    => ['你有一条新的回复', '<p><b>' . e($actorName) . '</b> 回复了你关注的内容：</p>'],
+            'mention'  => ['有人在帖子里提到了你', '<p><b>' . e($actorName) . '</b> 在内容中 @ 了你：</p>'],
+            'deleted'  => ['你的内容已被处理', '<p>你的内容被删除或隐藏：</p>'],
+            'report'   => ['举报处理结果', '<p>你提交的举报已有处理结果：</p>'],
+            default    => ['你有一条新通知', '<p>' . e($actorName) . ' 给你发来一条消息：</p>'],
+        };
+        $body = $intro
+            . ($text !== '' ? '<blockquote style="margin:12px 0;padding:10px 14px;background:#f6f8fa;border-left:3px solid #d0d7de;color:#4a5568;font-size:13.5px;line-height:1.8;">' . $text . '</blockquote>' : '')
+            . '<p style="color:#8b949e;font-size:12.5px;">时间：' . date('Y-m-d H:i:s') . '</p>';
+        notify_mail($toUid, $event, $title, $body, '查看详情', $link);
     }
 }
 
@@ -839,8 +1220,23 @@ if (!function_exists('unread_notifications')) {
         }
         $link = email_verify_link($user);
         $site = (string) setting('site_name', '探索者笔记');
+        $name = (string) ($user['nickname'] ?? $user['username'] ?? '');
+
+        // 配了 SMTP 就走 SMTP，发 HTML 邮件
+        if (mail_enabled()) {
+            $html = mail_html(
+                '请激活你的邮箱',
+                '<p>' . e($name) . '，你好：</p>'
+                . '<p>感谢注册 ' . e($site) . '。点击下面的按钮完成邮箱激活，激活后才能发帖、回帖和查看仅登录可见的内容。</p>'
+                . '<p style="color:#8b949e;font-size:12.5px;">如果不是你本人操作，忽略这封邮件即可。</p>',
+                '激活邮箱',
+                $link
+            );
+            return send_mail($to, '【' . $site . '】请激活你的邮箱', $html);
+        }
+
         $subject = '=?UTF-8?B?' . base64_encode('【' . $site . '】请激活你的邮箱') . '?=';
-        $body = "你好 " . ($user['nickname'] ?? $user['username'] ?? '') . "：\r\n\r\n"
+        $body = "你好 " . $name . "：\r\n\r\n"
             . "点击下面的链接完成邮箱激活，激活后才能发帖、回帖和查看仅登录可见的内容：\r\n"
             . $link . "\r\n\r\n"
             . "如果不是你本人操作，忽略这封邮件即可。\r\n";

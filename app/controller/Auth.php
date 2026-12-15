@@ -196,6 +196,96 @@ class Auth extends BaseController
         return redirect('/verify/pending');
     }
 
+    /** 忘记密码：填邮箱 */
+    public function forgot()
+    {
+        if (current_user()) {
+            return redirect('/');
+        }
+        return view('auth/forgot', ['active' => '']);
+    }
+
+    /** 忘记密码：发重置邮件 */
+    public function doForgot()
+    {
+        $account = trim((string) $this->request->post('account', ''));
+        if ($account === '') {
+            return $this->back('请填写注册时使用的邮箱或用户名');
+        }
+        if (!mail_enabled()) {
+            return $this->back('站点暂未开启邮件服务，请联系站长重置密码');
+        }
+
+        $u = Db::name('users')->where('email', $account)->whereOr('username', $account)->find();
+        // 不暴露账号是否存在
+        if (!$u || empty($u['email']) || (int) $u['status'] !== 1) {
+            session('success', '如果该账号存在，重置邮件已发送，请注意查收');
+            return redirect('/forgot');
+        }
+
+        [$token, $expires] = issue_reset_token((int) $u['id'], 30);
+        $link = reset_link($token);
+        $site = (string) setting('site_name', '探索者笔记');
+        $name = (string) ($u['nickname'] ?: $u['username']);
+
+        $html = mail_html(
+            '重置你的登录密码',
+            '<p>' . e($name) . '，你好：</p>'
+            . '<p>我们收到了找回密码的请求。点击下面的按钮设置新密码，链接 30 分钟内有效。</p>'
+            . '<p style="color:#8b949e;font-size:12.5px;">如果不是你本人操作，忽略这封邮件即可，原密码不会被修改。</p>',
+            '设置新密码',
+            $link
+        );
+        $ok = send_mail((string) $u['email'], '【' . $site . '】重置你的登录密码', $html);
+        session($ok ? 'success' : 'error', $ok
+            ? '重置邮件已发送，请在 30 分钟内完成操作'
+            : '邮件发送失败，请稍后重试或联系站长');
+
+        return redirect('/forgot');
+    }
+
+    /** 重置密码页 */
+    public function reset(string $token = '')
+    {
+        $u = reset_token_ok($token);
+        if (!$u) {
+            return view('auth/reset', ['active' => '', 'token' => '', 'invalid' => true, 'name' => '']);
+        }
+        return view('auth/reset', ['active' => '', 'token' => $token, 'invalid' => false, 'name' => (string) ($u['nickname'] ?: $u['username'])]);
+    }
+
+    /** 重置密码：提交 */
+    public function doReset()
+    {
+        $token   = trim((string) $this->request->post('token', ''));
+        $new     = (string) $this->request->post('password', '');
+        $confirm = (string) $this->request->post('password_confirm', '');
+
+        $u = reset_token_ok($token);
+        if (!$u) {
+            return redirect('/forgot')->with('error', '重置链接已失效，请重新发起');
+        }
+        if (strlen($new) < 6) {
+            return $this->back('新密码至少 6 位');
+        }
+        if ($new !== $confirm) {
+            return $this->back('两次输入的密码不一致');
+        }
+
+        Db::name('users')->where('id', $u['id'])->update([
+            'password'      => password_hash($new, PASSWORD_DEFAULT),
+            'reset_token'   => '',
+            'reset_expires' => '',
+        ]);
+
+        notification_add((int) $u['id'], 0, 'security', [
+            'excerpt' => '你的账号密码已通过「忘记密码」重置，如非本人操作请立即联系站长。',
+            'url'     => '/user',
+        ]);
+
+        return redirect('/login')->with('success', '密码已重置，请用新密码登录');
+    }
+
     /** 点邮件里的链接：激活 */
     public function verify(string $token = '')
     {

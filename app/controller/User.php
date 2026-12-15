@@ -42,6 +42,9 @@ class User extends BaseController
             'replies'  => $replies,
             'comments' => $comments,
             'cnt'      => $cnt,
+            'prefs'    => notify_prefs($me),
+            'mailOn'   => mail_enabled(),
+            'events'   => notify_events(),
             'active'   => '',
         ]);
     }
@@ -102,6 +105,34 @@ class User extends BaseController
             'password' => password_hash($new, PASSWORD_DEFAULT),
         ]);
 
+        // 改密码必须留一条站内消息（不可关闭）
+        notification_add((int) $me['id'], 0, 'security', [
+            'excerpt' => '你的账号密码已于 ' . date('Y-m-d H:i:s') . ' 修改。如非本人操作，请立即联系站长。',
+            'url'     => '/user',
+        ]);
+
         return redirect('/user')->with('success', '密码已修改');
+    }
+
+    /** 保存通知偏好（站内消息 / 邮件） */
+    public function notify()
+    {
+        $this->needLogin();
+        $me = current_user();
+
+        $events = array_keys(notify_events());
+        $prefs = ['site' => [], 'mail' => []];
+        foreach ($events as $k) {
+            $prefs['site'][$k] = (bool) $this->request->post('site_' . $k);
+            $prefs['mail'][$k] = (bool) $this->request->post('mail_' . $k);
+        }
+        // 安全问题不可关闭
+        $prefs['site']['security'] = true;
+
+        Db::name('users')->where('id', $me['id'])->update([
+            'notify_prefs' => json_encode($prefs, JSON_UNESCAPED_UNICODE),
+        ]);
+
+        return redirect('/user')->with('success', '通知设置已保存');
     }
 }

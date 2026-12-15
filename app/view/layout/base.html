@@ -10,6 +10,13 @@
     <meta name="csrf-token" content="{:csrf_token()}">
     <link rel="stylesheet" href="/assets/app.css?v={:substr(md5((string) @filemtime(public_path() . 'assets/app.css')), 0, 8)}">
     <link rel="stylesheet" href="/assets/fa/css/all.min.css?v={:substr(md5((string) @filemtime(public_path() . 'assets/fa/css/all.min.css')), 0, 8)}">
+    <script>
+    (function () {
+        try {
+            if (localStorage.getItem('syr.theme') === 'dark') document.documentElement.setAttribute('data-theme', 'dark');
+        } catch (e) {}
+    })();
+    </script>
 </head>
 <body class="page-{$active|default='blog'}">
 
@@ -25,9 +32,9 @@
         </form>
 
         <div class="f-actions">
+            <button class="f-theme" id="site-theme" type="button" title="夜间模式" aria-label="切换夜间模式">☾</button>
             {if $me}
             {if !email_ok($me)}<a href="/verify/pending" class="f-verify">邮箱未激活</a>{/if}
-            <a href="/bbs/new">发帖</a>
             <a href="/bbs/notify" class="f-bell" title="消息通知">{:icon('bell')} 消息{php}$__unread = unread_notifications((int) $me['id']);{/php}{if $__unread}<span class="dot">{$__unread > 99 ? '99+' : $__unread}</span>{/if}</a>
             <a href="/user">{$me.nickname}</a>
             <form action="/logout" method="post" class="f-logout" onsubmit="return confirm('确定退出登录吗？')">
@@ -55,6 +62,7 @@
         </nav>
 
         <div class="header-actions">
+            <button class="f-theme" id="site-theme" type="button" title="夜间模式" aria-label="切换夜间模式">☾</button>
             <form class="search-mini" action="/search" method="get">
                 <input type="search" name="q" placeholder="搜索文章" value="{$kw|default=''}">
                 <button type="submit" aria-label="搜索">{:icon('search')}</button>

@@ -1,4 +1,24 @@
 document.addEventListener('DOMContentLoaded', function () {
+  // 白天 / 夜间
+  var themeBtn = document.getElementById('site-theme');
+  function paintTheme() {
+    var dark = document.documentElement.getAttribute('data-theme') === 'dark';
+    if (themeBtn) {
+      themeBtn.textContent = dark ? '☀' : '☾';
+      themeBtn.title = dark ? '白天模式' : '夜间模式';
+    }
+  }
+  paintTheme();
+  if (themeBtn) {
+    themeBtn.addEventListener('click', function () {
+      var dark = document.documentElement.getAttribute('data-theme') === 'dark';
+      if (dark) { document.documentElement.removeAttribute('data-theme'); }
+      else { document.documentElement.setAttribute('data-theme', 'dark'); }
+      try { localStorage.setItem('syr.theme', dark ? 'light' : 'dark'); } catch (e) {}
+      paintTheme();
+    });
+  }
+
   // 用户菜单
   var menu = document.querySelector('.user-menu');
   if (menu) {

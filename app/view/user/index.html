@@ -125,6 +125,32 @@
             </div>
 
             <div class="card pc-card">
+                <h3 class="pc-card-title">通知设置</h3>
+                <form action="/user/notify" method="post">
+                    {:csrf_field()}
+                    <p class="pc-hint" style="margin:0 0 10px;">勾选你想接收的提醒。账号安全提醒（如修改密码）会一直发送，不能关闭。</p>
+                    <div class="nt-table">
+                        <div class="nt-head"><span>事件</span><span>站内消息</span><span>邮件</span></div>
+                        {foreach $events as $k => $label}
+                        <div class="nt-row">
+                            <span class="nt-label">{$label}</span>
+                            <label class="nt-cell">
+                                <input type="checkbox" name="site_{$k}" value="1" {if $prefs['site'][$k]}checked{/if} {if $k == 'security'}checked disabled{/if}>
+                            </label>
+                            <label class="nt-cell">
+                                <input type="checkbox" name="mail_{$k}" value="1" {if $prefs['mail'][$k]}checked{/if}>
+                            </label>
+                        </div>
+                        {/foreach}
+                    </div>
+                    {if !$mailOn}
+                    <p class="pc-hint" style="margin:10px 0 0;color:#c08a00;">站点暂未开启邮件服务，勾选邮件也不会发出，等站长配置好 SMTP 后自动生效。</p>
+                    {/if}
+                    <button class="btn btn-ghost btn-block" type="submit" style="margin-top:12px;">保存通知设置</button>
+                </form>
+            </div>
+
+            <div class="card pc-card">
                 <h3 class="pc-card-title">修改密码</h3>
                 <form action="/user/password" method="post">
                     {:csrf_field()}

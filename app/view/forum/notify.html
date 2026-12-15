@@ -21,14 +21,25 @@
         <div class="notify-list" id="notify-list">
             {volist name="rows" id="n"}
             <div class="notify-item{if !$n.is_read} is-unread{/if}" data-id="{$n.id}" data-url="{$n.url|default=''}">
+                {if in_array($n.type, ['deleted','report','security'])}
+                <span class="notify-sys">{:icon('bell')}</span>
+                {else /}
                 <a href="{:author_url($n.username, $n.actor_id)}"><img src="{$n.avatar|default='/assets/img/avatar.svg'}" alt=""></a>
+                {/if}
                 <div class="notify-body">
+                    {if in_array($n.type, ['deleted','report','security'])}
+                    <b>系统通知</b>
+                    {else /}
                     <a href="{:author_url($n.username, $n.actor_id)}">{$n.nickname|default='某位用户'}</a>
+                    {/if}
                     {switch name="n.type"}
                     {case value="mention"} 在帖子里提到了你{/case}
                     {case value="reply"} 回复了你的主题{/case}
                     {case value="replyed"} 回复了你的跟帖{/case}
                     {case value="comment"} 评论了你的文章{/case}
+                    {case value="deleted"} 你的内容被删除或隐藏{/case}
+                    {case value="report"} 你举报的内容已处理{/case}
+                    {case value="security"} 你的账号有安全变动{/case}
                     {default /} 给你发了条消息
                     {/switch}
                     {if $n.excerpt}<div class="notify-excerpt">{$n.excerpt}</div>{/if}

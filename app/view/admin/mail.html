@@ -1,0 +1,323 @@
+{extend name="admin/layout" /}
+
+{block name="title"}邮件设置{/block}
+
+{block name="content"}
+<div class="admin-head">
+    <h1>邮件设置</h1>
+    <p>SMTP 发信配置、批量邮件模板与一键发起（系统 → 邮件设置）</p>
+</div>
+
+{if $mailOn}
+<div class="flash">邮件功能已开启，收件用户：{$stats.all} 个（已激活 {$stats.verified} · 未激活 {$stats.unverified}）</div>
+{else}
+<div class="flash is-error">邮件功能未开启或 SMTP 配置不完整，找回密码、激活邮件和提醒邮件都不会真正发出</div>
+{/if}
+
+<div class="panel">
+    <div class="panel-head">SMTP 发信配置</div>
+    <div class="panel-body">
+        <form action="/admin/mail/save" method="post">
+            {:csrf_field()}
+            <label class="switch-row">
+                <input type="checkbox" name="mail_enable" value="1" {if $settings.mail_enable == '1'}checked{/if}>
+                <span>开启邮件功能 <em>开启后：注册需邮箱激活、可用邮箱找回密码、按用户订阅发送提醒邮件</em></span>
+            </label>
+            <div class="two-col">
+                <div class="form-row">
+                    <label>SMTP 服务器</label>
+                    <input class="input" type="text" name="mail_host" value="{$settings.mail_host|default=''}" placeholder="smtp.qq.com">
+                </div>
+                <div class="form-row">
+                    <label>端口 / 加密方式</label>
+                    <div style="display:flex;gap:8px;">
+                        <input class="input" type="number" name="mail_port" value="{$settings.mail_port|default='465'}" min="1" max="65535" style="flex:1;">
+                        <select class="input" name="mail_secure" style="width:146px;">
+                            <option value="ssl" {if $settings.mail_secure == 'ssl' || !$settings.mail_secure}selected{/if}>SSL（465）</option>
+                            <option value="tls" {if $settings.mail_secure == 'tls'}selected{/if}>STARTTLS（587）</option>
+                            <option value="none" {if $settings.mail_secure == 'none'}selected{/if}>不加密（25）</option>
+                        </select>
+                    </div>
+                </div>
+            </div>
+            <div class="two-col">
+                <div class="form-row">
+                    <label>SMTP 账号</label>
+                    <input class="input" type="text" name="mail_user" value="{$settings.mail_user|default=''}" placeholder="通常是完整邮箱地址" autocomplete="off">
+                </div>
+                <div class="form-row">
+                    <label>SMTP 密码 / 授权码 <span class="tip">留空表示不修改已保存的密码</span></label>
+                    <input class="input" type="password" name="mail_pass" value="" placeholder="{if $settings.mail_pass}已设置，留空不修改{else}邮箱授权码（不是登录密码）{/if}" autocomplete="new-password">
+                </div>
+            </div>
+            <div class="two-col">
+                <div class="form-row">
+                    <label>发件邮箱 <span class="tip">一般与 SMTP 账号一致</span></label>
+                    <input class="input" type="text" name="mail_from" value="{$settings.mail_from|default=''}" placeholder="no-reply@example.com">
+                </div>
+                <div class="form-row">
+                    <label>发件人名称</label>
+                    <input class="input" type="text" name="mail_from_name" value="{$settings.mail_from_name|default=''}" placeholder="探索者笔记">
+                </div>
+            </div>
+            <div class="form-row">
+                <label>发送测试邮件 <span class="tip">先确认能发出去，再开启上面的开关</span></label>
+                <div style="display:flex;gap:8px;">
+                    <input class="input" type="email" id="mail-test-to" placeholder="收件邮箱，例如你的 QQ 邮箱" style="flex:1;">
+                    <button class="btn btn-ghost" type="button" id="mail-test-btn" style="flex:none;">发送测试</button>
+                </div>
+                <p class="tip" id="mail-test-msg" style="margin:8px 0 0;"></p>
+            </div>
+            <div class="form-actions">
+                <button class="btn btn-primary" type="submit">保存邮件配置</button>
+            </div>
+        </form>
+    </div>
+</div>
+
+<div class="panel">
+    <div class="panel-head">邮件模板（批量发送前配置）</div>
+    <div class="panel-body">
+        <p class="tip" style="margin:0 0 14px;">可用变量：<code>{'{site}'}</code> 站点名、<code>{'{nickname}'}</code> 昵称、<code>{'{username}'}</code> 用户名、<code>{'{email}'}</code> 邮箱、<code>{'{link}'}</code> 链接（重置 / 激活地址）、<code>{'{expires}'}</code> 链接有效期、<code>{'{date}'}</code> 发送时间。正文支持 <code>[文字](链接)</code> 和空行分段。</p>
+        <form action="/admin/mail/tpl/save" method="post" id="tpl-form">
+            {:csrf_field()}
+            <div class="form-row">
+                <label>重置链接有效期 <span class="tip">密码重置邮件里的链接多久后失效（分钟），批量发送时以此为准</span></label>
+                <input class="input" type="number" name="mail_reset_ttl" min="5" max="1440" value="{$settings.mail_reset_ttl|default='30'}" style="max-width:180px;">
+            </div>
+
+            <div class="tpl-tabs" id="tpl-tabs">
+                {foreach $scenes as $k => $label}
+                <button type="button" class="tpl-tab{if $k == 'reset'} is-on{/if}" data-tpl-tab="{$k}">{$label}</button>
+                {/foreach}
+            </div>
+
+            {foreach $scenes as $k => $label}
+            <div class="tpl-pane" data-tpl-pane="{$k}" {if $k != 'reset'}hidden{/if}>
+                <div class="form-row">
+                    <label>邮件主题</label>
+                    <input class="input" type="text" name="tpl_{$k}_subject" value="{:htmlspecialchars((string) $tpls[$k]['subject'], ENT_QUOTES)}" data-tpl-subject="{$k}">
+                </div>
+                <div class="form-row">
+                    <label>邮件正文 <span class="tip">纯文本模板，用空行分段</span></label>
+                    <textarea class="textarea" name="tpl_{$k}_body" rows="12" style="min-height:230px;font-family:ui-monospace,Menlo,Consolas,monospace;font-size:13px;line-height:1.8;" data-tpl-body="{$k}">{:htmlspecialchars((string) $tpls[$k]['body'], ENT_NOQUOTES)}</textarea>
+                </div>
+            </div>
+            {/foreach}
+
+            <div class="form-actions">
+                <button class="btn btn-primary" type="submit">保存模板</button>
+            </div>
+        </form>
+    </div>
+</div>
+
+<div class="panel">
+    <div class="panel-head">一键批量发送</div>
+    <div class="panel-body">
+        <div class="two-col">
+            <div class="form-row">
+                <label>发信场景</label>
+                <select class="input" id="bt-scene">
+                    {foreach $scenes as $k => $label}
+                    <option value="{$k}">{$label}</option>
+                    {/foreach}
+                </select>
+            </div>
+            <div class="form-row">
+                <label>收件人范围</label>
+                <select class="input" id="bt-verified">
+                    <option value="all">全部有邮箱的用户（{$stats.all}）</option>
+                    <option value="verified">仅已激活邮箱（{$stats.verified}）</option>
+                    <option value="unverified">仅未激活邮箱（{$stats.unverified}）</option>
+                </select>
+            </div>
+        </div>
+        <div class="two-col">
+            <div class="form-row">
+                <label>限定角色</label>
+                <select class="input" id="bt-role">
+                    <option value="0">全部角色</option>
+                    {foreach $roles as $r}
+                    <option value="{$r.id}">{$r.name}</option>
+                    {/foreach}
+                </select>
+            </div>
+            <div class="form-row">
+                <label>重置链接有效期（分钟）<span class="tip" style="display:block;font-weight:400;margin-top:2px;">仅「密码重置」场景生效，默认取上方配置</span></label>
+                <input class="input" type="number" id="bt-ttl" min="5" max="1440" value="{$settings.mail_reset_ttl|default='30'}">
+            </div>
+        </div>
+
+        <p class="tip" style="margin:0 0 12px;">发送内容取上方的模板（发送前请先在模板区保存）。任务按每批 10 封依次发出，页面不要关闭。</p>
+
+        <div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap;">
+            <button class="btn btn-primary" type="button" id="bt-start">开始批量发送</button>
+            <button class="btn btn-ghost" type="button" id="bt-stop" hidden>停止</button>
+            <span class="tip" id="bt-state"></span>
+        </div>
+
+        <div id="bt-progress" hidden style="margin-top:14px;">
+            <div style="height:8px;background:#eef0f3;border-radius:4px;overflow:hidden;">
+                <div id="bt-bar" style="height:100%;width:0;background:#2271b1;transition:width .25s;"></div>
+            </div>
+            <p class="tip" id="bt-count" style="margin:8px 0 0;"></p>
+        </div>
+        <pre id="bt-log" hidden style="margin:12px 0 0;padding:12px;background:#f6f7f7;border:1px solid #e5e7eb;border-radius:6px;font-size:12.5px;line-height:1.8;max-height:220px;overflow:auto;"></pre>
+    </div>
+</div>
+{/block}
+
+{block name="script"}
+<style>
+.tpl-tabs { display: flex; gap: 6px; margin: 4px 0 14px; flex-wrap: wrap; }
+.tpl-tab { border: 1px solid #dcdcde; background: #fff; color: #3c434a; border-radius: 4px; padding: 7px 14px; font-size: 13px; cursor: pointer; }
+.tpl-tab:hover { border-color: #2271b1; color: #2271b1; }
+.tpl-tab.is-on { background: #2271b1; border-color: #2271b1; color: #fff; }
+</style>
+<script>
+(function () {
+    var tokenEl = document.querySelector('input[name="_token"]');
+
+    // 模板切换
+    document.querySelectorAll('[data-tpl-tab]').forEach(function (b) {
+        b.addEventListener('click', function () {
+            var key = b.getAttribute('data-tpl-tab');
+            document.querySelectorAll('[data-tpl-tab]').forEach(function (x) { x.classList.toggle('is-on', x === b); });
+            document.querySelectorAll('[data-tpl-pane]').forEach(function (p) { p.hidden = p.getAttribute('data-tpl-pane') !== key; });
+        });
+    });
+
+    // 测试发信
+    var testBtn = document.getElementById('mail-test-btn');
+    if (testBtn) {
+        testBtn.addEventListener('click', function () {
+            var to = (document.getElementById('mail-test-to').value || '').trim();
+            var msg = document.getElementById('mail-test-msg');
+            if (!to) { msg.style.color = '#d63638'; msg.textContent = '请先填写收件邮箱'; return; }
+            testBtn.disabled = true;
+            msg.style.color = '#646970';
+            msg.textContent = '正在发送…';
+            var fd = new FormData();
+            fd.append('to', to);
+            if (tokenEl) fd.append('_token', tokenEl.value);
+            fetch('/admin/mail/test', { method: 'POST', body: fd, credentials: 'same-origin' })
+                .then(function (r) { return r.json(); })
+                .then(function (res) {
+                    msg.style.color = res.code === 0 ? '#00a32a' : '#d63638';
+                    msg.textContent = res.msg || '未知结果';
+                })
+                .catch(function () { msg.style.color = '#d63638'; msg.textContent = '请求失败，请重试'; })
+                .finally(function () { testBtn.disabled = false; });
+        });
+    }
+
+    // 批量发送
+    var startBtn = document.getElementById('bt-start');
+    var stopBtn  = document.getElementById('bt-stop');
+    if (!startBtn) return;
+
+    var running = false;
+    var offset = 0;
+    var sent = 0;
+    var failed = 0;
+    var total = 0;
+    var logEl = document.getElementById('bt-log');
+    var bar = document.getElementById('bt-bar');
+    var countEl = document.getElementById('bt-count');
+    var stateEl = document.getElementById('bt-state');
+
+    function tplValue(attr, scene) {
+        var el = document.querySelector('[' + attr + '="' + scene + '"]');
+        return el ? el.value : '';
+    }
+
+    function log(line) {
+        logEl.hidden = false;
+        logEl.textContent += line + '\n';
+        logEl.scrollTop = logEl.scrollHeight;
+    }
+
+    function step() {
+        if (!running) return;
+        var scene = document.getElementById('bt-scene').value;
+        var fd = new FormData();
+        if (tokenEl) fd.append('_token', tokenEl.value);
+        fd.append('scene', scene);
+        fd.append('role_id', document.getElementById('bt-role').value);
+        fd.append('verified', document.getElementById('bt-verified').value);
+        fd.append('ttl', document.getElementById('bt-ttl').value);
+        fd.append('offset', String(offset));
+        fd.append('limit', '10');
+        fd.append('subject', tplValue('data-tpl-subject', scene));
+        fd.append('body', tplValue('data-tpl-body', scene));
+
+        fetch('/admin/mail/batch', { method: 'POST', body: fd, credentials: 'same-origin' })
+            .then(function (r) { return r.json(); })
+            .then(function (res) {
+                if (res.code !== 0) {
+                    stateEl.style.color = '#d63638';
+                    stateEl.textContent = res.msg || '发送失败';
+                    log('✗ ' + (res.msg || '发送失败'));
+                    stop();
+                    return;
+                }
+                total = res.total;
+                offset = res.done;
+                sent += res.sent;
+                failed += res.failed;
+                var pct = total > 0 ? Math.round(offset / total * 100) : 0;
+                bar.style.width = pct + '%';
+                countEl.textContent = '进度 ' + offset + ' / ' + total + '（成功 ' + sent + '，失败 ' + failed + '）';
+                if (res.sent || res.failed) {
+                    log('批次：成功 ' + res.sent + '，失败 ' + res.failed + (res.errors && res.errors.length ? '（' + res.errors.join('、') + '）' : ''));
+                }
+                if (res.end) {
+                    stateEl.style.color = failed ? '#d63638' : '#00a32a';
+                    stateEl.textContent = '发送完成：成功 ' + sent + ' 封' + (failed ? '，失败 ' + failed + ' 封' : '');
+                    log('== 完成 ==');
+                    stop();
+                    return;
+                }
+                setTimeout(step, 350);
+            })
+            .catch(function () {
+                stateEl.style.color = '#d63638';
+                stateEl.textContent = '网络错误，已停止';
+                stop();
+            });
+    }
+
+    function stop() {
+        running = false;
+        startBtn.disabled = false;
+        startBtn.textContent = '开始批量发送';
+        stopBtn.hidden = true;
+    }
+
+    startBtn.addEventListener('click', function () {
+        if (!confirm('确认按当前场景和模板开始批量发送？')) return;
+        running = true;
+        offset = 0; sent = 0; failed = 0; total = 0;
+        logEl.textContent = '';
+        logEl.hidden = true;
+        document.getElementById('bt-progress').hidden = false;
+        bar.style.width = '0';
+        countEl.textContent = '准备中…';
+        stateEl.style.color = '#646970';
+        stateEl.textContent = '正在发送…';
+        startBtn.disabled = true;
+        startBtn.textContent = '发送中…';
+        stopBtn.hidden = false;
+        step();
+    });
+
+    stopBtn.addEventListener('click', function () {
+        running = false;
+        stateEl.style.color = '#646970';
+        stateEl.textContent = '已手动停止（成功 ' + sent + '，失败 ' + failed + '）';
+        stop();
+    });
+})();
+</script>
+{/block}

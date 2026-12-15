@@ -720,6 +720,12 @@ class Forum extends BaseController
                 }
                 Db::name('topics')->where('id', $id)->update(['status' => 0]);
                 Db::name('replies')->where('topic_id', $id)->update(['status' => 0]);
+                // 通知主题作者（自己删自己的不发）
+                notification_add((int) $topic['user_id'], (int) $me['id'], 'deleted', [
+                    'topic_id' => $id,
+                    'excerpt'  => '你的主题《' . mb_substr((string) $topic['title'], 0, 40) . '》' . ($isOwner ? '已删除' : '被管理员删除'),
+                    'url'      => '/bbs/d/' . $id,
+                ]);
                 return json(['code' => 0, 'redirect' => '/bbs', 'msg' => '主题已删除']);
         }
 
@@ -799,6 +805,12 @@ class Forum extends BaseController
                     $this->recountUserReplies((int) $row['user_id'], -1);
                 }
                 $this->recountTopic($topicId);
+                notification_add((int) $row['user_id'], (int) $me['id'], 'deleted', [
+                    'topic_id' => $topicId,
+                    'reply_id' => $id,
+                    'excerpt'  => '你在主题里的回复' . ($isOwner ? '已删除' : '被管理员删除'),
+                    'url'      => '/bbs/d/' . $topicId,
+                ]);
                 return json(['code' => 0, 'redirect' => '/bbs/d/' . $topicId, 'msg' => '回复已删除']);
         }
 

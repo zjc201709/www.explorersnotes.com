@@ -602,8 +602,16 @@ class Admin extends BaseController
     public function topicDelete()
     {
         $id = (int) $this->request->post('id');
+        $topic = Db::name('topics')->field('id,user_id,title')->where('id', $id)->find();
         Db::name('topics')->where('id', $id)->delete();
         Db::name('replies')->where('topic_id', $id)->delete();
+        if ($topic) {
+            notification_add((int) $topic['user_id'], 0, 'deleted', [
+                'topic_id' => $id,
+                'excerpt'  => '你的主题《' . mb_substr((string) $topic['title'], 0, 40) . '》已被管理员删除',
+                'url'      => '/bbs',
+            ]);
+        }
 
         return redirect('/admin/topics')->with('success', '已删除');
     }
@@ -716,6 +724,19 @@ class Admin extends BaseController
             'handled_at' => date('Y-m-d H:i:s'),
         ]);
 
+        // 通知举报人处理结果
+        if ((int) $row['reporter_id'] > 0) {
+            $labels = ['topic' => '主题', 'reply' => '回复', 'article' => '文章', 'comment' => '评论'];
+            $label = $labels[(string) $row['target_type']] ?? '内容';
+            $result = $act === 'ignore'
+                ? '经核查未发现明显违规，暂不处理'
+                : ($hide ? '已核实并删除 / 隐藏该' . $label : '已核实并处理');
+            notification_add((int) $row['reporter_id'], 0, 'report', [
+                'excerpt' => '你举报的' . $label . '：' . $result,
+                'url'     => '/bbs',
+            ]);
+        }
+
         return redirect(back_url())->with('success', $act === 'ignore' ? '已忽略该举报' : '举报已处理');
     }
 
@@ -723,20 +744,47 @@ class Admin extends BaseController
     private function hideReportedContent(string $type, int $id): void
     {
         if ($type === 'topic') {
+            $row = Db::name('topics')->field('user_id,title')->where('id', $id)->find();
             Db::name('topics')->where('id', $id)->update(['status' => 0]);
+            if ($row) {
+                notification_add((int) $row['user_id'], 0, 'deleted', [
+                    'topic_id' => $id,
+                    'excerpt'  => '你的主题《' . mb_substr((string) $row['title'], 0, 40) . '》因违规已被隐藏',
+                    'url'      => '/bbs',
+                ]);
+            }
         } elseif ($type === 'reply') {
             $row = Db::name('replies')->where('id', $id)->find();
             if ($row) {
                 Db::name('replies')->where('id', $id)->update(['status' => 0]);
                 $this->adminRecountTopic((int) $row['topic_id']);
+                notification_add((int) $row['user_id'], 0, 'deleted', [
+                    'topic_id' => (int) $row['topic_id'],
+                    'reply_id' => $id,
+                    'excerpt'  => '你在主题里的一条回复因违规已被隐藏',
+                    'url'      => '/bbs/d/' . (int) $row['topic_id'],
+                ]);
             }
         } elseif ($type === 'article') {
+            $row = Db::name('articles')->field('user_id,title')->where('id', $id)->find();
             Db::name('articles')->where('id', $id)->where('status', '>', 0)->update(['status' => 0]);
+            if ($row) {
+                notification_add((int) $row['user_id'], 0, 'deleted', [
+                    'article_id' => $id,
+                    'excerpt'    => '你的文章《' . mb_substr((string) $row['title'], 0, 40) . '》因违规已被隐藏',
+                    'url'        => '/archives/' . $id,
+                ]);
+            }
         } elseif ($type === 'comment') {
             $row = Db::name('comments')->where('id', $id)->find();
             if ($row) {
                 Db::name('comments')->where('id', $id)->delete();
                 Db::name('articles')->where('id', $row['article_id'])->where('comments', '>', 0)->dec('comments')->update();
+                notification_add((int) $row['user_id'], 0, 'deleted', [
+                    'article_id' => (int) $row['article_id'],
+                    'excerpt'    => '你在文章下的一条评论因违规已被删除',
+                    'url'        => '/archives/' . (int) $row['article_id'] . '#comments',
+                ]);
             }
         }
     }
@@ -1100,6 +1148,34 @@ class Admin extends BaseController
             }
         }
 
+        // 邮件服务
+        $mailEnable = $this->request->post('mail_enable') ? '1' : '0';
+        $mailPort   = max(1, min(65535, (int) $this->request->post('mail_port', 465)));
+        $mailSecure = (string) $this->request->post('mail_secure', 'ssl');
+        $mailSecure = in_array($mailSecure, ['ssl', 'tls', 'none'], true) ? $mailSecure : 'ssl';
+        $mailPass   = (string) $this->request->post('mail_pass', '');
+        $mailFields = [
+            'mail_enable'    => $mailEnable,
+            'mail_host'      => trim((string) $this->request->post('mail_host', '')),
+            'mail_port'      => (string) $mailPort,
+            'mail_secure'    => $mailSecure,
+            'mail_user'      => trim((string) $this->request->post('mail_user', '')),
+            'mail_from'      => trim((string) $this->request->post('mail_from', '')),
+            'mail_from_name' => trim((string) $this->request->post('mail_from_name', '')),
+        ];
+        // 密码留空表示不修改
+        if ($mailPass !== '') {
+            $mailFields['mail_pass'] = $mailPass;
+        }
+        foreach ($mailFields as $f => $value) {
+            $exists = Db::name('settings')->where('name', $f)->find();
+            if ($exists) {
+                Db::name('settings')->where('name', $f)->update(['value' => $value]);
+            } else {
+                Db::name('settings')->insert(['name' => $f, 'value' => $value]);
+            }
+        }
+
         // 登录失败次数限制
         $enable  = $this->request->post('login_limit_enable') ? '1' : '0';
         $times   = max(1, min(50, (int) $this->request->post('login_limit_times', 5)));
@@ -1114,6 +1190,217 @@ class Admin extends BaseController
         }
 
         return redirect('/admin/settings')->with('success', '设置已保存');
+    }
+
+    /** 邮件设置（系统 → 邮件设置） */
+    public function mail()
+    {
+        $rows = Db::name('settings')->select()->toArray();
+        $map = [];
+        foreach ($rows as $s) {
+            $map[$s['name']] = $s['value'];
+        }
+
+        $tpls = [];
+        foreach (array_keys(mail_scenes()) as $scene) {
+            $tpls[$scene] = mail_scene_tpl($scene);
+        }
+
+        // 补齐默认键，避免视图首次进入时报未定义
+        $defaults = [
+            'mail_enable' => '0', 'mail_host' => '', 'mail_port' => '465',
+            'mail_secure' => 'ssl', 'mail_user' => '', 'mail_pass' => '',
+            'mail_from' => '', 'mail_from_name' => '', 'mail_reset_ttl' => '30',
+        ];
+        foreach ($defaults as $k => $v) {
+            $map[$k] = $map[$k] ?? $v;
+        }
+
+        $base = Db::name('users')->where('status', 1)->where('email', '<>', '');
+        $stats = [
+            'all'        => (int) (clone $base)->count(),
+            'verified'   => (int) (clone $base)->where('email_verified', 1)->count(),
+            'unverified' => (int) (clone $base)->where('email_verified', 0)->count(),
+        ];
+
+        $roles = [];
+        try {
+            $roles = Db::name('roles')->field('id,name')->order('id asc')->select()->toArray();
+        } catch (\Throwable $e) {
+            $roles = [];
+        }
+
+        return view('admin/mail', [
+            'settings' => $map,
+            'tpls'     => $tpls,
+            'scenes'   => mail_scenes(),
+            'stats'    => $stats,
+            'roles'    => $roles,
+            'mailOn'   => mail_enabled(),
+            'menu'     => 'mail',
+        ]);
+    }
+
+    /** 保存 SMTP 配置 */
+    public function mailSave()
+    {
+        $pass = (string) $this->request->post('mail_pass', '');
+        $secure = (string) $this->request->post('mail_secure', 'ssl');
+        $map = [
+            'mail_enable'    => $this->request->post('mail_enable') ? '1' : '0',
+            'mail_host'      => trim((string) $this->request->post('mail_host', '')),
+            'mail_port'      => (string) max(1, min(65535, (int) $this->request->post('mail_port', 465))),
+            'mail_secure'    => in_array($secure, ['ssl', 'tls', 'none'], true) ? $secure : 'ssl',
+            'mail_user'      => trim((string) $this->request->post('mail_user', '')),
+            'mail_from'      => trim((string) $this->request->post('mail_from', '')),
+            'mail_from_name' => trim((string) $this->request->post('mail_from_name', '')),
+        ];
+        if ($pass !== '') {
+            $map['mail_pass'] = $pass;
+        }
+        $this->saveSettings($map);
+
+        return redirect('/admin/mail')->with('success', '邮件配置已保存');
+    }
+
+    /** 保存邮件模板与重置链接有效期 */
+    public function mailTplSave()
+    {
+        $map = [
+            'mail_reset_ttl' => (string) max(5, min(1440, (int) $this->request->post('mail_reset_ttl', 30))),
+        ];
+        foreach (array_keys(mail_scenes()) as $scene) {
+            $map['mail_tpl_' . $scene . '_subject'] = trim((string) $this->request->post('tpl_' . $scene . '_subject', ''));
+            $map['mail_tpl_' . $scene . '_body']    = (string) $this->request->post('tpl_' . $scene . '_body', '');
+        }
+        $this->saveSettings($map);
+
+        return redirect('/admin/mail')->with('success', '模板与有效期已保存');
+    }
+
+    /** 批量发信（前端分批发，一次一批） */
+    public function mailBatch()
+    {
+        $scene = (string) $this->request->post('scene', 'reset');
+        if (!isset(mail_scenes()[$scene])) {
+            return json(['code' => 1, 'msg' => '场景不正确']);
+        }
+        if (!mail_enabled()) {
+            return json(['code' => 1, 'msg' => '邮件功能未开启，或 SMTP 配置不完整']);
+        }
+
+        $offset   = max(0, (int) $this->request->post('offset', 0));
+        $limit    = max(1, min(30, (int) $this->request->post('limit', 10)));
+        $roleId   = (int) $this->request->post('role_id', 0);
+        $verified = (string) $this->request->post('verified', 'all');
+        $ttl      = max(5, min(1440, (int) $this->request->post('ttl', (int) setting('mail_reset_ttl', 30))));
+
+        $subjectTpl = (string) $this->request->post('subject', '');
+        $bodyTpl    = (string) $this->request->post('body', '');
+        if ($subjectTpl === '') {
+            $subjectTpl = mail_scene_tpl($scene)['subject'];
+        }
+        if ($bodyTpl === '') {
+            $bodyTpl = mail_scene_tpl($scene)['body'];
+        }
+
+        $build = function () use ($roleId, $verified) {
+            $q = Db::name('users')->where('status', 1)->where('email', '<>', '');
+            if ($roleId > 0) {
+                $q->where('role_id', $roleId);
+            }
+            if ($verified === 'verified') {
+                $q->where('email_verified', 1);
+            } elseif ($verified === 'unverified') {
+                $q->where('email_verified', 0);
+            }
+            return $q;
+        };
+
+        $total = (int) $build()->count();
+        $users = $build()->field('id,username,nickname,email,email_verified,verify_token')
+            ->order('id asc')->limit($offset, $limit)->select()->toArray();
+
+        $sent = 0;
+        $failed = 0;
+        $errors = [];
+
+        foreach ($users as $u) {
+            $nick = (string) ($u['nickname'] ?: $u['username']);
+            $link = '';
+            $expiresText = '';
+
+            if ($scene === 'reset') {
+                [$token, $exp] = issue_reset_token((int) $u['id'], $ttl);
+                $link = reset_link($token);
+                $expiresText = date('Y-m-d H:i', strtotime($exp));
+            } elseif ($scene === 'activate') {
+                $token = (string) ($u['verify_token'] ?? '');
+                if ($token === '') {
+                    $token = bin2hex(random_bytes(20));
+                    Db::name('users')->where('id', $u['id'])->update([
+                        'verify_token'   => $token,
+                        'verify_sent_at' => date('Y-m-d H:i:s'),
+                    ]);
+                }
+                $link = site_base() . '/verify/' . $token;
+                $expiresText = '长期有效，点击即完成激活';
+            }
+
+            $vars = [
+                'site'     => (string) setting('site_name', '探索者笔记'),
+                'nickname' => $nick,
+                'username' => (string) $u['username'],
+                'email'    => (string) $u['email'],
+                'link'     => $link,
+                'expires'  => $expiresText,
+            ];
+
+            $subject = mail_render($subjectTpl, $vars);
+            $html = mail_html($subject, mail_body_to_html(mail_render($bodyTpl, $vars)));
+
+            if (send_mail((string) $u['email'], $subject, $html)) {
+                $sent++;
+            } else {
+                $failed++;
+                if (count($errors) < 6) {
+                    $errors[] = (string) $u['email'];
+                }
+            }
+        }
+
+        $done = $offset + count($users);
+
+        return json([
+            'code'   => 0,
+            'total'  => $total,
+            'done'   => $done,
+            'sent'   => $sent,
+            'failed' => $failed,
+            'errors' => $errors,
+            'end'    => $done >= $total || count($users) === 0,
+        ]);
+    }
+
+    /** 保存一组 settings（写入或更新） */
+    private function saveSettings(array $map): void
+    {
+        foreach ($map as $name => $value) {
+            $exists = Db::name('settings')->where('name', $name)->find();
+            if ($exists) {
+                Db::name('settings')->where('name', $name)->update(['value' => $value]);
+            } else {
+                Db::name('settings')->insert(['name' => $name, 'value' => $value]);
+            }
+        }
+    }
+
+    /** 发送测试邮件 */
+    public function mailTest()
+    {
+        $to = trim((string) $this->request->post('to', ''));
+        [$ok, $msg] = mail_test($to);
+        return json(['code' => $ok ? 0 : 1, 'msg' => $msg]);
     }
 
     /** 小工具（WordPress 风格拖拽布局：侧栏 / 页脚） */

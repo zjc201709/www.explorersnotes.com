@@ -48,7 +48,13 @@ $ddl = [
         `posts` {$int},
         `replies` {$int},
         `created_at` VARCHAR(25) NOT NULL DEFAULT '',
-        `last_active_at` VARCHAR(25) NOT NULL DEFAULT ''
+        `last_active_at` VARCHAR(25) NOT NULL DEFAULT '',
+        `email_verified` TINYINT NOT NULL DEFAULT 0,
+        `verify_token` VARCHAR(64) NOT NULL DEFAULT '',
+        `verify_sent_at` VARCHAR(25) NOT NULL DEFAULT '',
+        `reset_token` VARCHAR(64) NOT NULL DEFAULT '',
+        `reset_expires` VARCHAR(25) NOT NULL DEFAULT '',
+        `notify_prefs` TEXT NULL
     ){$opt}",
     'categories' => "CREATE TABLE IF NOT EXISTS `categories` (
         `id` {$pk},

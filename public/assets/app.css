@@ -3563,8 +3563,230 @@ html[data-theme="dark"] .tb-btn { background: #1b2229; border-color: #2b333c; co
 .logout-mini .ico { width: 16px; height: 16px; }
 @media (max-width: 1000px) { .head-user span { display: none; } }
 
+/* 消息中心：系统通知图标 */
+.notify-sys { width: 36px; height: 36px; border-radius: 50%; display: flex; align-items: center; justify-content: center; background: #eef2f8; color: #4d698e; flex: none; }
+.notify-sys .ico { width: 18px; height: 18px; }
+html[data-theme="dark"] .notify-sys { background: #25303b; color: #9db4d0; }
+
+/* 用户中心：通知设置 */
+.nt-table { border: 1px solid var(--line); border-radius: 5px; overflow: hidden; }
+.nt-head,
+.nt-row { display: grid; grid-template-columns: minmax(0, 1fr) 72px 72px; align-items: center; }
+.nt-head { background: #f7f8fa; font-size: 12px; color: #8b949e; padding: 7px 10px; }
+.nt-head span:not(:first-child),
+.nt-cell { text-align: center; }
+.nt-row { padding: 9px 10px; border-top: 1px solid var(--line); font-size: 13px; }
+.nt-row:hover { background: #fafbfc; }
+.nt-label { color: var(--text); }
+.nt-cell { display: flex; justify-content: center; }
+.nt-cell input { width: 15px; height: 15px; cursor: pointer; }
+html[data-theme="dark"] .nt-head { background: #232a31; color: #8b949e; }
+html[data-theme="dark"] .nt-row { border-top-color: var(--line); }
+html[data-theme="dark"] .nt-row:hover { background: #212830; }
+
 /* 标签图标：FontAwesome（Flarum 同款）与内置 SVG 共存 */
 .fa-tag-ico { font-size: 16px; line-height: 1; }
 .fnav .fa-tag-ico { font-size: 16px; }
 .tag-card .ico .fa-tag-ico { font-size: 22px; }
 .tg-item .ic .fa-tag-ico, .tg-child .ic .fa-tag-ico { font-size: 16px; }
+
+/* ==========================================================================
+   夜间模式（前台）
+   ========================================================================== */
+/* 顶栏切换按钮 */
+.f-theme {
+    background: none;
+    border: 0;
+    padding: 0 4px;
+    margin: 0;
+    font-size: 15px;
+    line-height: 1;
+    color: inherit;
+    cursor: pointer;
+    opacity: .78;
+    transition: opacity .15s, transform .2s;
+}
+.f-theme:hover { opacity: 1; }
+.header-actions .f-theme { color: #6b7280; }
+
+html[data-theme="dark"] {
+    color-scheme: dark;
+    --text: #c9d1d9;
+    --heading: #e6edf3;
+    --sub: #8b949e;
+    --muted: #7f8b98;
+    --bg: #14181c;
+    --card: #1c2228;
+    --border: #242c34;
+    --line: #242c34;
+    --f-text: #dfe6ee;
+    --f-muted: #94a1af;
+    --f-muted-light: #8593a1;
+    --f-control: #242c34;
+    --f-control-shaded: #2c353f;
+    --f-link: #86acd9;
+    --f-primary: #4d6d94;
+    --f-primary-dark: #5a7da6;
+    --shadow: 0 1px 2px rgba(0, 0, 0, .5);
+}
+
+html[data-theme="dark"] body { background: var(--bg); color: var(--text); }
+html[data-theme="dark"] a { color: var(--text); }
+html[data-theme="dark"] h1, html[data-theme="dark"] h2,
+html[data-theme="dark"] h3, html[data-theme="dark"] h4,
+html[data-theme="dark"] h5, html[data-theme="dark"] h6 { color: var(--heading); }
+html[data-theme="dark"] hr { border-color: var(--border); }
+
+/* 顶栏 */
+html[data-theme="dark"] .site-header,
+html[data-theme="dark"] .forum-header { background: #1a2027; border-bottom: 1px solid #242c34; }
+html[data-theme="dark"] .logo, html[data-theme="dark"] .f-logo { color: #e6edf3; }
+html[data-theme="dark"] .nav a { color: #b7c2ce; }
+html[data-theme="dark"] .nav a.is-active,
+html[data-theme="dark"] .nav a:hover { color: #e6edf3; background: #252d36; }
+html[data-theme="dark"] .search-mini { background: #232b33; border-color: #2b343d; }
+html[data-theme="dark"] .search-mini input { color: var(--text); }
+html[data-theme="dark"] .header-actions .f-theme { color: #b7c2ce; }
+html[data-theme="dark"] .logout-mini button { background: #232b33; border-color: #2b343d; color: #94a1af; }
+html[data-theme="dark"] .logout-mini button:hover { background: #35262a; border-color: #5c3a3f; color: #ef7d82; }
+html[data-theme="dark"] .head-user { background: #232b33; border-color: #2b343d; color: var(--text); }
+
+/* 通用容器 */
+html[data-theme="dark"] .article,
+html[data-theme="dark"] .card,
+html[data-theme="dark"] .post-list,
+html[data-theme="dark"] .topic-list,
+html[data-theme="dark"] .panel,
+html[data-theme="dark"] .tabs-card,
+html[data-theme="dark"] .comments,
+html[data-theme="dark"] .simple-list,
+html[data-theme="dark"] .auth-card,
+html[data-theme="dark"] .form-card,
+html[data-theme="dark"] .profile-hero,
+html[data-theme="dark"] .author-card,
+html[data-theme="dark"] .hero,
+html[data-theme="dark"] .notice,
+html[data-theme="dark"] .modal-card,
+html[data-theme="dark"] .user-menu .dropdown,
+html[data-theme="dark"] .ss-menu,
+html[data-theme="dark"] .flash,
+html[data-theme="dark"] .search-tip,
+html[data-theme="dark"] .stat-grid .cell { background: var(--card); border-color: var(--border); color: var(--text); }
+
+html[data-theme="dark"] .card-title,
+html[data-theme="dark"] .panel-head { border-color: var(--border); color: var(--heading); }
+html[data-theme="dark"] .cat-list li { border-bottom-color: #232b33; }
+html[data-theme="dark"] .cat-list small { color: var(--sub); }
+
+/* 论坛头部公告 */
+html[data-theme="dark"] .forum-hero,
+html[data-theme="dark"] .forum-hero.notice-bar { background: linear-gradient(180deg, #1d242c 0%, #191f26 100%); color: var(--f-muted); }
+html[data-theme="dark"] .forum-hero h1,
+html[data-theme="dark"] .forum-hero.notice-bar .notice-title { color: #b8cbe2; }
+html[data-theme="dark"] .forum-hero p,
+html[data-theme="dark"] .forum-hero.notice-bar .notice-body { color: var(--f-muted); }
+html[data-theme="dark"] .forum-hero .accent { color: #ef7d82; }
+html[data-theme="dark"] .notice-body.notice-rich h1,
+html[data-theme="dark"] .notice-body.notice-rich h2,
+html[data-theme="dark"] .notice-body.notice-rich h3 { color: #b8cbe2; }
+html[data-theme="dark"] .notice-x { color: #9fb0c2; }
+html[data-theme="dark"] .notice-x:hover { background: rgba(255, 255, 255, .07); color: #e6edf3; }
+
+/* 论坛列表与工具栏 */
+html[data-theme="dark"] .topic-row { border-color: var(--border); }
+html[data-theme="dark"] .topic-row:hover { background: #212932; }
+html[data-theme="dark"] .topic-row.is-pinned { background: rgba(77, 109, 148, .16); }
+html[data-theme="dark"] .topic-row .title { color: var(--f-text); }
+html[data-theme="dark"] .pin-group { background: transparent; }
+html[data-theme="dark"] .ss-btn { background: #232b33; border-color: #2b343d; color: #d5dee8; }
+html[data-theme="dark"] .ss-btn:hover { border-color: #3b4753; }
+html[data-theme="dark"] .ss-menu a { color: #cdd7e2; }
+html[data-theme="dark"] .ss-menu a:hover { background: #26303a; }
+html[data-theme="dark"] .ss-menu a.is-active { background: #2b3641; color: #fff; }
+html[data-theme="dark"] .tb-btn { background: #232b33; border-color: #2b343d; color: #b3c0cd; }
+html[data-theme="dark"] .tb-btn:hover { background: #2a333d; border-color: #3b4753; color: #e6edf3; }
+html[data-theme="dark"] .tb-btn.has-dot { background: #21314a; border-color: #2f4a6b; color: #8fb4e6; }
+html[data-theme="dark"] .fnav .sep { background: #262e37; }
+html[data-theme="dark"] .load-more .lm-btn { background: #232b33; border-color: #2b343d; color: #cdd7e2; }
+html[data-theme="dark"] .empty { color: var(--sub); }
+
+/* 标签宫格 */
+html[data-theme="dark"] .tag-card { background: var(--card); border-color: var(--border); }
+html[data-theme="dark"] .tag-card:hover { background: #222a33; }
+
+/* 文章列表与正文 */
+html[data-theme="dark"] .post-card { border-bottom-color: var(--border); }
+html[data-theme="dark"] .post-card:hover { background: #212932; }
+html[data-theme="dark"] .post-card .thumb { background: #262e37; }
+html[data-theme="dark"] .post-card .thumb .ph { color: #6f7d8b; }
+html[data-theme="dark"] .post-item,
+html[data-theme="dark"] .post-list .item { border-bottom-color: var(--border); }
+html[data-theme="dark"] .post-item:hover { background: #212932; }
+html[data-theme="dark"] .chip { background: #232b33; color: #b9c5d1; border-color: #2b343d; }
+html[data-theme="dark"] .prose { color: #c3ccd6; }
+html[data-theme="dark"] .prose blockquote { background: #212932; border-left-color: #3c4a59; color: #b0bcc8; }
+html[data-theme="dark"] .prose code,
+html[data-theme="dark"] .prose pre { background: #20272f; color: #d7e0ea; border-color: #2b343d; }
+html[data-theme="dark"] .prose img { opacity: .95; }
+html[data-theme="dark"] .tool-btn { background: #232b33; border-color: #2b343d; color: #b3c0cd; }
+html[data-theme="dark"] .tool-btn:hover { background: #2a333d; color: #e6edf3; }
+html[data-theme="dark"] .post-nav a { background: #212932; border-color: var(--border); color: #b9c5d1; }
+html[data-theme="dark"] .pager .pg { background: #232b33; border-color: #2b343d; color: #b9c5d1; }
+html[data-theme="dark"] .pager .pg.is-active { background: var(--primary); border-color: var(--primary); color: #fff; }
+
+/* 评论 / 帖子回复 */
+html[data-theme="dark"] .comment,
+html[data-theme="dark"] .reply { border-color: var(--border); }
+html[data-theme="dark"] .comment .children,
+html[data-theme="dark"] .reply.is-child { border-left-color: #2b343d; }
+html[data-theme="dark"] .r-quote { background: #212932; border-color: #2b343d; color: #a9b6c3; }
+html[data-theme="dark"] .reply-editor,
+html[data-theme="dark"] .comment-form textarea,
+html[data-theme="dark"] .form-textarea { background: #1f262e; border-color: #2b343d; color: var(--text); }
+html[data-theme="dark"] .head-report { background: #232b33; border-color: #2b343d; color: #a9b6c3; }
+html[data-theme="dark"] .head-report:hover { background: #2a333d; color: #e6edf3; }
+html[data-theme="dark"] .badge-admin { background: #2b3641; color: #a9c4e6; }
+
+/* 表单与弹窗 */
+html[data-theme="dark"] .btn,
+html[data-theme="dark"] .btn-ghost { background: #232b33; border-color: #2b343d; color: var(--text); }
+html[data-theme="dark"] .btn-ghost:hover { background: #2a333d; border-color: #3b4753; }
+html[data-theme="dark"] input, html[data-theme="dark"] textarea,
+html[data-theme="dark"] select { background: #1f262e; border-color: #2b343d; color: var(--text); }
+html[data-theme="dark"] input::placeholder,
+html[data-theme="dark"] textarea::placeholder { color: #6f7d8b; }
+html[data-theme="dark"] .form-row .input,
+html[data-theme="dark"] .form-row input[type=text],
+html[data-theme="dark"] .form-row input[type=password],
+html[data-theme="dark"] .form-row input[type=email],
+html[data-theme="dark"] .form-row input[type=search],
+html[data-theme="dark"] .form-row select,
+html[data-theme="dark"] .form-row textarea { background: #1f262e; border-color: #2b343d; color: var(--text); }
+html[data-theme="dark"] .modal-field input { background: #1f262e; border-color: #2b343d; color: var(--text); }
+html[data-theme="dark"] .modal-mask { background: rgba(0, 0, 0, .6); }
+html[data-theme="dark"] .widget-search input { background: #1f262e; border-color: #2b343d; color: var(--text); }
+html[data-theme="dark"] .widget-tags .tag-item { background: #232b33; color: #b9c5d1; }
+
+/* 用户中心 */
+html[data-theme="dark"] .stat-grid .cell { background: var(--card); }
+html[data-theme="dark"] .auth-card,
+html[data-theme="dark"] .form-card { background: var(--card); }
+
+/* 页脚 */
+html[data-theme="dark"] .site-footer { background: #101418; border-top: 1px solid #20272e; color: #7f8b98; }
+html[data-theme="dark"] .site-footer a { color: #94a1af; }
+html[data-theme="dark"] .site-footer a:hover { color: #c9d1d9; }
+
+/* 富文本 / 发帖浮层 */
+html[data-theme="dark"] .rte,
+html[data-theme="dark"] .rte-toolbar,
+html[data-theme="dark"] .rte-body { background: var(--card); border-color: var(--border); color: var(--text); }
+html[data-theme="dark"] .rte-btn { background: #232b33; border-color: #2b343d; color: #c3ccd6; }
+html[data-theme="dark"] .rte-btn:hover { background: #2b3641; border-color: #3b4753; color: #e6edf3; }
+html[data-theme="dark"] .ui-modal,
+html[data-theme="dark"] .composer { background: var(--card); color: var(--text); }
+
+/* 图片在暗色下轻微压暗，避免刺眼 */
+html[data-theme="dark"] .prose img,
+html[data-theme="dark"] .reply img,
+html[data-theme="dark"] .comment img { filter: brightness(.92); }
