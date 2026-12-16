@@ -269,7 +269,8 @@ if (!function_exists('pwd_params')) {
     function pwd_params(): array
     {
         if (defined('PASSWORD_ARGON2ID')) {
-            return ['memory_cost' => 65536, 'time_cost' => 4, 'threads' => 2];
+            // threads 固定为 1：部分服务器的 libargon2 实现不允许多线程，会抛 ValueError
+            return ['memory_cost' => 65536, 'time_cost' => 4, 'threads' => 1];
         }
         return ['cost' => 12];
     }
@@ -315,7 +316,7 @@ if (!function_exists('pwd_params')) {
         return 'P2:' . $hash;
     }
 
-    /** 校验密码，兼容历史无 pepper 的 bcrypt / md5 数据 */
+    /** 校验密码，兼容历史无 pepper 的 bcrypt / md5 数据；底层不支持旧参数时兜底为 false */
     function pwd_verify(string $plain, string $hash): bool
     {
         $hash = (string) $hash;
@@ -323,22 +324,34 @@ if (!function_exists('pwd_params')) {
             return false;
         }
         if (strncmp($hash, 'P2:', 3) === 0) {
-            return password_verify(pwd_pepper() . $plain, substr($hash, 3));
+            try {
+                return password_verify(pwd_pepper() . $plain, substr($hash, 3));
+            } catch (\Throwable $e) {
+                return false;
+            }
         }
-        if (password_verify($plain, $hash)) {
-            return true;
+        try {
+            if (password_verify($plain, $hash)) {
+                return true;
+            }
+        } catch (\Throwable $e) {
+            return false;
         }
         return strlen($hash) === 32 && hash_equals($hash, md5($plain));
     }
 
-    /** 是否需要重新哈希（算法/参数/pepper 版本升级） */
+    /** 是否需要重新哈希（算法/参数/pepper 版本升级）；旧参数不被支持时按需升级处理 */
     function pwd_needs_rehash(string $hash): bool
     {
         $hash = (string) $hash;
         if (strncmp($hash, 'P2:', 3) !== 0) {
             return true;
         }
-        return password_needs_rehash(substr($hash, 3), pwd_algo(), pwd_params());
+        try {
+            return password_needs_rehash(substr($hash, 3), pwd_algo(), pwd_params());
+        } catch (\Throwable $e) {
+            return true;
+        }
     }
 
     /** 密码强度：至少 8 位，且同时含字母与数字（或符号） */
