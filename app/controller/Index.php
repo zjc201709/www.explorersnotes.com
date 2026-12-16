@@ -4,6 +4,7 @@ declare (strict_types = 1);
 namespace app\controller;
 
 use app\BaseController;
+use think\facade\Cache;
 use think\facade\Db;
 
 class Index extends BaseController
@@ -25,11 +26,11 @@ class Index extends BaseController
             ->page($page, $per)
             ->select()->toArray();
 
-        $hot = cache('home_hot_6', function () {
+        $hot = Cache::remember('home_hot_6', function () {
             return Db::name('articles')->where('status', 1)->order('views desc')->limit(6)->select()->toArray();
         }, 60) ?: [];
 
-        $latestComments = cache('home_latest_comments', function () {
+        $latestComments = Cache::remember('home_latest_comments', function () {
             return Db::name('comments')->alias('c')
                 ->leftJoin('users u', 'u.id = c.user_id')
                 ->leftJoin('articles a', 'a.id = c.article_id')
@@ -81,7 +82,7 @@ class Index extends BaseController
             ->order('a.top_in_category desc,a.is_top desc,a.created_at desc')
             ->page($page, $per)->select()->toArray();
 
-        $hot = cache('home_hot_6', function () {
+        $hot = Cache::remember('home_hot_6', function () {
             return Db::name('articles')->where('status', 1)->order('views desc')->limit(6)->select()->toArray();
         }, 60) ?: [];
 
@@ -125,7 +126,7 @@ class Index extends BaseController
             ->where($where)->order('a.created_at desc')
             ->page($page, $per)->select()->toArray();
 
-        $hot = cache('home_hot_6', function () {
+        $hot = Cache::remember('home_hot_6', function () {
             return Db::name('articles')->where('status', 1)->order('views desc')->limit(6)->select()->toArray();
         }, 60) ?: [];
 

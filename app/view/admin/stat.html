@@ -222,10 +222,11 @@ html[data-theme="dark"] .stat-card b { color: #e6edf3; }
 
 <div class="stat-panel">
     <h2>
-        <span>实时访客 <small>最近 5 分钟有动作的访客，每 10 秒自动刷新</small></span>
-        <label style="font-weight:400;font-size:12.5px;color:#6b7280;display:flex;align-items:center;gap:6px;">
-            <input type="checkbox" id="rt-auto" checked style="margin:0;"> 自动刷新
+        <span>实时访客 <small>最近 5 分钟有动作的访客；点右上「刷新」重新拉取，不自动轮询</small></span>
+        <label style="font-weight:400;font-size:12.5px;color:#6b7280;display:flex;align-items:center;gap:10px;">
             <span id="rt-online" style="background:#eef4ff;color:#2563eb;border-radius:999px;padding:1px 10px;font-size:12px;">{$realtime.online} 人在线</span>
+            <span id="rt-tip" style="font-size:12px;">点右侧刷新看当前在线</span>
+            <button type="button" class="btn" id="rt-refresh" style="font-size:12.5px;padding:3px 12px;">刷新</button>
         </label>
     </h2>
     <table>
@@ -510,7 +511,7 @@ html[data-theme="dark"] .stat-card b { color: #e6edf3; }
 
     drawCharts(init);
 
-    /* ---------- 实时访客（10 秒轮询，不刷新页面） ---------- */
+    /* ---------- 实时访客（点「刷新」手动拉取，不自动轮询） ---------- */
     function drawRealtime(d) {
         var online = document.getElementById('rt-online');
         if (online) online.textContent = (d.online || 0) + ' 人在线';
@@ -518,7 +519,7 @@ html[data-theme="dark"] .stat-card b { color: #e6edf3; }
         if (!tb) return;
         var rows = d.rows || [];
         if (!rows.length) {
-            tb.innerHTML = '<tr><td colspan="9" class="muted">最近 ' + (d.minutes || 5) + ' 分钟没有访客，前台打开一个页面就会出现在这里</td></tr>';
+            tb.innerHTML = '<tr><td colspan="9" class="muted">最近 ' + (d.minutes || 5) + ' 分钟没有访客，前台打开一个页面后回到这里点刷新</td></tr>';
             return;
         }
         var h = '';
@@ -539,11 +540,10 @@ html[data-theme="dark"] .stat-card b { color: #e6edf3; }
         tb.innerHTML = h;
     }
 
-    var rtTimer = null;
-    var rtBusy = false;
+    var rtBtn = document.getElementById('rt-refresh');
+    var rtTip = document.getElementById('rt-tip');
     function loadRealtime() {
-        if (rtBusy) return;
-        rtBusy = true;
+        if (rtBtn) { rtBtn.disabled = true; rtBtn.textContent = '刷新中…'; }
         fetch('/admin/stat/realtime', {
             method: 'POST',
             credentials: 'same-origin',
@@ -555,26 +555,18 @@ html[data-theme="dark"] .stat-card b { color: #e6edf3; }
             body: 'minutes=5'
         }).then(function (r) { return r.json(); })
             .then(function (res) {
-                rtBusy = false;
-                if (res && res.code === 0) drawRealtime(res.data || {});
+                if (rtBtn) { rtBtn.disabled = false; rtBtn.textContent = '刷新'; }
+                if (res && res.code === 0) {
+                    drawRealtime(res.data || {});
+                    if (rtTip) rtTip.textContent = '更新于 ' + (res.ts || '');
+                }
             })
-            .catch(function () { rtBusy = false; });
+            .catch(function () {
+                if (rtBtn) { rtBtn.disabled = false; rtBtn.textContent = '刷新'; }
+                if (rtTip) rtTip.textContent = '刷新失败，稍后再试';
+            });
     }
-    function startRealtime() {
-        var box = document.getElementById('rt-auto');
-        function tick() {
-            if (!box || box.checked) loadRealtime();
-        }
-        if (rtTimer) clearInterval(rtTimer);
-        rtTimer = setInterval(function () {
-            if (document.visibilityState === 'hidden') return; // 标签没在前台就省流量
-            tick();
-        }, 10000);
-        document.addEventListener('visibilitychange', function () {
-            if (document.visibilityState === 'visible') tick();
-        });
-    }
-    startRealtime();
+    if (rtBtn) rtBtn.addEventListener('click', loadRealtime);
 })();
 </script>
 {/block}
