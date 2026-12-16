@@ -116,6 +116,12 @@ html.shell-collapsed .admin-side { display: none; }
 .is-embed .admin-side { display: none !important; }
 .is-embed .admin-main { padding: 16px 22px 40px; }
 
+/* 内嵌片段模式（服务端不再输出顶栏/侧栏）：内容区直接铺满 */
+body.is-frag { background: #f0f0f1; }
+body.is-frag .admin-shell { min-height: 0; }
+body.is-frag .fa-body { display: block !important; }
+body.is-frag .admin-main { padding: 16px 22px 40px; }
+
 /* ========== 夜间主题 ========== */
 html[data-theme="dark"] .admin-shell { background: #14181c; }
 html[data-theme="dark"] .fa-top { background: #0f1316; }

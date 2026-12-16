@@ -1614,6 +1614,31 @@ if (!function_exists('mail_blocked')) {
     }
 }
 
+if (!function_exists('is_embed_request')) {
+    /**
+     * 当前请求是否是后台标签页 iframe 里的内嵌页面。
+     * 内嵌时只渲染内容片段（不输出顶栏、侧栏与后台外壳脚本），
+     * 后台框架本身只在最外层页面渲染一次。
+     */
+    function is_embed_request(): bool
+    {
+        static $cache = null;
+        if ($cache !== null) {
+            return $cache;
+        }
+        $request = request();
+        if (!$request) {
+            return $cache = false;
+        }
+        if ($request->get('__embed')) {
+            return $cache = true;
+        }
+        // 标签页里的 iframe 会带这个头，表单提交后的跳转也带
+        $dest = strtolower((string) $request->header('sec-fetch-dest'));
+        return $cache = ($dest === 'iframe');
+    }
+}
+
 if (!function_exists('send_mail')) {
     /** 发送 HTML 邮件（未开启或发送失败返回 false，不抛异常） */
     function send_mail(string $to, string $subject, string $html, string $text = ''): bool

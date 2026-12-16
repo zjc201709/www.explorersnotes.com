@@ -38,6 +38,16 @@
   var KEY = 'syr.admin.tabs.v2';
   var KEY_ACTIVE = 'syr.admin.active.v1';
 
+  // 标签里的 iframe 统一带 __embed=1：服务端只渲染内容片段，不重复输出后台顶栏/侧栏
+  function withEmbed(u) {
+    return u + (u.indexOf('?') > -1 ? '&' : '?') + '__embed=1';
+  }
+  function stripEmbed(u) {
+    return String(u || '').replace(/([?&])__embed=1(&|$)/, function (m, p1, p2) {
+      return p2 ? p1 : '';
+    }).replace(/[?&]$/, '');
+  }
+
   var tabs = [];
   try { tabs = JSON.parse(localStorage.getItem(KEY) || '[]') || []; } catch (e) { tabs = []; }
   tabs = tabs.filter(function (t) { return t && t.url; });
@@ -198,7 +208,7 @@
   function ensureFrame(url) {
     if (url === homeUrl || frameMap[url]) return;
     var f = document.createElement('iframe');
-    f.src = url;
+    f.src = withEmbed(url);
     f.dataset.url = url;
     f.style.display = 'none';
     f.addEventListener('load', function () {
@@ -207,6 +217,7 @@
       // 框架内自己跳转过（例如保存后 redirect）：把标签地址和地址栏一起更新
       var cu = '';
       try { cu = f.contentWindow.location.pathname + f.contentWindow.location.search; } catch (e) { cu = ''; }
+      cu = stripEmbed(cu);
       if (cu && cu !== f.dataset.url) {
         var old = f.dataset.url;
         var k2 = find(old);
@@ -265,7 +276,7 @@
           frameMap[url] = frameMap[old];
           delete frameMap[old];
           frameMap[url].dataset.url = url;
-          try { frameMap[url].contentWindow.location.href = url; } catch (err) { frameMap[url].src = url; }
+          try { frameMap[url].contentWindow.location.href = withEmbed(url); } catch (err) { frameMap[url].src = withEmbed(url); }
         }
         i = j;
       }
