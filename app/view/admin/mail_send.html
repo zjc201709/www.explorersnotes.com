@@ -14,6 +14,8 @@
 
 <div hidden>{:csrf_field()}</div>
 
+<div class="ms-layout">
+<div class="ms-col">
 <div class="panel">
     <div class="panel-head">选择模板</div>
     <div class="panel-body">
@@ -35,12 +37,6 @@
                 </div>
             </div>
         </div>
-
-        <div class="ms-preview-head">
-            <span>发送后的效果预览</span>
-            <span class="tip" id="ms-preview-tip"></span>
-        </div>
-        <iframe id="ms-preview" class="ms-preview" title="邮件预览"></iframe>
     </div>
 </div>
 
@@ -88,6 +84,20 @@
         <pre id="bt-log" hidden style="margin:12px 0 0;padding:12px;background:#f6f7f7;border:1px solid #e5e7eb;border-radius:6px;font-size:12.5px;line-height:1.8;max-height:220px;overflow:auto;"></pre>
     </div>
 </div>
+</div><!-- /ms-col -->
+
+<aside class="ms-side">
+    <div class="panel ms-preview-panel">
+        <div class="panel-head">
+            <span>发送后的效果预览</span>
+            <span class="tip" id="ms-preview-tip"></span>
+        </div>
+        <div class="panel-body ms-preview-body">
+            <iframe id="ms-preview" class="ms-preview" title="邮件预览"></iframe>
+        </div>
+    </div>
+</aside>
+</div><!-- /ms-layout -->
 
 <div class="ms-modal" id="ms-modal" hidden>
     <div class="ms-modal-box">
@@ -149,8 +159,18 @@
 
 {block name="script"}
 <style>
+.ms-layout { display: grid; grid-template-columns: minmax(0, 1fr) 400px; gap: 18px; align-items: start; }
+.ms-side { position: sticky; top: 8px; }
+.ms-preview-panel { margin: 0; }
+.ms-preview-panel .panel-head { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+.ms-preview-body { padding: 10px; }
 .ms-preview-head { display: flex; justify-content: space-between; align-items: center; margin: 6px 0 8px; font-size: 13px; color: #3c434a; }
-.ms-preview { width: 100%; height: 520px; border: 1px solid #dcdcde; border-radius: 6px; background: #f0f0f1; }
+.ms-preview { width: 100%; height: calc(100vh - 210px); min-height: 420px; border: 1px solid #dcdcde; border-radius: 6px; background: #f0f0f1; display: block; }
+@media (max-width: 1200px) {
+  .ms-layout { grid-template-columns: minmax(0, 1fr); }
+  .ms-side { position: static; }
+  .ms-preview { height: 520px; }
+}
 .ms-modal { position: fixed; inset: 0; background: rgba(0,0,0,.45); z-index: 9999; display: flex; align-items: center; justify-content: center; padding: 24px; }
 .ms-modal[hidden] { display: none; }
 .ms-modal-box { background: #fff; border-radius: 8px; width: 100%; max-width: 760px; max-height: 92vh; display: flex; flex-direction: column; box-shadow: 0 20px 50px rgba(0,0,0,.25); }
