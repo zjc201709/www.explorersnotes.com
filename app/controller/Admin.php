@@ -1356,6 +1356,7 @@ class Admin extends BaseController
             'mail_enable' => '0', 'mail_host' => '', 'mail_port' => '465',
             'mail_secure' => 'ssl', 'mail_user' => '', 'mail_pass' => '',
             'mail_from' => '', 'mail_from_name' => '', 'mail_reset_ttl' => '30',
+            'mail_block_suffix' => '',
         ];
         foreach ($defaults as $k => $v) {
             $map[$k] = $map[$k] ?? $v;
@@ -1372,6 +1373,10 @@ class Admin extends BaseController
     public function mailSend()
     {
         $base = Db::name('users')->where('status', 1)->where('email', '<>', '');
+        // 与批量发送口径一致：屏蔽后缀的用户不计入可发人数
+        foreach (mail_block_suffixes() as $suffix) {
+            $base->whereRaw('LOWER(email) NOT LIKE ?', ['%@' . $suffix]);
+        }
         $stats = [
             'all'        => (int) (clone $base)->count(),
             'verified'   => (int) (clone $base)->where('email_verified', 1)->count(),
@@ -1410,6 +1415,8 @@ class Admin extends BaseController
                 'preview'   => $cur ? $this->mailPreviewHtml($cur) : '',
             ], JSON_UNESCAPED_UNICODE | JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT),
             'ttlDefault' => (int) setting('mail_reset_ttl', '30'),
+            'blockSuffix' => mail_block_suffixes(),
+            'blockSuffixText' => implode('、', mail_block_suffixes()),
             'menu'      => 'mail_send',
         ]);
     }
@@ -1635,6 +1642,7 @@ class Admin extends BaseController
             'mail_from'      => trim((string) $this->request->post('mail_from', '')),
             'mail_from_name' => trim((string) $this->request->post('mail_from_name', '')),
             'mail_reset_ttl' => (string) max(5, min(10080, (int) $this->request->post('mail_reset_ttl', 30))),
+            'mail_block_suffix' => mail_norm_suffixes((string) $this->request->post('mail_block_suffix', '')),
         ];
         if ($pass !== '') {
             $map['mail_pass'] = $pass;
@@ -1688,6 +1696,10 @@ class Admin extends BaseController
             } elseif ($verified === 'unverified') {
                 $q->where('email_verified', 0);
             }
+            // 屏蔽的邮箱后缀（后台手动发信不投递到这些域名）
+            foreach (mail_block_suffixes() as $suffix) {
+                $q->whereRaw('LOWER(email) NOT LIKE ?', ['%@' . $suffix]);
+            }
             return $q;
         };
 
@@ -1700,6 +1712,10 @@ class Admin extends BaseController
         $errors = [];
 
         foreach ($users as $u) {
+            // 双保险：命中屏蔽后缀的收件人一律不发
+            if (mail_blocked((string) $u['email'])) {
+                continue;
+            }
             $nick = (string) ($u['nickname'] ?: $u['username']);
             $link = '';
             $expiresText = '';
@@ -1786,6 +1802,9 @@ class Admin extends BaseController
     public function mailTest()
     {
         $to = trim((string) $this->request->post('to', ''));
+        if (mail_blocked($to)) {
+            return json(['code' => 1, 'msg' => '该邮箱后缀已被屏蔽，换一个收件地址（可在「邮件设置」里修改屏蔽后缀）']);
+        }
         [$ok, $msg] = mail_test($to);
         return json(['code' => $ok ? 0 : 1, 'msg' => $msg]);
     }

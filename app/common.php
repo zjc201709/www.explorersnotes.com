@@ -1554,6 +1554,66 @@ if (!function_exists('mail_compose')) {
     }
 }
 
+if (!function_exists('mail_norm_suffixes')) {
+    /**
+     * 规范化「屏蔽的邮箱后缀」输入：允许逗号 / 分号 / 空格 / 换行分隔，
+     * 允许写成 @example.com 或 *@example.com，统一成 example.com
+     */
+    function mail_norm_suffixes(string $raw): string
+    {
+        $parts = preg_split('/[\s,;，；、]+/u', $raw) ?: [];
+        $out = [];
+        foreach ($parts as $p) {
+            $p = strtolower(trim((string) $p));
+            $p = ltrim($p, '*');
+            $p = ltrim($p, '@');
+            $p = trim($p, '.');
+            if ($p === '' || !preg_match('/^[a-z0-9.-]+\.[a-z]{2,}$/', $p)) {
+                continue;
+            }
+            $out[$p] = true;
+        }
+        return implode(',', array_keys($out));
+    }
+}
+
+if (!function_exists('mail_block_suffixes')) {
+    /** 当前生效的屏蔽后缀列表 */
+    function mail_block_suffixes(): array
+    {
+        static $cache = null;
+        if ($cache !== null) {
+            return $cache;
+        }
+        $raw = (string) setting('mail_block_suffix', '');
+        $cache = $raw === '' ? [] : array_values(array_filter(array_map('trim', explode(',', $raw))));
+        return $cache;
+    }
+}
+
+if (!function_exists('mail_blocked')) {
+    /** 收件邮箱是否命中屏蔽后缀（example.com 同时屏蔽 a.example.com） */
+    function mail_blocked(string $email): bool
+    {
+        $suffixes = mail_block_suffixes();
+        if (!$suffixes) {
+            return false;
+        }
+        $email = strtolower(trim($email));
+        $at = strrpos($email, '@');
+        if ($at === false) {
+            return false;
+        }
+        $domain = substr($email, $at + 1);
+        foreach ($suffixes as $s) {
+            if ($domain === $s || str_ends_with($domain, '.' . $s)) {
+                return true;
+            }
+        }
+        return false;
+    }
+}
+
 if (!function_exists('send_mail')) {
     /** 发送 HTML 邮件（未开启或发送失败返回 false，不抛异常） */
     function send_mail(string $to, string $subject, string $html, string $text = ''): bool

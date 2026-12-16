@@ -94,6 +94,9 @@
         </div>
 
         <p class="tip" style="margin:0 0 12px;">按每批 10 封依次发出，发送期间请不要关闭页面。</p>
+        {if $blockSuffix}
+        <p class="tip" style="margin:0 0 12px;">已屏蔽的邮箱后缀：<b>{$blockSuffixText}</b> —— 这些后缀的收件人不会收到邮件，可在「邮件设置」里修改。</p>
+        {/if}
 
         <div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap;">
             <button class="btn btn-primary" type="button" id="bt-start">开始批量发送</button>

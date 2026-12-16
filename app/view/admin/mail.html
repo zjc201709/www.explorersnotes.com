@@ -65,6 +65,10 @@
                 <input class="input" type="number" name="mail_reset_ttl" min="5" max="10080" value="{$settings.mail_reset_ttl|default='30'}" style="max-width:180px;">
             </div>
             <div class="form-row">
+                <label>屏蔽发送的邮箱后缀 <span class="tip">后台手动发信（批量 / 测试）遇到这些后缀的收件人直接跳过。多个用逗号或换行分隔，只填 @ 后面部分，例如：explorersnotes.com, example.com</span></label>
+                <textarea class="input" name="mail_block_suffix" rows="3" placeholder="explorersnotes.com">{$settings.mail_block_suffix|default=''}</textarea>
+            </div>
+            <div class="form-row">
                 <label>发送测试邮件 <span class="tip">先确认能发出去，再开启上面的开关</span></label>
                 <div style="display:flex;gap:8px;">
                     <input class="input" type="email" id="mail-test-to" placeholder="收件邮箱，例如你的 QQ 邮箱" style="flex:1;">
