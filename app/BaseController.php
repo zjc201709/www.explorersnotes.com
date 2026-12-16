@@ -52,6 +52,12 @@ abstract class BaseController
             }
         }
 
+        // 登录失败次数（用于登录页密码框下提示，取一次即清）
+        $loginFails = (int) session('login_fail_flash');
+        if ($loginFails) {
+            session('login_fail_flash', null);
+        }
+
         // 顶部导航（后台「外观 - 导航菜单」可编辑）
         $navs = [];
         try {
@@ -71,6 +77,7 @@ abstract class BaseController
         View::assign([
             'me'         => $me,
             'flash'      => $flash,
+            'loginFails' => $loginFails,
             'navs'       => $navs,
             'navCategories' => $categories,
             'navBoards'  => $boards,

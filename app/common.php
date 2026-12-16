@@ -264,6 +264,99 @@ if (!function_exists('setting')) {
     }
 }
 
+if (!function_exists('pwd_params')) {
+    /** 密码哈希参数：Argon2id（内存困难型），PHP 不支持时退回 bcrypt cost=12 */
+    function pwd_params(): array
+    {
+        if (defined('PASSWORD_ARGON2ID')) {
+            return ['memory_cost' => 65536, 'time_cost' => 4, 'threads' => 2];
+        }
+        return ['cost' => 12];
+    }
+
+    function pwd_algo(): string|int
+    {
+        return defined('PASSWORD_ARGON2ID') ? PASSWORD_ARGON2ID : PASSWORD_BCRYPT;
+    }
+
+    /**
+     * 全局密钥（pepper）：随机生成后存 settings 表，与数据库同生命周期，
+     * 多机共用同一套 .env/DB 时自动一致；库泄露但源码/库分离时无法离线爆破。
+     */
+    function pwd_pepper(): string
+    {
+        static $p = null;
+        if ($p !== null) {
+            return $p;
+        }
+        $p = setting('pwd_pepper');
+        if ($p !== '') {
+            return $p;
+        }
+        $p = bin2hex(random_bytes(32));
+        try {
+            Db::name('settings')->insert(['name' => 'pwd_pepper', 'value' => $p]);
+        } catch (\Throwable $e) {
+            try {
+                $row = Db::name('settings')->where('name', 'pwd_pepper')->find();
+                if ($row && !empty($row['value'])) {
+                    $p = (string) $row['value'];
+                }
+            } catch (\Throwable $e2) {
+            }
+        }
+        return $p;
+    }
+
+    /** 生成带盐（password_hash 内置随机盐）+ 全局 pepper 的密码哈希，P2: 前缀标记 pepper 版本 */
+    function pwd_hash(string $plain): string
+    {
+        $hash = password_hash(pwd_pepper() . $plain, pwd_algo(), pwd_params());
+        return 'P2:' . $hash;
+    }
+
+    /** 校验密码，兼容历史无 pepper 的 bcrypt / md5 数据 */
+    function pwd_verify(string $plain, string $hash): bool
+    {
+        $hash = (string) $hash;
+        if ($hash === '' || $plain === '') {
+            return false;
+        }
+        if (strncmp($hash, 'P2:', 3) === 0) {
+            return password_verify(pwd_pepper() . $plain, substr($hash, 3));
+        }
+        if (password_verify($plain, $hash)) {
+            return true;
+        }
+        return strlen($hash) === 32 && hash_equals($hash, md5($plain));
+    }
+
+    /** 是否需要重新哈希（算法/参数/pepper 版本升级） */
+    function pwd_needs_rehash(string $hash): bool
+    {
+        $hash = (string) $hash;
+        if (strncmp($hash, 'P2:', 3) !== 0) {
+            return true;
+        }
+        return password_needs_rehash(substr($hash, 3), pwd_algo(), pwd_params());
+    }
+
+    /** 密码强度：至少 8 位，且同时含字母与数字（或符号） */
+    function pwd_strength_error(string $plain): string
+    {
+        if (strlen($plain) < 8) {
+            return '密码至少 8 位';
+        }
+        if (strlen($plain) > 72) {
+            return '密码最长 72 位';
+        }
+        if (!preg_match('/[A-Za-z]/', $plain) || !preg_match('/[0-9]/', $plain)) {
+            return '密码需同时包含字母和数字';
+        }
+        return '';
+    }
+}
+
 if (!function_exists('list_mode')) {
     /** 列表翻页方式：pager（页码） / more（加载更多），后台可切换 */
     function list_mode(string $scope = 'blog'): string

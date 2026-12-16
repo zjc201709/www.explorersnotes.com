@@ -122,9 +122,10 @@
                 <input id="login-password" type="password" name="password" autocomplete="current-password" required>
             </div>
             <p class="modal-error" id="login-error" hidden></p>
+            <p class="modal-reset" id="login-reset" hidden>连续错误较多？<a href="/forgot">立即重置密码</a></p>
             <button class="btn btn-primary btn-block" type="submit">登录</button>
         </form>
-        <div class="modal-foot">还没有账号？<a href="/register">立即注册</a></div>
+        <div class="modal-foot">还没有账号？<a href="/register">立即注册</a> · 忘记密码？<a href="/forgot">找回密码</a></div>
     </div>
 </div>
 {/if}

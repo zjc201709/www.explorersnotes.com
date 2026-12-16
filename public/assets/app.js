@@ -186,6 +186,8 @@ document.addEventListener('DOMContentLoaded', function () {
           return;
         }
         setError((res && res.msg) || '登录失败，请重试');
+        var resetTip = document.getElementById('login-reset');
+        if (resetTip) resetTip.hidden = !(res && res.fails >= 3);
         submitBtn.disabled = false;
         submitBtn.textContent = '登录';
       }).catch(function () {

@@ -104,7 +104,7 @@ class User extends BaseController
         $new     = (string) $this->request->post('new_password');
         $confirm = (string) $this->request->post('new_password_confirm');
 
-        if (!password_verify($old, $me['password'])) {
+        if (!pwd_verify($old, (string) $me['password'])) {
             return redirect(back_url())->with('error', '原密码不正确');
         }
         if (strlen($new) < 6) {
@@ -115,7 +115,7 @@ class User extends BaseController
         }
 
         Db::name('users')->where('id', $me['id'])->update([
-            'password' => password_hash($new, PASSWORD_DEFAULT),
+            'password' => pwd_hash($new),
         ]);
 
         // 改密码必须留一条站内消息（不可关闭）

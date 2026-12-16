@@ -364,6 +364,9 @@ body.modal-open { overflow: hidden; }
     font-size: 13px;
 }
 .modal-error[hidden] { display: none; }
+.modal-reset { margin: -4px 0 12px; font-size: 12.5px; color: #c0392b; }
+.modal-reset[hidden] { display: none; }
+.modal-reset a { color: #c0392b; text-decoration: underline; }
 .btn-block { display: block; width: 100%; height: 40px; }
 .modal-foot { margin-top: 14px; text-align: center; font-size: 13px; color: #808695; }
 .modal-foot a { color: #1c60f3; }
@@ -1203,6 +1206,13 @@ body.page-forum .card-title { color: var(--f-text); }
 .auth-card .foot { margin-top: 14px; text-align: center; font-size: 13px; color: var(--sub); }
 .auth-card .foot a { color: #2271b1; text-decoration: none; }
 .auth-card .foot a:hover { text-decoration: underline; }
+/* 密码框下方内联提示 */
+.field-tip { margin: 7px 0 0; font-size: 12.5px; line-height: 1.6; }
+.field-tip.is-warn { color: #c0392b; }
+.field-tip.is-warn b { font-weight: 600; }
+.field-tip a { color: #c0392b; text-decoration: underline; }
+.auth-forgot-btn { margin-top: 10px; height: 40px; }
+.auth-card .btn-block + .btn-block { margin-top: 10px; }
 
 .form-card { background: #fff; border-radius: var(--radius); box-shadow: var(--shadow); padding: 22px 24px; }
 .form-row { margin-bottom: 16px; }
