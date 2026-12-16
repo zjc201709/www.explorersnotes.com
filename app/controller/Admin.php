@@ -1762,6 +1762,8 @@ class Admin extends BaseController
         $failed = 0;
         $errors = [];
         $lastError = '';
+        $hardStop = false;
+        $tried = 0;
 
         foreach ($users as $i => $u) {
             // 批内单封之间留 300ms，避免同一连接瞬间连发被 SMTP 判为垃圾邮件
@@ -1819,6 +1821,7 @@ class Admin extends BaseController
             $mail = mail_compose($tpl, $vars, ['link' => $link]);
 
             [$ok, $why] = send_mail_detail((string) $u['email'], $mail['subject'], $mail['html']);
+            $tried++;
             mail_log_add([
                 'batch_no'    => $batchNo,
                 'template_id' => (int) ($tpl['id'] ?? 0),
@@ -1839,10 +1842,15 @@ class Admin extends BaseController
                 if (count($errors) < 6) {
                     $errors[] = (string) $u['email'];
                 }
+                // 配额/限流类错误：后面再发也是白打，立刻整轮停止
+                if (preg_match('/quota|limit|exceed|too many|5\.4\.5|5\.7\.(1|0)|rate/i', $why)) {
+                    $hardStop = true;
+                    break;
+                }
             }
         }
 
-        $done = $offset + count($users);
+        $done = $offset + $tried;
 
         return json([
             'code'   => 0,
@@ -1853,7 +1861,8 @@ class Admin extends BaseController
             'failed' => $failed,
             'errors' => $errors,
             'error'  => $lastError,
-            'end'    => $done >= $total || count($users) === 0,
+            'stop'   => $hardStop ? 1 : 0,
+            'end'    => !$hardStop && ($done >= $total || count($users) === 0),
         ]);
     }
 

@@ -649,6 +649,16 @@
                     startBtn.textContent = '继续发送';
                     return;
                 }
+                if (res.stop) {
+                    paused = true;
+                    stateEl.style.color = '#d63638';
+                    stateEl.textContent = 'SMTP 配额或限流已满，已停止（' + (res.error || '服务端拒信') + '）';
+                    log('!! 服务端返回配额/限流拒绝，整轮已停止，避免继续打废收件人');
+                    stopBtn.hidden = true;
+                    startBtn.disabled = false;
+                    startBtn.textContent = '继续发送';
+                    return;
+                }
                 setTimeout(step, gapMs());
             })
             .catch(function () {
