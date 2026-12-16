@@ -17,14 +17,17 @@
                     <img src="{:site_favicon()}" alt="站点图标" id="fav-img">
                 </div>
                 <div class="fav-main">
-                    <div class="fav-tip">显示在浏览器标签页、收藏夹里。建议 32×32 或 64×64 的 <b>ico / png</b>，正方形效果最好，单文件不超过 1MB。</div>
+                    <div class="fav-tip">显示在浏览器标签页、收藏夹里。建议 32×32 或 64×64 的正方形图标，单文件不超过 1MB。图片从<b>附件库</b>选择，也可直接填地址。</div>
                     <div class="fav-actions">
+                        <button class="btn btn-primary" type="button" id="fav-pick">
+                            <i class="fa-solid fa-images"></i> 从附件库选择
+                        </button>
                         <label class="btn btn-ghost fav-upload">
-                            选择图标文件
+                            上传 ico 文件
                             <input type="file" id="fav-file" accept=".ico,.png,.svg,.jpg,.jpeg,.webp" hidden>
                         </label>
                         <input class="input fav-url" type="text" id="fav-url" placeholder="或填图片地址，如 /uploads/site/favicon.ico">
-                        <button class="btn btn-primary" type="button" id="fav-save">保存图标</button>
+                        <button class="btn btn-ghost" type="button" id="fav-save">保存地址</button>
                         <button class="btn btn-ghost" type="button" id="fav-reset">恢复默认</button>
                     </div>
                     <div class="fav-msg" id="fav-msg"></div>
@@ -168,11 +171,31 @@
     }).then(function (r) { return r.json(); }).then(function (d) {
       if (d.code === 0) {
         img.src = d.url + (d.url.indexOf('?') > -1 ? '' : '?t=' + Date.now());
+        urlIn.value = d.url;
         say(d.msg || '图标已更新', true);
       } else {
         say(d.msg || '上传失败', false);
       }
     }).catch(function () { say('上传失败，请重试', false); });
+  }
+
+  // 从附件库选图：选中后直接保存为站点图标
+  var pick = document.getElementById('fav-pick');
+  if (pick) {
+    pick.addEventListener('click', function () {
+      if (window.SyrEditor && window.SyrEditor.openMedia) {
+        window.SyrEditor.openMedia(function (item) {
+          if (!item || !item.url) return;
+          urlIn.value = item.url;
+          say('保存中…', true);
+          var fd = new FormData();
+          fd.append('url', item.url);
+          upload(fd);
+        });
+      } else {
+        say('附件库未加载，请刷新页面重试', false);
+      }
+    });
   }
 
   file.addEventListener('change', function () {

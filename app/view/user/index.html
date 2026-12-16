@@ -33,7 +33,7 @@
         </div>
         <div class="pc-hero-foot">
             <a class="pc-link" href="{:author_url($user)}">{:icon('user')} 查看我的公开主页</a>
-            {if $user.role == 'admin'}<a class="pc-link" href="/admin">{:icon('settings')} 管理后台</a>{/if}
+            {if $canAdmin}<a class="pc-link" href="/admin">{:icon('settings')} 管理后台</a>{/if}
         </div>
     </div>
 

@@ -45,6 +45,7 @@ class User extends BaseController
             'prefs'    => notify_prefs($me),
             'mailOn'   => mail_enabled(),
             'events'   => notify_events(),
+            'canAdmin' => can('admin.access', $me),
             'active'   => '',
         ]);
     }
