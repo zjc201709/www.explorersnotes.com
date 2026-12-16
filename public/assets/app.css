@@ -409,9 +409,12 @@ body.modal-open { overflow: hidden; }
     max-height: calc(100vh - 100px);
     overflow-y: auto;
     scrollbar-width: thin;
+    scrollbar-color: #b9bec5 #eef0f3;
 }
-.sidebar::-webkit-scrollbar { width: 4px; }
-.sidebar::-webkit-scrollbar-thumb { background: #d5d9de; border-radius: 2px; }
+.sidebar::-webkit-scrollbar { width: 9px; }
+.sidebar::-webkit-scrollbar-track { background: #eef0f3; border-radius: 0; }
+.sidebar::-webkit-scrollbar-thumb { background: #b9bec5; border-radius: 5px; border: 2px solid #eef0f3; }
+.sidebar::-webkit-scrollbar-thumb:hover { background: #8f949b; }
 @media (max-width: 960px) {
     .sidebar { position: static; max-height: none; overflow: visible; }
 }
