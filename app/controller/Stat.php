@@ -20,7 +20,22 @@ class Stat
             return response('', 204);
         }
 
-        $ip = (string) $request->ip();
+        // 真实访客 IP：站点在 Cloudflare 后面，REMOTE_ADDR 是 CDN 节点
+        $ip = '';
+        foreach (['cf-connecting-ip', 'x-real-ip', 'x-forwarded-for'] as $hk) {
+            $v = (string) $request->header($hk, '');
+            if (str_contains($v, ',')) {
+                $v = explode(',', $v)[0];
+            }
+            $v = trim($v);
+            if ($v !== '' && filter_var($v, FILTER_VALIDATE_IP, FILTER_FLAG_NO_PRIV_RANGE | FILTER_FLAG_NO_RES_RANGE)) {
+                $ip = $v;
+                break;
+            }
+        }
+        if ($ip === '') {
+            $ip = (string) $request->ip();
+        }
         if (StatService::rateLimited($ip)) {
             return response('', 429);
         }
