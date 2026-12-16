@@ -35,19 +35,29 @@ class Upload extends BaseController
             return $this->api(1, '只支持 jpg / png / gif / webp');
         }
 
-        $mime = @mime_content_type($file->getPathname());
-        if ($mime && !str_starts_with($mime, 'image/')) {
+        $mime = function_exists('mime_content_type') ? @mime_content_type($file->getPathname()) : '';
+        if ($mime && strpos($mime, 'image/') !== 0) {
             return $this->api(1, '文件类型不合法');
         }
 
         $dir  = 'uploads/' . date('Y/m');
         $save = $this->app->getRootPath() . 'public/' . $dir;
         if (!is_dir($save)) {
-            mkdir($save, 0755, true);
+            @mkdir($save, 0755, true);
+        }
+        if (!is_dir($save)) {
+            return $this->api(1, '上传目录创建失败，请检查 public/uploads 目录权限');
+        }
+        if (!is_writable($save)) {
+            return $this->api(1, '上传目录不可写，请把 public/uploads 权限设为 755 并归属运行用户');
         }
 
         $name = date('d') . '-' . bin2hex(random_bytes(6)) . '.' . $ext;
-        $file->move($save, $name);
+        try {
+            $file->move($save, $name);
+        } catch (\Throwable $e) {
+            return $this->api(1, '文件保存失败：' . $e->getMessage());
+        }
 
         $url = '/' . $dir . '/' . $name;
 

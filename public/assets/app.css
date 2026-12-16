@@ -1606,7 +1606,11 @@ body.page-customizer { margin: 0; height: 100vh; overflow: hidden; background: #
     padding: 2px 8px;
 }
 
-.cz-body { flex: 1; overflow-y: auto; min-height: 0; }
+.cz-body { flex: 1; overflow-y: auto; min-height: 0; scrollbar-width: thin; scrollbar-color: #b8bcc2 #f0f0f1; }
+.cz-body::-webkit-scrollbar { width: 10px; }
+.cz-body::-webkit-scrollbar-track { background: #f0f0f1; }
+.cz-body::-webkit-scrollbar-thumb { background: #b8bcc2; border-radius: 5px; border: 2px solid #f0f0f1; }
+.cz-body::-webkit-scrollbar-thumb:hover { background: #8c8f94; }
 .cz-note {
     margin: 0;
     padding: 14px 16px;
