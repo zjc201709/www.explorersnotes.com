@@ -40,7 +40,7 @@
     </div>
 </div>
 
-<div class="panel">
+<div class="panel" id="rec-panel"{if !$cur || $cur.scene != 'recommend'} style="display:none;"{/if}>
     <div class="panel-head">推荐内容（配合「内容推荐 / 精选推送」模板）</div>
     <div class="panel-body">
         <div class="two-col">
@@ -370,11 +370,20 @@
     recKwEl.addEventListener('keydown', function (e) { if (e.key === 'Enter') { e.preventDefault(); recSearch(); } });
     recTypeEl.addEventListener('change', function () { recItem = null; renderPicked(); recSearch(); loadPreview(); });
 
-    // 打开页面时若当前是内容推荐模板，先列一批候选
-    (function () {
+    // 只有「内容推荐 / 精选推送」类模板才显示推荐内容面板
+    var recPanel = document.getElementById('rec-panel');
+    function isRecScene() {
         var t = tplById(sel.value);
-        if (t && t.scene === 'recommend') recSearch();
-    })();
+        return !!(t && t.scene === 'recommend');
+    }
+    function syncRecPanel() {
+        var on = isRecScene();
+        if (recPanel) recPanel.style.display = on ? '' : 'none';
+        if (on && !recLoaded) recSearch();
+    }
+
+    // 打开页面时若当前是内容推荐模板，先列一批候选
+    syncRecPanel();
 
     function loadPreview() {
         var t = tplById(sel.value);
@@ -384,7 +393,7 @@
         fd.append('id', sel.value);
         var ttlInput = document.getElementById('bt-ttl');
         fd.append('ttl', (t.ttl || (ttlInput && ttlInput.value) || 30));
-        if (recItem) { fd.append('rec_type', recItem.type); fd.append('rec_id', String(recItem.id)); }
+        if (recItem && isRecScene()) { fd.append('rec_type', recItem.type); fd.append('rec_id', String(recItem.id)); }
         if (token) fd.append('_token', token);
         fetch('/admin/mail/preview', { method: 'POST', body: fd, credentials: 'same-origin' })
             .then(function (r) { return r.json(); })
@@ -397,8 +406,7 @@
 
     sel.addEventListener('change', function () {
         loadPreview();
-        var t = tplById(sel.value);
-        if (t && t.scene === 'recommend' && !recLoaded) recSearch();
+        syncRecPanel();
     });
 
     // 有效分钟数变化时同步刷新预览里的截止时间
@@ -575,7 +583,7 @@
         fd.append('ttl', document.getElementById('bt-ttl').value);
         fd.append('offset', String(offset));
         fd.append('limit', '10');
-        if (recItem) { fd.append('rec_type', recItem.type); fd.append('rec_id', String(recItem.id)); }
+        if (recItem && isRecScene()) { fd.append('rec_type', recItem.type); fd.append('rec_id', String(recItem.id)); }
         fetch('/admin/mail/batch', { method: 'POST', body: fd, credentials: 'same-origin' })
             .then(function (r) { return r.json(); })
             .then(function (res) {

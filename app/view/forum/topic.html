@@ -2,6 +2,14 @@
 
 {block name="title"}{$topic.title} · {$site.forum}{/block}
 {block name="desc"}{$topic.content|excerpt_of=80}{/block}
+{block name="seo"}
+    <link rel="canonical" href="{:request()->domain()}/bbs/d/{$topic.id}">
+    <meta name="robots" content="index,follow">
+    <meta property="og:type" content="article">
+    <meta property="og:title" content="{$topic.title}">
+    <meta property="og:description" content="{$topic.content|excerpt_of=80}">
+    <meta property="og:url" content="{:request()->domain()}/bbs/d/{$topic.id}">
+{/block}
 
 {block name="content"}
 <div class="wrap topic-wrap">
@@ -72,7 +80,7 @@
                 {/if}
             </div>
             {else /}
-            {:render_content($topic['content'])}
+            {:render_content($topic['content'], $topic['title'])}
             {/if}
         </div>
 

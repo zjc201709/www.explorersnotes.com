@@ -700,7 +700,7 @@ if (!function_exists('render_content')) {
     /**
      * 统一正文渲染：兼容 Flarum XML、WordPress 区块标签与普通 HTML / Markdown。
      */
-    function render_content(string $content): string
+    function render_content(string $content, string $alt = ''): string
     {
         $c = str_replace(["\r\n", "\r"], "\n", trim($content));
         if ($c === '') {
@@ -739,10 +739,56 @@ if (!function_exists('render_content')) {
 
         // 兜底：如果没有块级标签，就按 Markdown / 纯文本处理
         if (!preg_match('#<(p|div|br|img|ul|ol|li|blockquote|h[1-6]|figure|table|iframe|pre)\b#i', $c)) {
-            return md_to_html($c);
+            return content_seo_imgs(md_to_html($c), $alt);
         }
 
-        return $c;
+        return content_seo_imgs($c, $alt);
+    }
+}
+
+if (!function_exists('content_seo_imgs')) {
+    /**
+     * 正文图片 SEO 兜底：补齐 alt（缺失或为空都补）、懒加载、异步解码。
+     * Bing / 百度都会把 alt 为空算作 SEO 问题，正文里的图片大多来自旧站迁移，没有 alt。
+     *
+     * @param string $html 正文 HTML
+     * @param string $alt  标题，作为 alt 兜底文案
+     */
+    function content_seo_imgs(string $html, string $alt = ''): string
+    {
+        if ($html === '' || stripos($html, '<img') === false) {
+            return $html;
+        }
+
+        $base = trim(strip_tags($alt));
+        $base = $base !== '' ? mb_substr($base, 0, 60) : '图片';
+
+        $n = 0;
+        $out = preg_replace_callback('#<img\b[^>]*>#i', function (array $m) use ($base, &$n) {
+            $tag = $m[0];
+            $n++;
+            $text = $n === 1 ? $base : $base . '（图' . $n . '）';
+            $text = htmlspecialchars($text, ENT_QUOTES, 'UTF-8');
+
+            if (preg_match('#\balt\s*=\s*(["\'])(.*?)\1#is', $tag, $am)) {
+                if (trim($am[2]) === '') {
+                    $tag = str_replace($am[0], 'alt="' . $text . '"', $tag);
+                }
+            } else {
+                $tag = preg_replace('#^<img#i', '<img alt="' . $text . '"', $tag, 1);
+            }
+
+            if (!preg_match('#\bloading\s*=#i', $tag)) {
+                $tag = preg_replace('#^<img#i', '<img loading="lazy"', $tag, 1);
+            }
+            if (!preg_match('#\bdecoding\s*=#i', $tag)) {
+                $tag = preg_replace('#^<img#i', '<img decoding="async"', $tag, 1);
+            }
+
+            return $tag;
+        }, $html);
+
+        return $out ?? $html;
     }
 }
 
@@ -2577,7 +2623,7 @@ if (!function_exists('render_widget')) {
                 foreach ($rows as $r) {
                     $body .= '<li>';
                     if ($showCover && !empty($r['cover'])) {
-                        $body .= '<img class="thumb-mini" src="' . e($r['cover']) . '" alt="" loading="lazy">';
+                        $body .= '<img class="thumb-mini" src="' . e($r['cover']) . '" alt="' . e((string) $r['title']) . '" loading="lazy">';
                     }
                     $body .= '<div style="min-width:0;">'
                         . '<a class="t" href="/archives/' . (int) $r['id'] . '">' . e($r['title']) . '</a>';
