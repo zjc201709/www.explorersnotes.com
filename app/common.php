@@ -1413,28 +1413,17 @@ if (!function_exists('mail_pick_content')) {
 }
 
 if (!function_exists('mail_pick_card')) {
-    /** 推荐内容卡片（邮件里用的表格布局，兼容各邮件客户端） */
+    /** 推荐内容卡片（纯文字，不带图片；表格布局兼容各邮件客户端） */
     function mail_pick_card(array $item): string
     {
         $title   = e((string) ($item['title'] ?? ''));
         $excerpt = e((string) ($item['excerpt'] ?? ''));
         $url     = e((string) ($item['url'] ?? ''));
-        $cover   = (string) ($item['cover'] ?? '');
         $badge   = e((string) ($item['type_label'] ?? '内容'));
         $meta    = e((string) ($item['meta'] ?? ''));
 
-        $img = '';
-        if ($cover !== '') {
-            $img = '<tr><td style="padding:0;line-height:0;font-size:0;">'
-                . '<a href="' . $url . '" target="_blank" style="text-decoration:none;">'
-                . '<img src="' . e($cover) . '" alt="' . $title . '" width="100%" '
-                . 'style="display:block;width:100%;max-height:300px;border:0;object-fit:cover;">'
-                . '</a></td></tr>';
-        }
-
         return '<table role="presentation" cellpadding="0" cellspacing="0" border="0" width="100%" '
             . 'style="margin:0 0 22px;border:1px solid #e3ebf7;border-radius:14px;overflow:hidden;background:#ffffff;">'
-            . $img
             . '<tr><td style="padding:20px 22px 22px;">'
             . '<span style="display:inline-block;padding:3px 10px;border-radius:999px;background:#eef4ff;color:#2563eb;font-size:11.5px;font-weight:600;letter-spacing:.5px;">' . $badge . '</span>'
             . '<a href="' . $url . '" target="_blank" style="display:block;margin:10px 0;font-size:18px;font-weight:700;line-height:1.5;color:#0f172a;text-decoration:none;">' . $title . '</a>'
