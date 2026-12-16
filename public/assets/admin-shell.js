@@ -57,7 +57,7 @@
     [/^\/admin\/(topics|topic|replies|reply|reports|report|boards|board|tags|tag)(\/|$)/, 'community'],
     [/^\/admin\/(users|user|roles|role|identities|identity|audits|audit)(\/|$)/, 'people'],
     [/^\/admin\/(widgets|widget|navs|nav)(\/|$)/, 'appearance'],
-    [/^\/admin\/(settings|mail|mail_send)(\/|$)/, 'system']
+    [/^\/admin\/(settings|mail|mail_send|stat)(\/|$)/, 'system']
   ];
 
   /** 按地址精确高亮左侧菜单项（切标签时主框架的 HTML 不会重绘，必须自己改） */
@@ -87,7 +87,8 @@
         return;
       }
     }
-    apply('');
+    // 没有归属的页面：左侧显示全部菜单，但顶部不要误点亮「仪表盘」
+    apply('__none__');
   }
 
   window.syrApplyNav = applyByUrl;
