@@ -15,6 +15,9 @@ Route::get('archives/author/:username', 'Profile/byName')->pattern(['username' =
 Route::get('archives/:id', 'Article/detail')->pattern(['id' => '\d+']);
 Route::post('archives/:id/comment', 'Article/comment');
 
+// ------------------ 统计上报 ------------------
+Route::post('stat/collect', 'Stat/collect');
+
 // ------------------ 账号 ------------------
 Route::get('login', 'Auth/login');
 Route::post('login', 'Auth/doLogin');
@@ -111,6 +114,11 @@ Route::group('admin', function () {
 
     Route::get('settings', 'Admin/settings');
     Route::post('settings/save', 'Admin/settingsSave');
+
+    // 网站统计
+    Route::get('stat', 'Admin/stat');
+    Route::get('stat/data', 'Admin/statData');
+    Route::post('stat/aggregate', 'Admin/statAggregate');
     Route::post('setting/favicon', 'Admin/settingFavicon');
 Route::post('mail/test', 'Admin/mailTest');
     Route::get('mail', 'Admin/mail');

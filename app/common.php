@@ -1149,6 +1149,21 @@ if (!function_exists('mail_body_to_html')) {
     }
 }
 
+if (!function_exists('human_seconds')) {
+    /** 秒数转「x 分 y 秒」 */
+    function human_seconds(int $sec): string
+    {
+        $sec = max(0, $sec);
+        if ($sec < 60) {
+            return $sec . ' 秒';
+        }
+        if ($sec < 3600) {
+            return intdiv($sec, 60) . ' 分 ' . ($sec % 60) . ' 秒';
+        }
+        return intdiv($sec, 3600) . ' 时 ' . intdiv($sec % 3600, 60) . ' 分';
+    }
+}
+
 if (!function_exists('human_minutes')) {
     /**
      * 分钟数 → 自然时长文本，避免出现「3000 分钟」这种长数字

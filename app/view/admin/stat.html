@@ -1,0 +1,288 @@
+{extend name="admin/layout" /}
+
+{block name="title"}网站统计{/block}
+
+{block name="content"}
+<style>
+.stat-cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(158px, 1fr)); gap: 14px; margin-bottom: 18px; }
+.stat-card { background: #fff; border: 1px solid #e5e7eb; border-radius: 10px; padding: 14px 16px; }
+.stat-card span { display: block; font-size: 12.5px; color: #6b7280; margin-bottom: 6px; }
+.stat-card b { display: block; font-size: 24px; font-weight: 700; color: #1d2327; line-height: 1.2; }
+.stat-card em { display: block; font-style: normal; font-size: 12px; color: #9aa0aa; margin-top: 6px; }
+.stat-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 18px; margin-bottom: 18px; }
+.stat-chart { width: 100%; height: 300px; }
+.stat-chart-sm { width: 100%; height: 240px; }
+.stat-panel { background: #fff; border: 1px solid #e5e7eb; border-radius: 10px; margin-bottom: 18px; overflow: hidden; }
+.stat-panel > h2 { margin: 0; padding: 13px 16px; font-size: 14px; font-weight: 600; border-bottom: 1px solid #f0f1f3; display: flex; justify-content: space-between; align-items: center; }
+.stat-panel > h2 small { font-weight: 400; color: #9aa0aa; font-size: 12px; }
+.stat-panel .body { padding: 14px 16px; }
+.stat-panel table { width: 100%; border-collapse: collapse; }
+.stat-panel th, .stat-panel td { padding: 9px 16px; text-align: left; font-size: 13px; border-bottom: 1px solid #f5f6f8; }
+.stat-panel th { background: #fafbfc; color: #6b7280; font-weight: 500; font-size: 12.5px; }
+.stat-panel td.url { max-width: 380px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.stat-panel td.url a { color: #2271b1; text-decoration: none; }
+.stat-panel .num { font-variant-numeric: tabular-nums; color: #3c434a; }
+.stat-panel .muted { color: #9aa0aa; }
+.stat-filter { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+.stat-filter .input { background: #fff; }
+.stat-pill { display: inline-block; padding: 1px 8px; border-radius: 999px; font-size: 11.5px; background: #eef4ff; color: #2563eb; }
+html[data-theme="dark"] .stat-card, html[data-theme="dark"] .stat-panel { background: #171d23; border-color: #2b333b; }
+html[data-theme="dark"] .stat-panel > h2 { border-bottom-color: #232b33; color: #e6edf3; }
+html[data-theme="dark"] .stat-panel th { background: #1b232c; color: #9aa6b2; }
+html[data-theme="dark"] .stat-panel td { border-bottom-color: #232b33; color: #c3ccd6; }
+html[data-theme="dark"] .stat-card b { color: #e6edf3; }
+@media (max-width: 1100px) { .stat-grid { grid-template-columns: 1fr; } }
+</style>
+
+<div class="admin-head">
+    <div>
+        <h1>网站统计</h1>
+        <p>{$rep.from} 至 {$rep.to} ·
+            {if $rep.redis}<span class="stat-pill">Redis 实时计数已连接</span>{else}<span class="stat-pill" style="background:#fff4e5;color:#b26a00;">Redis 未连接，已用 MySQL 计数</span>{/if}
+        </p>
+    </div>
+    <form class="stat-filter" method="get" action="/admin/stat" id="stat-form">
+        <button type="button" class="btn btn-ghost" data-range="today">今天</button>
+        <button type="button" class="btn btn-ghost" data-range="yesterday">昨天</button>
+        <button type="button" class="btn btn-ghost" data-range="7">近 7 天</button>
+        <button type="button" class="btn btn-ghost" data-range="30">近 30 天</button>
+        <input class="input" type="date" name="from" value="{$rep.from}" style="width:150px;">
+        <span class="muted">—</span>
+        <input class="input" type="date" name="to" value="{$rep.to}" style="width:150px;">
+        <button class="btn btn-primary" type="submit">查看</button>
+        <button class="btn btn-ghost" type="button" id="stat-agg" title="按天重算聚合表，服务器没配定时任务时手动点">补聚合</button>
+    </form>
+</div>
+
+<div class="stat-cards">
+    <div class="stat-card"><span>浏览量 PV</span><b>{$rep.totals.pv}</b><em>今日实时 {$rep.real.pv}</em></div>
+    <div class="stat-card"><span>独立访客 UV</span><b>{$rep.totals.uv}</b><em>今日实时 {$rep.real.uv}</em></div>
+    <div class="stat-card"><span>访问次数 VV</span><b>{$rep.totals.vv}</b><em>按会话计</em></div>
+    <div class="stat-card"><span>新访客</span><b>{$rep.totals.new}</b><em>首次到站的人</em></div>
+    <div class="stat-card"><span>跳出率</span><b>{$rep.totals.bounce}%</b><em>只看一页就离开</em></div>
+    <div class="stat-card"><span>平均访问时长</span><b>{:human_seconds((int) $rep.totals.avg_time)}</b><em>会话时长均值</em></div>
+    <div class="stat-card"><span>自定义事件</span><b>{$rep.totals.events}</b><em>今日实时 {$rep.real.events}</em></div>
+</div>
+
+<div class="stat-panel">
+    <h2>访问趋势 <small>PV / UV / VV 与跳出率</small></h2>
+    <div class="body"><div id="chart-trend" class="stat-chart"></div></div>
+</div>
+
+<div class="stat-grid">
+    <div class="stat-panel">
+        <h2>来源构成 <small>直接访问 / 搜索引擎 / 社交 / 外链</small></h2>
+        <div class="body"><div id="chart-source" class="stat-chart-sm"></div></div>
+    </div>
+    <div class="stat-panel">
+        <h2>设备分布</h2>
+        <div class="body"><div id="chart-device" class="stat-chart-sm"></div></div>
+    </div>
+</div>
+
+<div class="stat-grid">
+    <div class="stat-panel">
+        <h2>地区分布 <small>依据 CDN 地理头 / 未知表示未识别</small></h2>
+        <div class="body"><div id="chart-region" class="stat-chart-sm"></div></div>
+    </div>
+    <div class="stat-panel">
+        <h2>来源明细</h2>
+        <table>
+            <thead><tr><th>来源</th><th class="num">PV</th><th class="num">UV</th><th class="num">访问次数</th></tr></thead>
+            <tbody>
+            {if $rep.source}
+            {foreach $rep.source as $s}
+            <tr><td>{$s.label}</td><td class="num">{$s.pv}</td><td class="num">{$s.uv}</td><td class="num">{$s.vv}</td></tr>
+            {/foreach}
+            {else /}
+            <tr><td colspan="4" class="muted">这段时间还没有数据</td></tr>
+            {/if}
+            </tbody>
+        </table>
+    </div>
+</div>
+
+<div class="stat-panel">
+    <h2>页面排行 <small>按浏览量</small></h2>
+    <table>
+        <thead><tr><th>页面</th><th class="num">PV</th><th class="num">平均停留</th></tr></thead>
+        <tbody>
+        {if $rep.pages}
+        {foreach $rep.pages as $p}
+        <tr>
+            <td class="url">
+                <a href="{$p.url}" target="_blank" rel="noopener">{$p.title}</a>
+                <div class="muted" style="font-size:12px;">{$p.url}</div>
+            </td>
+            <td class="num">{$p.pv}</td>
+            <td class="num">{:human_seconds((int) $p.avg_time)}</td>
+        </tr>
+        {/foreach}
+        {else /}
+        <tr><td colspan="3" class="muted">这段时间还没有数据</td></tr>
+        {/if}
+        </tbody>
+    </table>
+</div>
+
+<div class="stat-panel">
+    <h2>自定义事件</h2>
+    <table>
+        <thead><tr><th>事件</th><th class="num">触发次数</th></tr></thead>
+        <tbody>
+        {if $rep.events}
+        {foreach $rep.events as $e}
+        <tr><td>{$e.name}</td><td class="num">{$e.total}</td></tr>
+        {/foreach}
+        {else /}
+        <tr><td colspan="2" class="muted">还没有自定义事件。前台调用 <code>syrStat.track('事件名', {})</code> 即可上报</td></tr>
+        {/if}
+        </tbody>
+    </table>
+</div>
+
+<div class="stat-panel">
+    <h2>实时访问 <small>最近 30 条 PV 明细</small></h2>
+    <table>
+        <thead><tr><th>时间</th><th>页面</th><th>来源</th><th>设备</th><th>地区</th><th>IP</th></tr></thead>
+        <tbody>
+        {if $latest}
+        {foreach $latest as $v}
+        <tr>
+            <td class="num">{$v.created_at}</td>
+            <td class="url">{$v.title|default='—'}<div class="muted" style="font-size:12px;">{$v.url}</div></td>
+            <td>{$v.source_label}</td>
+            <td>{$v.device_label} · {$v.os} · {$v.browser}</td>
+            <td>{$v.region_label}</td>
+            <td class="num">{$v.ip}</td>
+        </tr>
+        {/foreach}
+        {else /}
+        <tr><td colspan="6" class="muted">还没有访问记录，前台刷新几个页面试试</td></tr>
+        {/if}
+        </tbody>
+    </table>
+</div>
+
+<script type="application/json" id="stat-data">{:json_encode($rep, JSON_UNESCAPED_UNICODE | JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT)}</script>
+{/block}
+
+{block name="script"}
+<script src="/assets/vendor/echarts.min.js"></script>
+<script>
+(function () {
+    var data = JSON.parse(document.getElementById('stat-data').textContent);
+    var dark = document.documentElement.getAttribute('data-theme') === 'dark';
+    var axis = dark ? '#8b98a5' : '#8a8f99';
+    var split = dark ? '#232b33' : '#f0f1f3';
+    var textColor = dark ? '#c3ccd6' : '#3c434a';
+
+    function chart(id, option) {
+        var el = document.getElementById(id);
+        if (!el || !window.echarts) return;
+        var c = echarts.init(el);
+        c.setOption(option);
+        window.addEventListener('resize', function () { c.resize(); });
+    }
+
+    var dates = data.series.map(function (r) { return r.date.slice(5); });
+    var pv = data.series.map(function (r) { return r.pv; });
+    var uv = data.series.map(function (r) { return r.uv; });
+    var vv = data.series.map(function (r) { return r.vv; });
+    var bounce = data.series.map(function (r) { return r.bounce; });
+
+    chart('chart-trend', {
+        color: ['#2563eb', '#22c55e', '#f59e0b', '#ef4444'],
+        tooltip: { trigger: 'axis' },
+        legend: { data: ['PV', 'UV', 'VV', '跳出率'], textStyle: { color: textColor }, top: 0 },
+        grid: { left: 48, right: 48, top: 44, bottom: 34 },
+        xAxis: { type: 'category', data: dates, axisLine: { lineStyle: { color: split } }, axisLabel: { color: axis } },
+        yAxis: [
+            { type: 'value', name: '数量', axisLabel: { color: axis }, splitLine: { lineStyle: { color: split } } },
+            { type: 'value', name: '跳出率 %', max: 100, axisLabel: { color: axis, formatter: '{value}%' }, splitLine: { show: false } }
+        ],
+        series: [
+            { name: 'PV', type: 'line', smooth: true, symbolSize: 6, data: pv, areaStyle: { opacity: 0.08 } },
+            { name: 'UV', type: 'line', smooth: true, symbolSize: 6, data: uv },
+            { name: 'VV', type: 'line', smooth: true, symbolSize: 6, data: vv },
+            { name: '跳出率', type: 'line', yAxisIndex: 1, smooth: true, symbolSize: 5, data: bounce, lineStyle: { type: 'dashed' } }
+        ]
+    });
+
+    var src = (data.source || []).map(function (s) { return { name: s.label, value: s.pv }; });
+    chart('chart-source', {
+        tooltip: { trigger: 'item', formatter: '{b}: {c} ({d}%)' },
+        legend: { bottom: 0, textStyle: { color: textColor } },
+        series: [{
+            type: 'pie', radius: ['45%', '68%'], center: ['50%', '44%'], avoidLabelOverlap: true,
+            label: { color: textColor }, data: src.length ? src : [{ name: '暂无数据', value: 1 }]
+        }]
+    });
+
+    var dev = (data.devices || []).map(function (d) { return { name: d.label, value: d.pv }; });
+    chart('chart-device', {
+        tooltip: { trigger: 'item', formatter: '{b}: {c} ({d}%)' },
+        legend: { bottom: 0, textStyle: { color: textColor } },
+        series: [{
+            type: 'pie', radius: '62%', center: ['50%', '44%'],
+            label: { color: textColor }, data: dev.length ? dev : [{ name: '暂无数据', value: 1 }]
+        }]
+    });
+
+    var reg = (data.regions || []).slice(0, 10).reverse();
+    chart('chart-region', {
+        tooltip: { trigger: 'axis', axisPointer: { type: 'shadow' } },
+        grid: { left: 80, right: 24, top: 16, bottom: 24 },
+        xAxis: { type: 'value', axisLabel: { color: axis }, splitLine: { lineStyle: { color: split } } },
+        yAxis: { type: 'category', data: reg.map(function (r) { return r.region; }), axisLabel: { color: axis }, axisLine: { lineStyle: { color: split } } },
+        series: [{ type: 'bar', data: reg.map(function (r) { return r.pv; }), barMaxWidth: 16, itemStyle: { color: '#2563eb', borderRadius: [0, 4, 4, 0] } }]
+    });
+
+    // 日期快捷按钮
+    document.querySelectorAll('[data-range]').forEach(function (btn) {
+        btn.addEventListener('click', function () {
+            var r = btn.getAttribute('data-range');
+            var day = 86400000;
+            var now = new Date();
+            var pad = function (n) { return String(n).padStart(2, '0'); };
+            var fmt = function (d) { return d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate()); };
+            var from, to;
+            if (r === 'today') { from = to = fmt(now); }
+            else if (r === 'yesterday') { var y = new Date(now.getTime() - day); from = to = fmt(y); }
+            else { var n = parseInt(r, 10); to = fmt(now); from = fmt(new Date(now.getTime() - (n - 1) * day)); }
+            var form = document.getElementById('stat-form');
+            form.querySelector('input[name="from"]').value = from;
+            form.querySelector('input[name="to"]').value = to;
+            form.submit();
+        });
+    });
+
+    // 补聚合
+    var aggBtn = document.getElementById('stat-agg');
+    if (aggBtn) {
+        aggBtn.addEventListener('click', function () {
+            if (!confirm('按天重算最近 2 天的聚合表？数据量大时会有几秒耗时。')) return;
+            var token = (document.querySelector('meta[name="csrf-token"]') || {}).content || '';
+            var fd = new FormData();
+            fd.append('_token', token);
+            fd.append('days', '2');
+            aggBtn.disabled = true;
+            aggBtn.textContent = '聚合中…';
+            fetch('/admin/stat/aggregate', { method: 'POST', body: fd, credentials: 'same-origin' })
+                .then(function (r) { return r.json(); })
+                .then(function (res) {
+                    aggBtn.disabled = false;
+                    aggBtn.textContent = '补聚合';
+                    alert(res.msg || (res.code === 0 ? '已完成' : '失败'));
+                    if (res.code === 0) location.reload();
+                })
+                .catch(function () {
+                    aggBtn.disabled = false;
+                    aggBtn.textContent = '补聚合';
+                    alert('请求失败，请重试');
+                });
+        });
+    }
+})();
+</script>
+{/block}

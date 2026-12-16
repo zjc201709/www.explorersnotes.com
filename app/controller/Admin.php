@@ -4,6 +4,7 @@ declare (strict_types = 1);
 namespace app\controller;
 
 use app\BaseController;
+use app\service\Stat as StatService;
 use think\facade\Db;
 
 class Admin extends BaseController
@@ -2374,5 +2375,52 @@ class Admin extends BaseController
         }
 
         return json(['code' => 0]);
+    }
+
+    /* ---------------- 网站统计 ---------------- */
+
+    /** 统计概览页 */
+    public function stat()
+    {
+        $from = (string) $this->request->param('from', date('Y-m-d', strtotime('-6 day')));
+        $to   = (string) $this->request->param('to', date('Y-m-d'));
+        $rep  = StatService::report($from, $to);
+
+        $latest = StatService::latestVisits(30);
+        foreach ($latest as &$v) {
+            $v['source_label'] = StatService::sourceLabel((string) ($v['source'] ?? ''));
+            $v['device_label'] = StatService::deviceLabel((string) ($v['device'] ?? ''));
+            $v['region_label'] = (string) (($v['province'] ?? '') !== '' ? $v['province'] : '未知');
+        }
+        unset($v);
+
+        return view('admin/stat', [
+            'rep'    => $rep,
+            'latest' => $latest,
+            'menu'   => 'stat',
+        ]);
+    }
+
+    /** 统计图表数据（JSON） */
+    public function statData()
+    {
+        $from = (string) $this->request->param('from', date('Y-m-d', strtotime('-6 day')));
+        $to   = (string) $this->request->param('to', date('Y-m-d'));
+        return json(array_merge(['code' => 0], StatService::report($from, $to)));
+    }
+
+    /** 手动补聚合（服务器没配定时任务时用） */
+    public function statAggregate()
+    {
+        $days = (int) $this->request->post('days', 2);
+        $days = max(1, min(90, $days));
+        $done = StatService::aggregateRecent($days);
+        $pruned = StatService::prune();
+        return json([
+            'code'   => 0,
+            'msg'    => '已聚合 ' . $days . ' 天' . ($pruned > 0 ? '，清理过期明细 ' . $pruned . ' 条' : ''),
+            'data'   => $done,
+            'pruned' => $pruned,
+        ]);
     }
 }

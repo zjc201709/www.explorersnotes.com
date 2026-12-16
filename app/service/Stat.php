@@ -1,0 +1,934 @@
+<?php
+declare (strict_types = 1);
+
+namespace app\service;
+
+use think\facade\Cache;
+use think\facade\Db;
+use think\facade\Log;
+
+/**
+ * 站内统计（对齐百度统计口径）
+ *
+ * PV   页面浏览量        每次页面加载 +1
+ * UV   独立访客          按 visitor_id（cookie）去重
+ * VV   访问次数          按会话（30 分钟无动作算结束）去重
+ * 新访客                  该 visitor_id 首次出现
+ * 跳出率                  只看了 1 个页面且没有事件的会话占比
+ * 访问时长                会话时长（首末次动作差），平均访问时长 = 会话时长总和 / 会话数
+ *
+ * 存储：Redis 做实时计数与会话热数据（不可用时自动降级为文件缓存/纯 MySQL），
+ *       MySQL 存 PV 明细、会话、访客、日聚合、事件明细与事件聚合。
+ */
+class Stat
+{
+    /** 会话空闲多久算结束（秒） */
+    public const SESSION_TTL = 1800;
+
+    /** 明细保留天数（聚合后清理） */
+    public const KEEP_DAYS = 180;
+
+    private static ?\Redis $redis = null;
+    private static bool $redisReady = false;
+    private static bool $tablesReady = false;
+
+    /* ---------------- 连接 / 建表 ---------------- */
+
+    public static function redis(): ?\Redis
+    {
+        if (self::$redisReady) {
+            return self::$redis;
+        }
+        self::$redisReady = true;
+        self::$redis = null;
+        if (!class_exists('\Redis') || !extension_loaded('redis')) {
+            return null;
+        }
+        try {
+            $r = new \Redis();
+            $host = (string) (env('REDIS_HOST', '127.0.0.1') ?: '127.0.0.1');
+            $port = (int) (env('REDIS_PORT', 6379) ?: 6379);
+            $auth = (string) env('REDIS_PASSWORD', '');
+            $db   = (int) (env('REDIS_DB', 0) ?: 0);
+            if (!$r->connect($host, $port, 1.2)) {
+                return null;
+            }
+            if ($auth !== '') {
+                $r->auth($auth);
+            }
+            if ($db > 0) {
+                $r->select($db);
+            }
+            $r->ping();
+            self::$redis = $r;
+        } catch (\Throwable $e) {
+            self::$redis = null;
+        }
+        return self::$redis;
+    }
+
+    public static function ensureTables(): void
+    {
+        if (self::$tablesReady) {
+            return;
+        }
+        self::$tablesReady = true;
+        try {
+            Db::execute("CREATE TABLE IF NOT EXISTS `stat_visits` (
+                `id` BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
+                `visitor_id` CHAR(32) NOT NULL DEFAULT '',
+                `session_id` CHAR(32) NOT NULL DEFAULT '',
+                `user_id` INT NOT NULL DEFAULT 0,
+                `url` VARCHAR(255) NOT NULL DEFAULT '',
+                `title` VARCHAR(255) NOT NULL DEFAULT '',
+                `referer` VARCHAR(255) NOT NULL DEFAULT '',
+                `source` VARCHAR(20) NOT NULL DEFAULT 'direct',
+                `source_host` VARCHAR(120) NOT NULL DEFAULT '',
+                `ip` VARCHAR(45) NOT NULL DEFAULT '',
+                `country` VARCHAR(40) NOT NULL DEFAULT '',
+                `province` VARCHAR(40) NOT NULL DEFAULT '',
+                `city` VARCHAR(40) NOT NULL DEFAULT '',
+                `device` VARCHAR(12) NOT NULL DEFAULT 'desktop',
+                `os` VARCHAR(20) NOT NULL DEFAULT '',
+                `browser` VARCHAR(20) NOT NULL DEFAULT '',
+                `screen` VARCHAR(16) NOT NULL DEFAULT '',
+                `is_new` TINYINT NOT NULL DEFAULT 0,
+                `stay` INT NOT NULL DEFAULT 0,
+                `stat_date` DATE NOT NULL,
+                `created_at` DATETIME NOT NULL,
+                PRIMARY KEY (`id`),
+                KEY `d_sid` (`stat_date`, `session_id`),
+                KEY `d_vid` (`stat_date`, `visitor_id`),
+                KEY `d_src` (`stat_date`, `source`),
+                KEY `d_url` (`stat_date`, `url`)
+            ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4");
+
+            Db::execute("CREATE TABLE IF NOT EXISTS `stat_sessions` (
+                `id` BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
+                `session_id` CHAR(32) NOT NULL,
+                `visitor_id` CHAR(32) NOT NULL DEFAULT '',
+                `user_id` INT NOT NULL DEFAULT 0,
+                `entry_url` VARCHAR(255) NOT NULL DEFAULT '',
+                `exit_url` VARCHAR(255) NOT NULL DEFAULT '',
+                `pageviews` INT NOT NULL DEFAULT 0,
+                `events` INT NOT NULL DEFAULT 0,
+                `duration` INT NOT NULL DEFAULT 0,
+                `bounced` TINYINT NOT NULL DEFAULT 1,
+                `source` VARCHAR(20) NOT NULL DEFAULT 'direct',
+                `source_host` VARCHAR(120) NOT NULL DEFAULT '',
+                `device` VARCHAR(12) NOT NULL DEFAULT 'desktop',
+                `os` VARCHAR(20) NOT NULL DEFAULT '',
+                `browser` VARCHAR(20) NOT NULL DEFAULT '',
+                `ip` VARCHAR(45) NOT NULL DEFAULT '',
+                `province` VARCHAR(40) NOT NULL DEFAULT '',
+                `city` VARCHAR(40) NOT NULL DEFAULT '',
+                `started_at` DATETIME NOT NULL,
+                `ended_at` DATETIME NOT NULL,
+                `stat_date` DATE NOT NULL,
+                PRIMARY KEY (`id`),
+                UNIQUE KEY `sid` (`session_id`),
+                KEY `d` (`stat_date`)
+            ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4");
+
+            Db::execute("CREATE TABLE IF NOT EXISTS `stat_visitors` (
+                `visitor_id` CHAR(32) NOT NULL,
+                `user_id` INT NOT NULL DEFAULT 0,
+                `visits` INT NOT NULL DEFAULT 1,
+                `first_at` DATETIME NOT NULL,
+                `last_at` DATETIME NOT NULL,
+                `first_date` DATE NOT NULL,
+                `ip` VARCHAR(45) NOT NULL DEFAULT '',
+                PRIMARY KEY (`visitor_id`),
+                KEY `fd` (`first_date`)
+            ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4");
+
+            Db::execute("CREATE TABLE IF NOT EXISTS `stat_daily` (
+                `stat_date` DATE NOT NULL,
+                `pv` INT NOT NULL DEFAULT 0,
+                `uv` INT NOT NULL DEFAULT 0,
+                `vv` INT NOT NULL DEFAULT 0,
+                `new_visitors` INT NOT NULL DEFAULT 0,
+                `bounced` INT NOT NULL DEFAULT 0,
+                `duration_sum` INT NOT NULL DEFAULT 0,
+                `events` INT NOT NULL DEFAULT 0,
+                `updated_at` DATETIME NOT NULL,
+                PRIMARY KEY (`stat_date`)
+            ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4");
+
+            Db::execute("CREATE TABLE IF NOT EXISTS `stat_daily_source` (
+                `stat_date` DATE NOT NULL,
+                `source` VARCHAR(20) NOT NULL DEFAULT '',
+                `pv` INT NOT NULL DEFAULT 0,
+                `uv` INT NOT NULL DEFAULT 0,
+                `sessions` INT NOT NULL DEFAULT 0,
+                PRIMARY KEY (`stat_date`, `source`)
+            ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4");
+
+            Db::execute("CREATE TABLE IF NOT EXISTS `stat_daily_page` (
+                `stat_date` DATE NOT NULL,
+                `url` VARCHAR(255) NOT NULL DEFAULT '',
+                `title` VARCHAR(255) NOT NULL DEFAULT '',
+                `pv` INT NOT NULL DEFAULT 0,
+                `uv` INT NOT NULL DEFAULT 0,
+                `duration_sum` INT NOT NULL DEFAULT 0,
+                PRIMARY KEY (`stat_date`, `url`),
+                KEY `pv` (`stat_date`, `pv`)
+            ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4");
+
+            Db::execute("CREATE TABLE IF NOT EXISTS `stat_daily_device` (
+                `stat_date` DATE NOT NULL,
+                `device` VARCHAR(12) NOT NULL DEFAULT '',
+                `pv` INT NOT NULL DEFAULT 0,
+                `uv` INT NOT NULL DEFAULT 0,
+                PRIMARY KEY (`stat_date`, `device`)
+            ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4");
+
+            Db::execute("CREATE TABLE IF NOT EXISTS `stat_daily_region` (
+                `stat_date` DATE NOT NULL,
+                `region` VARCHAR(60) NOT NULL DEFAULT '',
+                `pv` INT NOT NULL DEFAULT 0,
+                `uv` INT NOT NULL DEFAULT 0,
+                PRIMARY KEY (`stat_date`, `region`)
+            ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4");
+
+            Db::execute("CREATE TABLE IF NOT EXISTS `stat_events` (
+                `id` BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
+                `visitor_id` CHAR(32) NOT NULL DEFAULT '',
+                `session_id` CHAR(32) NOT NULL DEFAULT '',
+                `name` VARCHAR(60) NOT NULL DEFAULT '',
+                `params` VARCHAR(500) NOT NULL DEFAULT '',
+                `url` VARCHAR(255) NOT NULL DEFAULT '',
+                `stat_date` DATE NOT NULL,
+                `created_at` DATETIME NOT NULL,
+                PRIMARY KEY (`id`),
+                KEY `d_name` (`stat_date`, `name`)
+            ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4");
+
+            Db::execute("CREATE TABLE IF NOT EXISTS `stat_daily_event` (
+                `stat_date` DATE NOT NULL,
+                `name` VARCHAR(60) NOT NULL DEFAULT '',
+                `total` INT NOT NULL DEFAULT 0,
+                `uv` INT NOT NULL DEFAULT 0,
+                PRIMARY KEY (`stat_date`, `name`)
+            ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4");
+        } catch (\Throwable $e) {
+            Log::record('[stat] create tables failed: ' . $e->getMessage(), 'warning');
+        }
+    }
+
+    /* ---------------- UA / 来源 / 地区 ---------------- */
+
+    private const BOT_PATTERN = '/bot|crawl|spider|slurp|bingpreview|facebookexternalhit|embedly|quora link preview|'
+        . 'outbrain|pinterest\/0|vkShare|W3C_Validator|redditbot|applebot|semrush|ahrefs|mj12|dotbot|petalbot|'
+        . 'yandex|baiduspider|sogou|so360|google-inspectiontool|headlesschrome|phantomjs|python-requests|'
+        . 'python-urllib|curl\/|wget\/|scrapy|httpclient|go-http-client|okhttp|libwww-perl|apache-httpclient|'
+        . 'sitesucker|httrack|feedly|rss|sparkler|teoma|exabot|ia_archiver|archive\.org/i';
+
+    public static function isBot(string $ua): bool
+    {
+        if ($ua === '') {
+            return true;
+        }
+        return (bool) preg_match(self::BOT_PATTERN, $ua);
+    }
+
+    /** 解析设备 / 系统 / 浏览器 */
+    public static function ua(string $ua): array
+    {
+        $ua = $ua === '' ? '' : $ua;
+        $low = strtolower($ua);
+
+        $device = 'desktop';
+        if (preg_match('/ipad|tablet|playbook|silk|kindle/i', $ua)) {
+            $device = 'tablet';
+        } elseif (preg_match('/mobile|iphone|ipod|android.*mobile|windows phone|blackberry|opera mini|micromessenger/i', $ua)) {
+            $device = 'mobile';
+        } elseif (preg_match('/android/i', $ua)) {
+            $device = 'tablet';
+        }
+
+        $os = '其他';
+        $map = [
+            'Windows NT 10' => 'Windows 10/11',
+            'Windows NT 6.3' => 'Windows 8.1',
+            'Windows NT 6.1' => 'Windows 7',
+            'Windows' => 'Windows',
+            'iPhone' => 'iOS',
+            'iPad' => 'iPadOS',
+            'Mac OS X' => 'macOS',
+            'Android' => 'Android',
+            'HarmonyOS' => 'HarmonyOS',
+            'Linux' => 'Linux',
+        ];
+        foreach ($map as $needle => $label) {
+            if (strpos($ua, $needle) !== false) {
+                $os = $label;
+                break;
+            }
+        }
+
+        $browser = '其他';
+        $bmap = [
+            'MicroMessenger' => '微信',
+            'QQBrowser' => 'QQ浏览器',
+            'Edg' => 'Edge',
+            'OPR' => 'Opera',
+            'Firefox' => 'Firefox',
+            'Chrome' => 'Chrome',
+            'Safari' => 'Safari',
+            'MSIE' => 'IE',
+            'Trident' => 'IE',
+        ];
+        foreach ($bmap as $needle => $label) {
+            if (stripos($ua, $needle) !== false) {
+                $browser = $label;
+                break;
+            }
+        }
+        if ($browser === 'Chrome' && stripos($ua, 'Safari') !== false && stripos($ua, 'Chrome') === false) {
+            $browser = 'Safari';
+        }
+
+        return ['device' => $device, 'os' => $os, 'browser' => $browser, 'ua' => $low];
+    }
+
+    /** 来源归类：direct / search / social / external / internal */
+    public static function source(string $referer, string $selfHost, string $utm = ''): array
+    {
+        $referer = trim($referer);
+        if ($utm !== '') {
+            $utm = strtolower(substr($utm, 0, 40));
+            return ['source' => 'campaign', 'host' => $utm];
+        }
+        if ($referer === '') {
+            return ['source' => 'direct', 'host' => ''];
+        }
+        $host = strtolower((string) parse_url($referer, PHP_URL_HOST));
+        if ($host === '') {
+            return ['source' => 'direct', 'host' => ''];
+        }
+        if ($selfHost !== '' && (str_contains($host, $selfHost) || str_contains($selfHost, $host))) {
+            return ['source' => 'internal', 'host' => $host];
+        }
+        $search = ['baidu.com', 'google.', 'bing.com', 'sogou.com', 'so.com', 'sm.cn', 'yahoo.com', 'yandex.', 'duckduckgo.com', 'naver.com'];
+        foreach ($search as $s) {
+            if (str_contains($host, $s)) {
+                return ['source' => 'search', 'host' => $host];
+            }
+        }
+        $social = ['weibo.com', 't.cn', 'zhihu.com', 'douyin.com', 'tiktok.com', 'qq.com', 'weixin.qq.com', 'tieba.baidu.com',
+            'xiaohongshu.com', 'xhslink.com', 'bilibili.com', 'jianshu.com', 'toutiao.com', 'facebook.com', 'twitter.com',
+            'x.com', 'instagram.com', 'telegram', 't.me', 'reddit.com', 'youtube.com', 'wechat'];
+        foreach ($social as $s) {
+            if (str_contains($host, $s)) {
+                return ['source' => 'social', 'host' => $host];
+            }
+        }
+        return ['source' => 'external', 'host' => $host];
+    }
+
+    /** 来源中文名 */
+    public static function sourceLabel(string $s): string
+    {
+        return [
+            'direct'   => '直接访问',
+            'search'   => '搜索引擎',
+            'social'   => '社交媒体',
+            'external' => '外部链接',
+            'internal' => '站内跳转',
+            'campaign' => '推广活动',
+        ][$s] ?? $s;
+    }
+
+    /** 设备中文名 */
+    public static function deviceLabel(string $d): string
+    {
+        return ['desktop' => '电脑', 'mobile' => '手机', 'tablet' => '平板'][$d] ?? $d;
+    }
+
+    private const COUNTRY = [
+        'CN' => '中国', 'HK' => '中国香港', 'TW' => '中国台湾', 'MO' => '中国澳门',
+        'US' => '美国', 'JP' => '日本', 'KR' => '韩国', 'SG' => '新加坡', 'MY' => '马来西亚',
+        'TH' => '泰国', 'VN' => '越南', 'PH' => '菲律宾', 'ID' => '印度尼西亚', 'IN' => '印度',
+        'GB' => '英国', 'DE' => '德国', 'FR' => '法国', 'RU' => '俄罗斯', 'CA' => '加拿大',
+        'AU' => '澳大利亚', 'NZ' => '新西兰', 'BR' => '巴西', 'NL' => '荷兰', 'IT' => '意大利',
+        'ES' => '西班牙', 'SE' => '瑞典', 'CH' => '瑞士', 'AE' => '阿联酋', 'SA' => '沙特',
+        'TR' => '土耳其', 'MX' => '墨西哥', 'AR' => '阿根廷', 'ZA' => '南非', 'EG' => '埃及',
+        'PK' => '巴基斯坦', 'BD' => '孟加拉', 'MM' => '缅甸', 'KH' => '柬埔寨', 'LA' => '老挝',
+        'MN' => '蒙古', 'KZ' => '哈萨克斯坦', 'UA' => '乌克兰', 'PL' => '波兰', 'IE' => '爱尔兰',
+        'BE' => '比利时', 'AT' => '奥地利', 'DK' => '丹麦', 'NO' => '挪威', 'FI' => '芬兰',
+        'PT' => '葡萄牙', 'GR' => '希腊', 'IL' => '以色列', 'IR' => '伊朗', 'IQ' => '伊拉克',
+    ];
+
+    /**
+     * 地区：优先用 CDN 的地理头（Cloudflare / 部分加速服务会给），拿不到就记未知。
+     * 想精确到省市，可把 ip2region.xdb 放到 runtime/data/ 后自行扩展这里。
+     */
+    public static function geo(string $ip, array $headers = []): array
+    {
+        if ($ip === '' || self::isPrivateIp($ip)) {
+            return ['country' => '本地', 'province' => '本地', 'city' => ''];
+        }
+        $get = function (string $k) use ($headers) {
+            return trim((string) ($headers[$k] ?? ''));
+        };
+        $cc   = strtoupper($get('cf-ipcountry') ?: $get('x-country-code'));
+        $city = $get('cf-ipcity') ?: $get('x-city');
+        $region = $get('cf-region') ?: $get('x-region');
+
+        $country = $cc !== '' ? (self::COUNTRY[$cc] ?? $cc) : '';
+        $province = $region !== '' ? $region : $country;
+
+        return [
+            'country'  => $country !== '' ? $country : '未知',
+            'province' => $province !== '' ? $province : '未知',
+            'city'     => $city,
+        ];
+    }
+
+    private static function isPrivateIp(string $ip): bool
+    {
+        if (!filter_var($ip, FILTER_VALIDATE_IP)) {
+            return true;
+        }
+        if (filter_var($ip, FILTER_VALIDATE_IP, FILTER_FLAG_NO_PRIV_RANGE | FILTER_FLAG_NO_RES_RANGE) === false) {
+            return true;
+        }
+        return false;
+    }
+
+    /** 只留路径，去掉域名/协议，压掉超长 query */
+    public static function cleanPath(string $url): string
+    {
+        $url = trim($url);
+        if ($url === '') {
+            return '/';
+        }
+        if (preg_match('#^https?://#i', $url)) {
+            $p = (string) parse_url($url, PHP_URL_PATH);
+            $q = (string) parse_url($url, PHP_URL_QUERY);
+            $url = ($p === '' ? '/' : $p) . ($q === '' ? '' : '?' . $q);
+        }
+        $url = '/' . ltrim($url, '/');
+        return mb_substr($url, 0, 250);
+    }
+
+    /* ---------------- 采集 ---------------- */
+
+    /** 是否超出上报频率（Redis 不可用时不限流） */
+    public static function rateLimited(string $ip): bool
+    {
+        $r = self::redis();
+        if (!$r || $ip === '') {
+            return false;
+        }
+        try {
+            $key = 'stat:rl:' . md5($ip) . ':' . date('YmdHi');
+            $n = (int) $r->incr($key);
+            if ($n === 1) {
+                $r->expire($key, 90);
+            }
+            return $n > 240;
+        } catch (\Throwable $e) {
+            return false;
+        }
+    }
+
+    /** 记录一次页面浏览 */
+    public static function visit(array $d, string $ip, string $uaRaw, array $headers = []): array
+    {
+        self::ensureTables();
+        $now  = time();
+        $dt   = date('Y-m-d H:i:s', $now);
+        $date = date('Y-m-d', $now);
+
+        $vid = self::token((string) ($d['vid'] ?? ''));
+        $sid = self::token((string) ($d['sid'] ?? ''));
+        $url = self::cleanPath((string) ($d['url'] ?? '/'));
+        $title = mb_substr(trim((string) ($d['title'] ?? '')), 0, 200);
+        $referer = mb_substr(trim((string) ($d['referer'] ?? '')), 0, 250);
+        $selfHost = strtolower((string) parse_url((string) ($d['host'] ?? ''), PHP_URL_HOST));
+        if ($selfHost === '') {
+            $selfHost = strtolower((string) parse_url(site_base(), PHP_URL_HOST));
+        }
+        $utm = (string) ($d['utm'] ?? '');
+        $screen = mb_substr((string) ($d['screen'] ?? ''), 0, 15);
+        $uid = (int) session('user_id');
+
+        $ua = self::ua($uaRaw);
+        $src = self::source($referer, $selfHost === '' ? '' : preg_replace('/^www\./', '', $selfHost), $utm);
+        $geo = self::geo($ip, $headers);
+
+        // 新访客判定：首次写入 stat_visitors 即为新访客
+        $isNew = 0;
+        try {
+            $affected = Db::execute(
+                'INSERT IGNORE INTO `stat_visitors` (`visitor_id`,`user_id`,`visits`,`first_at`,`last_at`,`first_date`,`ip`) VALUES (?,?,?,?,?,?,?)',
+                [$vid, $uid, 1, $dt, $dt, $date, $ip]
+            );
+            $isNew = $affected > 0 ? 1 : 0;
+            if (!$isNew) {
+                Db::execute('UPDATE `stat_visitors` SET `visits`=`visits`+1, `last_at`=?, `user_id`=IF(? > 0, ?, `user_id`) WHERE `visitor_id`=?', [$dt, $uid, $uid, $vid]);
+            }
+        } catch (\Throwable $e) {
+            Log::record('[stat] visitor: ' . $e->getMessage(), 'warning');
+        }
+
+        // PV 明细
+        try {
+            Db::name('stat_visits')->insert([
+                'visitor_id'  => $vid,
+                'session_id'  => $sid,
+                'user_id'     => $uid,
+                'url'         => $url,
+                'title'       => $title,
+                'referer'     => $referer,
+                'source'      => $src['source'],
+                'source_host' => mb_substr($src['host'], 0, 100),
+                'ip'          => $ip,
+                'country'     => $geo['country'],
+                'province'    => $geo['province'],
+                'city'        => $geo['city'],
+                'device'      => $ua['device'],
+                'os'          => $ua['os'],
+                'browser'     => $ua['browser'],
+                'screen'      => $screen,
+                'is_new'      => $isNew,
+                'stay'        => max(0, min(7200, (int) ($d['stay'] ?? 0))),
+                'stat_date'   => $date,
+                'created_at'  => $dt,
+            ]);
+        } catch (\Throwable $e) {
+            Log::record('[stat] visit: ' . $e->getMessage(), 'warning');
+        }
+
+        // 会话（一次 upsert，不依赖 Redis 过期事件）
+        try {
+            Db::execute(
+                'INSERT INTO `stat_sessions`
+                (`session_id`,`visitor_id`,`user_id`,`entry_url`,`exit_url`,`pageviews`,`events`,`duration`,`bounced`,
+                 `source`,`source_host`,`device`,`os`,`browser`,`ip`,`province`,`city`,`started_at`,`ended_at`,`stat_date`)
+                VALUES (?,?,?,?,?,1,0,0,1,?,?,?,?,?,?,?,?,?,?,?)
+                ON DUPLICATE KEY UPDATE
+                 `bounced` = IF(`pageviews` <= 1 AND `events` = 0, 1, 0),
+                 `exit_url` = VALUES(`exit_url`),
+                 `pageviews` = `pageviews` + 1,
+                 `ended_at` = VALUES(`ended_at`),
+                 `duration` = TIMESTAMPDIFF(SECOND, `started_at`, VALUES(`ended_at`)),
+                 `user_id` = IF(VALUES(`user_id`) > 0, VALUES(`user_id`), `user_id`)',
+                [$sid, $vid, $uid, $url, $url, $src['source'], mb_substr($src['host'], 0, 100),
+                 $ua['device'], $ua['os'], $ua['browser'], $ip, $geo['province'], $geo['city'], $dt, $dt, $date]
+            );
+        } catch (\Throwable $e) {
+            Log::record('[stat] session: ' . $e->getMessage(), 'warning');
+        }
+
+        self::realtime($date, 'pv', 1, $vid, $sid);
+
+        return ['vid' => $vid, 'sid' => $sid, 'new' => $isNew];
+    }
+
+    /** 离开页面时回传停留时长 */
+    public static function stay(array $d): void
+    {
+        $sid = self::token((string) ($d['sid'] ?? ''));
+        $sec = max(0, min(7200, (int) ($d['duration'] ?? 0)));
+        if ($sid === '') {
+            return;
+        }
+        try {
+            Db::execute('UPDATE `stat_visits` SET `stay` = ? WHERE `session_id` = ? ORDER BY `id` DESC LIMIT 1', [$sec, $sid]);
+            Db::execute(
+                'UPDATE `stat_sessions` SET `duration` = GREATEST(`duration`, ?), `bounced` = IF(`pageviews` <= 1 AND `events` = 0, 1, 0) WHERE `session_id` = ?',
+                [$sec, $sid]
+            );
+        } catch (\Throwable $e) {
+            Log::record('[stat] stay: ' . $e->getMessage(), 'warning');
+        }
+    }
+
+    /** 自定义事件 */
+    public static function event(array $d, string $ip = ''): void
+    {
+        self::ensureTables();
+        $date = date('Y-m-d');
+        $dt = date('Y-m-d H:i:s');
+        $name = mb_substr(trim((string) ($d['name'] ?? '')), 0, 60);
+        if ($name === '') {
+            return;
+        }
+        $vid = self::token((string) ($d['vid'] ?? ''));
+        $sid = self::token((string) ($d['sid'] ?? ''));
+        $params = $d['params'] ?? '';
+        if (is_array($params)) {
+            $params = json_encode($params, JSON_UNESCAPED_UNICODE);
+        }
+        $params = mb_substr((string) $params, 0, 480);
+
+        try {
+            Db::name('stat_events')->insert([
+                'visitor_id' => $vid,
+                'session_id' => $sid,
+                'name'       => $name,
+                'params'     => $params,
+                'url'        => self::cleanPath((string) ($d['url'] ?? '')),
+                'stat_date'  => $date,
+                'created_at' => $dt,
+            ]);
+            if ($sid !== '') {
+                Db::execute('UPDATE `stat_sessions` SET `events` = `events` + 1, `bounced` = 0, `ended_at` = ? WHERE `session_id` = ?', [$dt, $sid]);
+            }
+        } catch (\Throwable $e) {
+            Log::record('[stat] event: ' . $e->getMessage(), 'warning');
+        }
+
+        self::realtime($date, 'events', 1, $vid, $sid, $name);
+    }
+
+    /** Redis 实时计数（不可用时静默跳过） */
+    private static function realtime(string $date, string $field, int $inc, string $vid, string $sid, string $eventName = ''): void
+    {
+        $r = self::redis();
+        if (!$r) {
+            return;
+        }
+        try {
+            $key = 'stat:rt:' . $date;
+            $r->hIncrBy($key, $field, $inc);
+            $r->expire($key, 86400 * 4);
+            $r->pfAdd('stat:uv:' . $date, [$vid]);
+            $r->expire('stat:uv:' . $date, 86400 * 4);
+            if ($eventName !== '') {
+                $ek = 'stat:ev:' . $date;
+                $r->hIncrBy($ek, $eventName, 1);
+                $r->expire($ek, 86400 * 4);
+            }
+            if ($sid !== '') {
+                $sk = 'stat:sess:' . $sid;
+                $r->hSet($sk, 'last_at', (string) time());
+                $r->expire($sk, self::SESSION_TTL);
+                if ($inc > 0 && $field === 'pv') {
+                    $r->hIncrBy($sk, 'pv', 1);
+                }
+            }
+        } catch (\Throwable $e) {
+        }
+    }
+
+    /** 今日实时 PV / UV / 事件（Redis 有就用 Redis） */
+    public static function realtimeToday(): array
+    {
+        $date = date('Y-m-d');
+        $r = self::redis();
+        $pv = $uv = $ev = 0;
+        if ($r) {
+            try {
+                $pv = (int) $r->hGet('stat:rt:' . $date, 'pv');
+                $uv = (int) $r->pfCount('stat:uv:' . $date);
+                $ev = (int) $r->hGet('stat:rt:' . $date, 'events');
+            } catch (\Throwable $e) {
+            }
+        }
+        return ['pv' => $pv, 'uv' => $uv, 'events' => $ev];
+    }
+
+    /* ---------------- 聚合 ---------------- */
+
+    /** 聚合某一天（可重复执行，结果幂等） */
+    public static function aggregate(string $date): array
+    {
+        self::ensureTables();
+        if (!preg_match('/^\d{4}-\d{2}-\d{2}$/', $date)) {
+            throw new \InvalidArgumentException('日期格式应为 YYYY-MM-DD');
+        }
+        $out = ['date' => $date, 'pv' => 0, 'uv' => 0, 'vv' => 0, 'events' => 0];
+
+        try {
+            $v = Db::query(
+                'SELECT COUNT(*) AS pv, COUNT(DISTINCT `visitor_id`) AS uv, COALESCE(SUM(`is_new`),0) AS newv
+                 FROM `stat_visits` WHERE `stat_date` = ?',
+                [$date]
+            )[0] ?? [];
+            $s = Db::query(
+                'SELECT COUNT(*) AS vv, COALESCE(SUM(`bounced`),0) AS bounced, COALESCE(SUM(`duration`),0) AS dur
+                 FROM `stat_sessions` WHERE `stat_date` = ?',
+                [$date]
+            )[0] ?? [];
+            $e = Db::query('SELECT COUNT(*) AS c FROM `stat_events` WHERE `stat_date` = ?', [$date])[0] ?? [];
+
+            $out['pv'] = (int) ($v['pv'] ?? 0);
+            $out['uv'] = (int) ($v['uv'] ?? 0);
+            $out['vv'] = (int) ($s['vv'] ?? 0);
+            $out['events'] = (int) ($e['c'] ?? 0);
+
+            Db::execute(
+                'REPLACE INTO `stat_daily` (`stat_date`,`pv`,`uv`,`vv`,`new_visitors`,`bounced`,`duration_sum`,`events`,`updated_at`)
+                 VALUES (?,?,?,?,?,?,?,?,?)',
+                [$date, $out['pv'], $out['uv'], $out['vv'], (int) ($v['newv'] ?? 0),
+                 (int) ($s['bounced'] ?? 0), (int) ($s['dur'] ?? 0), $out['events'], date('Y-m-d H:i:s')]
+            );
+
+            foreach (['stat_daily_source' => 'source', 'stat_daily_device' => 'device'] as $table => $col) {
+                Db::execute("DELETE FROM `{$table}` WHERE `stat_date` = ?", [$date]);
+                Db::execute(
+                    "INSERT INTO `{$table}` (`stat_date`,`{$col}`,`pv`,`uv`)
+                     SELECT `stat_date`, `{$col}`, COUNT(*), COUNT(DISTINCT `visitor_id`)
+                     FROM `stat_visits` WHERE `stat_date` = ? GROUP BY `{$col}`",
+                    [$date]
+                );
+            }
+            // 来源还要会话数
+            Db::execute(
+                'UPDATE `stat_daily_source` s SET `sessions` = (
+                    SELECT COUNT(*) FROM `stat_sessions` ss WHERE ss.`stat_date` = s.`stat_date` AND ss.`source` = s.`source`
+                ) WHERE s.`stat_date` = ?',
+                [$date]
+            );
+
+            Db::execute('DELETE FROM `stat_daily_page` WHERE `stat_date` = ?', [$date]);
+            Db::execute(
+                'INSERT INTO `stat_daily_page` (`stat_date`,`url`,`title`,`pv`,`uv`,`duration_sum`)
+                 SELECT `stat_date`, `url`, MAX(`title`), COUNT(*), COUNT(DISTINCT `visitor_id`), SUM(`stay`)
+                 FROM `stat_visits` WHERE `stat_date` = ? GROUP BY `url`',
+                [$date]
+            );
+
+            Db::execute('DELETE FROM `stat_daily_region` WHERE `stat_date` = ?', [$date]);
+            Db::execute(
+                'INSERT INTO `stat_daily_region` (`stat_date`,`region`,`pv`,`uv`)
+                 SELECT `stat_date`, `province`, COUNT(*), COUNT(DISTINCT `visitor_id`)
+                 FROM `stat_visits` WHERE `stat_date` = ? GROUP BY `province`',
+                [$date]
+            );
+
+            Db::execute('DELETE FROM `stat_daily_event` WHERE `stat_date` = ?', [$date]);
+            Db::execute(
+                'INSERT INTO `stat_daily_event` (`stat_date`,`name`,`total`,`uv`)
+                 SELECT `stat_date`, `name`, COUNT(*), COUNT(DISTINCT `visitor_id`)
+                 FROM `stat_events` WHERE `stat_date` = ? GROUP BY `name`',
+                [$date]
+            );
+        } catch (\Throwable $e) {
+            Log::record('[stat] aggregate ' . $date . ': ' . $e->getMessage(), 'warning');
+        }
+
+        return $out;
+    }
+
+    /** 补算最近 N 天（含今天） */
+    public static function aggregateRecent(int $days = 2): array
+    {
+        $days = max(1, min(90, $days));
+        $done = [];
+        for ($i = $days - 1; $i >= 0; $i--) {
+            $done[] = self::aggregate(date('Y-m-d', strtotime("-{$i} day")));
+        }
+        return $done;
+    }
+
+    /** 清理过期明细（保留 KEEP_DAYS 天） */
+    public static function prune(int $keepDays = self::KEEP_DAYS): int
+    {
+        $limit = date('Y-m-d', strtotime('-' . max(30, $keepDays) . ' day'));
+        $n = 0;
+        foreach (['stat_visits', 'stat_events', 'stat_sessions'] as $t) {
+            try {
+                $n += (int) Db::execute("DELETE FROM `{$t}` WHERE `stat_date` < ?", [$limit]);
+            } catch (\Throwable $e) {
+            }
+        }
+        return $n;
+    }
+
+    /* ---------------- 查询（后台） ---------------- */
+
+    public static function dateRange(string $from, string $to): array
+    {
+        $from = preg_match('/^\d{4}-\d{2}-\d{2}$/', $from) ? $from : date('Y-m-d', strtotime('-6 day'));
+        $to   = preg_match('/^\d{4}-\d{2}-\d{2}$/', $to) ? $to : date('Y-m-d');
+        if ($from > $to) {
+            [$from, $to] = [$to, $from];
+        }
+        // 最多查 366 天
+        if (strtotime($from) < strtotime($to . ' -366 day')) {
+            $from = date('Y-m-d', strtotime($to . ' -366 day'));
+        }
+        return [$from, $to];
+    }
+
+    /** 区间汇总 + 各维度排行 */
+    public static function report(string $from, string $to): array
+    {
+        self::ensureTables();
+        [$from, $to] = self::dateRange($from, $to);
+
+        $daily = [];
+        try {
+            $rows = Db::name('stat_daily')->whereBetween('stat_date', [$from, $to])->order('stat_date asc')->select()->toArray();
+            foreach ($rows as $r) {
+                $daily[(string) $r['stat_date']] = $r;
+            }
+        } catch (\Throwable $e) {
+        }
+
+        // 补齐没有数据的日期，折线图不断档
+        $series = [];
+        $cursor = strtotime($from);
+        $end = strtotime($to);
+        while ($cursor <= $end) {
+            $d = date('Y-m-d', $cursor);
+            $row = $daily[$d] ?? null;
+            $vv = (int) ($row['vv'] ?? 0);
+            $bounced = (int) ($row['bounced'] ?? 0);
+            $series[] = [
+                'date'       => $d,
+                'pv'         => (int) ($row['pv'] ?? 0),
+                'uv'         => (int) ($row['uv'] ?? 0),
+                'vv'         => $vv,
+                'new'        => (int) ($row['new_visitors'] ?? 0),
+                'bounce'     => $vv > 0 ? round($bounced / $vv * 100, 2) : 0,
+                'avg_time'   => $vv > 0 ? (int) round(((int) ($row['duration_sum'] ?? 0)) / $vv) : 0,
+                'events'     => (int) ($row['events'] ?? 0),
+            ];
+            $cursor = strtotime('+1 day', $cursor);
+        }
+
+        $sum = ['pv' => 0, 'uv' => 0, 'vv' => 0, 'new' => 0, 'bounced' => 0, 'duration' => 0, 'events' => 0];
+        foreach ($series as $r) {
+            $sum['pv'] += $r['pv'];
+            $sum['vv'] += $r['vv'];
+            $sum['new'] += $r['new'];
+            $sum['duration'] += $r['avg_time'] * $r['vv'];
+            $sum['events'] += $r['events'];
+        }
+        // UV 区间不能简单相加，单独算去重
+        $uv = 0;
+        try {
+            $uv = (int) Db::name('stat_visits')->whereBetween('stat_date', [$from, $to])->count('DISTINCT visitor_id');
+            $bounced = (int) Db::name('stat_sessions')->whereBetween('stat_date', [$from, $to])->where('bounced', 1)->count();
+            $sum['bounced'] = $bounced;
+        } catch (\Throwable $e) {
+        }
+        $totals = [
+            'pv'       => $sum['pv'],
+            'uv'       => $uv,
+            'vv'       => $sum['vv'],
+            'new'      => $sum['new'],
+            'bounce'   => $sum['vv'] > 0 ? round($sum['bounced'] / $sum['vv'] * 100, 2) : 0,
+            'avg_time' => $sum['vv'] > 0 ? (int) round($sum['duration'] / $sum['vv']) : 0,
+            'events'   => $sum['events'],
+        ];
+
+        $source = [];
+        try {
+            $rows = Db::query(
+                'SELECT `source`, SUM(`pv`) AS pv, SUM(`sessions`) AS sessions FROM `stat_daily_source`
+                 WHERE `stat_date` BETWEEN ? AND ? GROUP BY `source` ORDER BY pv DESC',
+                [$from, $to]
+            );
+            $uvRows = Db::query(
+                'SELECT `source`, COUNT(DISTINCT `visitor_id`) AS uv FROM `stat_visits`
+                 WHERE `stat_date` BETWEEN ? AND ? GROUP BY `source`',
+                [$from, $to]
+            );
+            $uvMap = [];
+            foreach ($uvRows as $u) {
+                $uvMap[(string) $u['source']] = (int) $u['uv'];
+            }
+            foreach ($rows as $r) {
+                $source[] = [
+                    'source' => (string) $r['source'],
+                    'label'  => self::sourceLabel((string) $r['source']),
+                    'pv'     => (int) $r['pv'],
+                    'uv'     => $uvMap[(string) $r['source']] ?? 0,
+                    'vv'     => (int) $r['sessions'],
+                ];
+            }
+        } catch (\Throwable $e) {
+        }
+
+        $pages = [];
+        try {
+            $pages = Db::query(
+                'SELECT `url`, MAX(`title`) AS title, SUM(`pv`) AS pv, SUM(`duration_sum`) AS dur
+                 FROM `stat_daily_page` WHERE `stat_date` BETWEEN ? AND ?
+                 GROUP BY `url` ORDER BY pv DESC LIMIT 30',
+                [$from, $to]
+            );
+            foreach ($pages as &$p) {
+                $p['pv'] = (int) $p['pv'];
+                $p['avg_time'] = $p['pv'] > 0 ? (int) round((int) $p['dur'] / $p['pv']) : 0;
+                $p['title'] = (string) ($p['title'] ?: $p['url']);
+            }
+            unset($p);
+        } catch (\Throwable $e) {
+        }
+
+        $devices = [];
+        try {
+            $rows = Db::query(
+                'SELECT `device`, SUM(`pv`) AS pv FROM `stat_daily_device` WHERE `stat_date` BETWEEN ? AND ? GROUP BY `device` ORDER BY pv DESC',
+                [$from, $to]
+            );
+            foreach ($rows as $r) {
+                $devices[] = ['device' => (string) $r['device'], 'label' => self::deviceLabel((string) $r['device']), 'pv' => (int) $r['pv']];
+            }
+        } catch (\Throwable $e) {
+        }
+
+        $regions = [];
+        try {
+            $rows = Db::query(
+                'SELECT `region`, SUM(`pv`) AS pv FROM `stat_daily_region` WHERE `stat_date` BETWEEN ? AND ? GROUP BY `region` ORDER BY pv DESC LIMIT 15',
+                [$from, $to]
+            );
+            foreach ($rows as $r) {
+                $regions[] = ['region' => (string) $r['region'], 'pv' => (int) $r['pv']];
+            }
+        } catch (\Throwable $e) {
+        }
+
+        $events = [];
+        try {
+            $rows = Db::query(
+                'SELECT `name`, SUM(`total`) AS total FROM `stat_daily_event` WHERE `stat_date` BETWEEN ? AND ? GROUP BY `name` ORDER BY total DESC LIMIT 20',
+                [$from, $to]
+            );
+            foreach ($rows as $r) {
+                $events[] = ['name' => (string) $r['name'], 'total' => (int) $r['total']];
+            }
+        } catch (\Throwable $e) {
+        }
+
+        return [
+            'from'    => $from,
+            'to'      => $to,
+            'series'  => $series,
+            'totals'  => $totals,
+            'source'  => $source,
+            'pages'   => $pages,
+            'devices' => $devices,
+            'regions' => $regions,
+            'events'  => $events,
+            'real'    => self::realtimeToday(),
+            'redis'   => self::redis() !== null,
+        ];
+    }
+
+    /** 最近一条访客明细（后台「实时访客」用） */
+    public static function latestVisits(int $limit = 30): array
+    {
+        self::ensureTables();
+        try {
+            return Db::name('stat_visits')->order('id desc')->limit($limit)->select()->toArray();
+        } catch (\Throwable $e) {
+            return [];
+        }
+    }
+
+    private static function token(string $v): string
+    {
+        $v = strtolower(trim($v));
+        return preg_match('/^[a-z0-9]{16,32}$/', $v) ? $v : bin2hex(random_bytes(16));
+    }
+}

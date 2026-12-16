@@ -1,0 +1,95 @@
+<?php
+declare (strict_types = 1);
+
+namespace app\controller;
+
+use app\service\Stat as StatService;
+use think\facade\Log;
+use think\Request;
+
+/**
+ * 统计上报接口（前台 JS 用 sendBeacon 打过来）
+ * 不做 CSRF 校验（见 app/middleware/Csrf.php 白名单），只做频率限制和字段清洗。
+ */
+class Stat
+{
+    /** 采集入口：t=pv|stay|event */
+    public function collect(Request $request)
+    {
+        if (!$request->isPost()) {
+            return response('', 204);
+        }
+
+        $ip = (string) $request->ip();
+        if (StatService::rateLimited($ip)) {
+            return response('', 429);
+        }
+
+        $ua = (string) $request->header('user-agent', '');
+        if (StatService::isBot($ua)) {
+            return response('', 204);
+        }
+
+        $type = (string) $request->post('t', 'pv');
+
+        $vid = (string) $request->cookie('syr_vid', '');
+        if (!preg_match('/^[a-z0-9]{16,32}$/', $vid)) {
+            $vid = bin2hex(random_bytes(16));
+        }
+        $sid = (string) $request->cookie('syr_sid', '');
+        $sidTs = (int) $request->cookie('syr_sid_ts', 0);
+        if (!preg_match('/^[a-z0-9]{16,32}$/', $sid) || (time() - $sidTs) > StatService::SESSION_TTL) {
+            $sid = bin2hex(random_bytes(16));
+        }
+
+        // 一年 / 30 分钟
+        $expireVid = time() + 86400 * 365;
+        $expireSid = time() + StatService::SESSION_TTL;
+        if (!headers_sent()) {
+            setcookie('syr_vid', $vid, ['expires' => $expireVid, 'path' => '/', 'samesite' => 'Lax']);
+            setcookie('syr_sid', $sid, ['expires' => $expireSid, 'path' => '/', 'samesite' => 'Lax']);
+            setcookie('syr_sid_ts', (string) time(), ['expires' => $expireSid, 'path' => '/', 'samesite' => 'Lax']);
+        }
+
+        $payload = [
+            'vid'     => $vid,
+            'sid'     => $sid,
+            'url'     => mb_substr((string) $request->post('url', '/'), 0, 250),
+            'title'   => mb_substr((string) $request->post('title', ''), 0, 200),
+            'referer' => mb_substr((string) $request->post('ref', ''), 0, 250),
+            'screen'  => mb_substr((string) $request->post('screen', ''), 0, 15),
+            'utm'     => mb_substr((string) $request->post('utm', ''), 0, 40),
+            'host'    => (string) $request->host(),
+            'stay'    => (int) $request->post('stay', 0),
+            'duration' => (int) $request->post('dur', 0),
+            'name'    => (string) $request->post('name', ''),
+            'params'  => (string) $request->post('params', ''),
+        ];
+
+        // 地理信息：Cloudflare 等 CDN 会带国家/城市头
+        $headers = [
+            'cf-ipcountry'  => (string) $request->header('cf-ipcountry', ''),
+            'cf-region'     => (string) $request->header('cf-region', ''),
+            'cf-ipcity'     => (string) $request->header('cf-ipcity', ''),
+            'x-country-code' => (string) $request->header('x-country-code', ''),
+            'x-region'      => (string) $request->header('x-region', ''),
+            'x-city'        => (string) $request->header('x-city', ''),
+        ];
+
+        try {
+            if ($type === 'stay') {
+                StatService::stay($payload);
+            } elseif ($type === 'event') {
+                if (trim((string) $payload['name']) !== '') {
+                    StatService::event($payload, $ip);
+                }
+            } else {
+                StatService::visit($payload, $ip, $ua, $headers);
+            }
+        } catch (\Throwable $e) {
+            Log::record('[stat] collect: ' . $e->getMessage(), 'warning');
+        }
+
+        return response('', 204);
+    }
+}

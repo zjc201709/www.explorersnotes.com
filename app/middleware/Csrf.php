@@ -12,6 +12,10 @@ class Csrf
 {
     public function handle($request, \Closure $next)
     {
+        // 统计上报接口由前台 JS sendBeacon 直接打过来，没有页面 token
+        if (in_array(trim($request->pathinfo(), '/'), ['stat/collect'], true)) {
+            return $next($request);
+        }
         if ($request->isPost()) {
             $token   = $request->post('_token', '') ?: $request->header('x-csrf-token', '');
             $session = Session::get('_csrf');
