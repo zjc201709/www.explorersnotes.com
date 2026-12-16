@@ -19,9 +19,9 @@
     })();
     </script>
 </head>
-<body class="page-admin{if condition="is_embed_request()"} is-frag{/if}">
+<body class="page-admin{if is_embed_request()} is-frag{/if}">
 <div class="admin-shell" id="admin-shell">
-    {if condition="!is_embed_request()"}
+    {if !is_embed_request()}
     <header class="fa-top">
         <button class="fa-icon-btn" id="fa-collapse" type="button" title="收起 / 展开侧栏">☰</button>
         <a class="fa-logo" href="/admin">{$site.name}<small>管理后台</small></a>
@@ -42,7 +42,7 @@
     {/if}
 
     <div class="fa-body">
-        {if condition="!is_embed_request()"}
+        {if !is_embed_request()}
         <aside class="admin-side" id="fa-side" data-active="{if in_array($menu, ['articles','categories','comments'])}content{elseif in_array($menu, ['topics','replies','reports','boards','tags'])}community{elseif in_array($menu, ['users','roles','identities','audits'])}people{elseif in_array($menu, ['widgets','navs'])}appearance{elseif in_array($menu, ['settings','mail','mail_send','stat'])}system{/if}">
             <div class="fa-side-group" data-group="content">
                 <div class="fa-side-title">内容管理</div>
@@ -91,7 +91,7 @@
 </div>
 <script src="/assets/editor.js?v={:substr(md5((string) @filemtime(public_path() . 'assets/editor.js')), 0, 8)}"></script>
 <script src="/assets/admin-tabs.js?v={:substr(md5((string) @filemtime(public_path() . 'assets/admin-tabs.js')), 0, 8)}"></script>
-{if condition="!is_embed_request()"}<script src="/assets/admin-shell.js?v={:substr(md5((string) @filemtime(public_path() . 'assets/admin-shell.js')), 0, 8)}"></script>{/if}
+{if !is_embed_request()}<script src="/assets/admin-shell.js?v={:substr(md5((string) @filemtime(public_path() . 'assets/admin-shell.js')), 0, 8)}"></script>{/if}
 <script src="/assets/ui.js?v={:substr(md5((string) @filemtime(public_path() . 'assets/ui.js')), 0, 8)}"></script>
 <script src="/assets/app.js"></script>
 {block name="script"}{/block}
