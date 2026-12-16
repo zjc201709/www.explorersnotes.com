@@ -137,8 +137,14 @@
   closeAllBtn.className = 'admin-tabs-act';
   closeAllBtn.textContent = '关闭全部';
   closeAllBtn.title = '关闭所有标签，只留首页';
+  var reloadBtn = document.createElement('button');
+  reloadBtn.type = 'button';
+  reloadBtn.className = 'admin-tabs-act admin-tabs-reload';
+  reloadBtn.textContent = '刷新';
+  reloadBtn.title = '刷新当前标签（Alt+R），不影响其它标签';
   bar.appendChild(list);
   bar.appendChild(moreBtn);
+  bar.appendChild(reloadBtn);
   bar.appendChild(closeOthersBtn);
   bar.appendChild(closeAllBtn);
   bar.appendChild(cfgBtn);
@@ -438,6 +444,25 @@
   cfgBtn.addEventListener('click', function (e) {
     e.stopPropagation();
     tabMenu(active, cfgBtn);
+  });
+
+  // 刷新当前标签：只重载这一页的 iframe，其它标签保持原样
+  function reloadActive() {
+    if (cur === homeUrl) { location.reload(); return; }
+    var f = frameMap[cur];
+    if (!f) { open(cur, tabs[active] ? tabs[active].title : ''); return; }
+    try { f.contentWindow.location.reload(); } catch (err) { f.src = withEmbed(cur); }
+  }
+  reloadBtn.addEventListener('click', function (e) {
+    e.stopPropagation();
+    reloadActive();
+  });
+  document.addEventListener('keydown', function (e) {
+    if (!e.altKey || e.ctrlKey || e.metaKey) return;
+    if (e.key === 'r' || e.key === 'R') {
+      e.preventDefault();
+      reloadActive();
+    }
   });
 
   /* ---------- 拦截链接：在标签里打开，不刷新外壳 ---------- */

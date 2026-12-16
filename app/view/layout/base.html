@@ -8,8 +8,7 @@
     {block name="seo"}{/block}
     <link rel="icon" href="{:site_favicon()}">
     <meta name="csrf-token" content="{:csrf_token()}">
-    <link rel="stylesheet" href="/assets/app.css?v={:substr(md5((string) @filemtime(public_path() . 'assets/app.css')), 0, 8)}">
-    <link rel="stylesheet" href="/assets/fa/css/all.min.css?v={:substr(md5((string) @filemtime(public_path() . 'assets/fa/css/all.min.css')), 0, 8)}">
+    <link rel="stylesheet" href="/assets/app.min.css?v={:substr(md5((string) @filemtime(public_path() . 'assets/app.min.css')), 0, 8)}">
     <script>
     (function () {
         try {
@@ -132,10 +131,10 @@
 </div>
 {/if}
 
-<script src="/assets/editor.js?v={:substr(md5((string) @filemtime(public_path() . 'assets/editor.js')), 0, 8)}"></script>
+<script src="/assets/editor.js?v={:substr(md5((string) @filemtime(public_path() . 'assets/editor.js')), 0, 8)}" defer></script>
 <script src="/assets/ui.js?v={:substr(md5((string) @filemtime(public_path() . 'assets/ui.js')), 0, 8)}"></script>
 <script src="/assets/app.js?v={:substr(md5((string) @filemtime(public_path() . 'assets/app.js')), 0, 8)}"></script>
-<script src="/assets/load-more.js?v={:substr(md5((string) @filemtime(public_path() . 'assets/load-more.js')), 0, 8)}"></script>
+<script src="/assets/load-more.js?v={:substr(md5((string) @filemtime(public_path() . 'assets/load-more.js')), 0, 8)}" defer></script>
 <script src="/assets/stat.js?v={:substr(md5((string) @filemtime(public_path() . 'assets/stat.js')), 0, 8)}" defer></script>
 {if $active == 'forum'}
 <script src="/assets/composer.js?v={:substr(md5((string) @filemtime(public_path() . 'assets/composer.js')), 0, 8)}"></script>

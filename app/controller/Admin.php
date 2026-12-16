@@ -2412,26 +2412,15 @@ class Admin extends BaseController
             }
         }
 
-        $rep  = StatService::report($from, $to, $this->statPageReq());
+        $rep  = StatService::report($from, $to);
 
-        // 每块明细列表的分页条（保留日期与其它列表的页码）
+        // 每块明细列表的分页信息（翻页走 AJAX，不写地址参数）
         $pager = [];
-        $base  = $this->statPageReq();
-        $qsBase = array_merge(['from' => $from, 'to' => $to], array_combine(
-            array_map(static function ($k) {
-                return 'p_' . $k;
-            }, array_keys($base)),
-            array_values($base)
-        ));
         foreach ($rep['meta'] as $k => $m) {
-            $p = (int) $m['page'];
-            $last = (int) $m['last'];
             $pager[$k] = [
                 'total' => (int) $m['total'],
-                'page'  => $p,
-                'last'  => $last,
-                'prev'  => $p > 1 ? '/admin/stat?' . http_build_query(array_merge($qsBase, ['p_' . $k => $p - 1])) : '',
-                'next'  => $p < $last ? '/admin/stat?' . http_build_query(array_merge($qsBase, ['p_' . $k => $p + 1])) : '',
+                'page'  => 1,
+                'last'  => (int) $m['last'],
             ];
         }
 
@@ -2444,11 +2433,20 @@ class Admin extends BaseController
         unset($v);
 
         return view('admin/stat', [
-            'rep'    => $rep,
-            'pager'  => $pager,
-            'latest' => $latest,
-            'menu'   => 'stat',
+            'rep'      => $rep,
+            'pager'    => $pager,
+            'latest'   => $latest,
+            'realtime' => StatService::realtimeVisitors(5, 30),
+            'menu'     => 'stat',
         ]);
+    }
+
+    /** 实时访客（报表页每 10 秒拉一次，不刷新页面） */
+    public function statRealtime()
+    {
+        $minutes = max(1, min(60, (int) $this->request->param('minutes', 5)));
+        $data = StatService::realtimeVisitors($minutes, 30);
+        return json(['code' => 0, 'data' => $data, 'ts' => date('H:i:s')]);
     }
 
     /** 统计报表各列表明细的页码参数 */

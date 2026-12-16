@@ -102,4 +102,66 @@
             send({ t: 'event', name: String(name).slice(0, 60), params: p.slice(0, 480), url: url() });
         }
     };
+
+    /* ================= 自动埋点：不改模板也能收到常用事件 ================= */
+    function ev(name, params) {
+        try { window.syrStat.track(name, params); } catch (e) {}
+    }
+
+    // 主题/回复/举报等按钮（后台统计里按事件名看趋势）
+    document.addEventListener('click', function (e) {
+        var el = e.target && e.target.closest
+            ? e.target.closest('[data-track],[data-act],[data-r-act],[data-report],[data-copy-link]')
+            : null;
+        if (!el) return;
+        if (el.hasAttribute('data-track')) {
+            ev(el.getAttribute('data-track'));
+            return;
+        }
+        if (el.hasAttribute('data-copy-link')) {
+            ev('share_copy');
+            return;
+        }
+        if (el.hasAttribute('data-act')) {
+            ev('topic_' + el.getAttribute('data-act'));
+            return;
+        }
+        if (el.hasAttribute('data-r-act')) {
+            ev('reply_' + el.getAttribute('data-r-act'));
+            return;
+        }
+        if (el.hasAttribute('data-report')) {
+            ev('report_' + el.getAttribute('data-report'));
+        }
+    }, true);
+
+    // 表单提交：搜索、登录、注册、发帖、回复
+    document.addEventListener('submit', function (e) {
+        var f = e.target;
+        if (!f || !f.getAttribute) return;
+        var p = '';
+        try { p = new URL(f.getAttribute('action') || location.href, location.href).pathname; } catch (err) { return; }
+        if (p === '/search' || p === '/bbs/search') {
+            var inp = f.querySelector('[name="q"]');
+            ev('search', { kw: String((inp && inp.value) || '').slice(0, 40) });
+            return;
+        }
+        var map = { '/login': 'login_submit', '/register': 'register_submit', '/report': 'report_submit' };
+        if (map[p]) { ev(map[p]); return; }
+        if (/^\/bbs\/d\/\d+\/reply/.test(p) || /reply/i.test(p)) { ev('reply_submit'); return; }
+        if (/^\/(posts?|articles?|bbs\/new|bbs\/create)/.test(p)) { ev('post_submit'); }
+    }, true);
+
+    // 阅读完成：正文滚动到八成
+    var readSent = false;
+    window.addEventListener('scroll', function () {
+        if (readSent) return;
+        var h = document.documentElement;
+        if (!h.scrollHeight) return;
+        var pct = (h.scrollTop + window.innerHeight) / h.scrollHeight;
+        if (pct >= 0.8) {
+            readSent = true;
+            ev('read_complete', { pct: 80 });
+        }
+    }, { passive: true });
 })();

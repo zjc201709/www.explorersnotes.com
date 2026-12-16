@@ -25,14 +25,18 @@ class Index extends BaseController
             ->page($page, $per)
             ->select()->toArray();
 
-        $hot = Db::name('articles')->where('status', 1)->order('views desc')->limit(6)->select()->toArray();
+        $hot = cache('home_hot_6', function () {
+            return Db::name('articles')->where('status', 1)->order('views desc')->limit(6)->select()->toArray();
+        }, 60) ?: [];
 
-        $latestComments = Db::name('comments')->alias('c')
-            ->leftJoin('users u', 'u.id = c.user_id')
-            ->leftJoin('articles a', 'a.id = c.article_id')
-            ->field('c.*,u.nickname,u.avatar,a.title as article_title')
-            ->where('c.status', 1)
-            ->order('c.id desc')->limit(5)->select()->toArray();
+        $latestComments = cache('home_latest_comments', function () {
+            return Db::name('comments')->alias('c')
+                ->leftJoin('users u', 'u.id = c.user_id')
+                ->leftJoin('articles a', 'a.id = c.article_id')
+                ->field('c.*,u.nickname,u.avatar,a.title as article_title')
+                ->where('c.status', 1)
+                ->order('c.id desc')->limit(5)->select()->toArray();
+        }, 60) ?: [];
 
         // 「加载更多」：只回传卡片片段
         if ($this->request->param('_partial')) {
@@ -77,7 +81,9 @@ class Index extends BaseController
             ->order('a.top_in_category desc,a.is_top desc,a.created_at desc')
             ->page($page, $per)->select()->toArray();
 
-        $hot = Db::name('articles')->where('status', 1)->order('views desc')->limit(6)->select()->toArray();
+        $hot = cache('home_hot_6', function () {
+            return Db::name('articles')->where('status', 1)->order('views desc')->limit(6)->select()->toArray();
+        }, 60) ?: [];
 
         if ($this->request->param('_partial')) {
             return json([
@@ -119,7 +125,9 @@ class Index extends BaseController
             ->where($where)->order('a.created_at desc')
             ->page($page, $per)->select()->toArray();
 
-        $hot = Db::name('articles')->where('status', 1)->order('views desc')->limit(6)->select()->toArray();
+        $hot = cache('home_hot_6', function () {
+            return Db::name('articles')->where('status', 1)->order('views desc')->limit(6)->select()->toArray();
+        }, 60) ?: [];
 
         return view('index/author', [
             'author' => $user,

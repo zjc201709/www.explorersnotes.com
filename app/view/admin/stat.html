@@ -24,9 +24,9 @@
 .stat-panel .num { font-variant-numeric: tabular-nums; color: #3c434a; }
 .stat-panel .muted { color: #9aa0aa; }
 .stat-pager { display: flex; align-items: center; gap: 8px; padding: 10px 16px; border-top: 1px solid #f5f6f8; font-size: 12.5px; color: #6b7280; }
-.stat-pager a { color: #2271b1; text-decoration: none; padding: 3px 10px; border: 1px solid #dfe3e8; border-radius: 4px; }
-.stat-pager a:hover { background: #f4f7fb; }
-.stat-pager .dis { color: #c3c4c7; padding: 3px 10px; border: 1px solid #eceff3; border-radius: 4px; }
+.stat-pager a, .stat-pager button { color: #2271b1; text-decoration: none; padding: 3px 10px; border: 1px solid #dfe3e8; border-radius: 4px; background: #fff; font-size: 12.5px; cursor: pointer; }
+.stat-pager a:hover, .stat-pager button:hover:not(:disabled) { background: #f4f7fb; border-color: #8c8f94; }
+.stat-pager .dis, .stat-pager button:disabled { color: #c3c4c7; padding: 3px 10px; border: 1px solid #eceff3; border-radius: 4px; background: #fbfbfc; cursor: default; }
 .stat-pager .sp { flex: 1; }
 html[data-theme="dark"] .stat-pager { border-top-color: #232b33; color: #9aa6b2; }
 html[data-theme="dark"] .stat-pager a { border-color: #2b333b; }
@@ -63,13 +63,13 @@ html[data-theme="dark"] .stat-card b { color: #e6edf3; }
 </div>
 
 <div class="stat-cards">
-    <div class="stat-card"><span>浏览量 PV</span><b>{$rep.totals.pv}</b><em>今日实时 {$rep.real.pv}</em></div>
-    <div class="stat-card"><span>独立访客 UV</span><b>{$rep.totals.uv}</b><em>今日实时 {$rep.real.uv}</em></div>
-    <div class="stat-card"><span>访问次数 VV</span><b>{$rep.totals.vv}</b><em>按会话计</em></div>
-    <div class="stat-card"><span>新访客</span><b>{$rep.totals.new}</b><em>首次到站的人</em></div>
-    <div class="stat-card"><span>跳出率</span><b>{$rep.totals.bounce}%</b><em>只看一页就离开</em></div>
-    <div class="stat-card"><span>平均访问时长</span><b>{:human_seconds((int) $rep.totals.avg_time)}</b><em>会话时长均值</em></div>
-    <div class="stat-card"><span>自定义事件</span><b>{$rep.totals.events}</b><em>今日实时 {$rep.real.events}</em></div>
+    <div class="stat-card"><span>浏览量 PV</span><b data-k="pv">{$rep.totals.pv}</b><em>今日实时 {$rep.real.pv}</em></div>
+    <div class="stat-card"><span>独立访客 UV</span><b data-k="uv">{$rep.totals.uv}</b><em>今日实时 {$rep.real.uv}</em></div>
+    <div class="stat-card"><span>访问次数 VV</span><b data-k="vv">{$rep.totals.vv}</b><em>按会话计</em></div>
+    <div class="stat-card"><span>新访客</span><b data-k="new">{$rep.totals.new}</b><em>首次到站的人</em></div>
+    <div class="stat-card"><span>跳出率</span><b data-k="bounce">{$rep.totals.bounce}%</b><em>只看一页就离开</em></div>
+    <div class="stat-card"><span>平均访问时长</span><b data-k="avg_time">{:human_seconds((int) $rep.totals.avg_time)}</b><em>会话时长均值</em></div>
+    <div class="stat-card"><span>自定义事件</span><b data-k="events">{$rep.totals.events}</b><em>今日实时 {$rep.real.events}</em></div>
 </div>
 
 <div class="stat-panel">
@@ -97,7 +97,7 @@ html[data-theme="dark"] .stat-card b { color: #e6edf3; }
         <h2>来源明细</h2>
         <table>
             <thead><tr><th>来源</th><th class="num">PV</th><th class="num">UV</th><th class="num">访问次数</th></tr></thead>
-            <tbody>
+            <tbody id="tb-source">
             {if $rep.source}
             {foreach $rep.source as $s}
             <tr><td>{$s.label}</td><td class="num">{$s.pv}</td><td class="num">{$s.uv}</td><td class="num">{$s.vv}</td></tr>
@@ -107,14 +107,12 @@ html[data-theme="dark"] .stat-card b { color: #e6edf3; }
             {/if}
             </tbody>
         </table>
-        {if $pager.source.total > 0}
-        <div class="stat-pager">
-            <span>共 {$pager.source.total} 条 · 第 {$pager.source.page} / {$pager.source.last} 页</span>
+        <div class="stat-pager" id="pg-source"{if $pager.source.last <= 1} style="display:none;"{/if}>
+            <span class="pg-info">共 {$pager.source.total} 条 · 第 1 / {$pager.source.last} 页</span>
             <span class="sp"></span>
-            {if $pager.source.prev}<a href="{$pager.source.prev}">上一页</a>{else /}<span class="dis">上一页</span>{/if}
-            {if $pager.source.next}<a href="{$pager.source.next}">下一页</a>{else /}<span class="dis">下一页</span>{/if}
+            <button type="button" data-pg="source" data-page="1" disabled>上一页</button>
+            <button type="button" data-pg="source" data-page="2"{if $pager.source.last <= 1} disabled{/if}>下一页</button>
         </div>
-        {/if}
     </div>
 </div>
 
@@ -122,7 +120,7 @@ html[data-theme="dark"] .stat-card b { color: #e6edf3; }
     <h2>地区明细 <small>按浏览量</small></h2>
     <table>
         <thead><tr><th>地区</th><th class="num">PV</th></tr></thead>
-        <tbody>
+        <tbody id="tb-regions">
         {if $rep.regions}
         {foreach $rep.regions as $r}
         <tr><td>{$r.region|default='未知'}</td><td class="num">{$r.pv}</td></tr>
@@ -132,21 +130,19 @@ html[data-theme="dark"] .stat-card b { color: #e6edf3; }
         {/if}
         </tbody>
     </table>
-    {if $pager.regions.total > 0}
-    <div class="stat-pager">
-        <span>共 {$pager.regions.total} 条 · 第 {$pager.regions.page} / {$pager.regions.last} 页</span>
+    <div class="stat-pager" id="pg-regions"{if $pager.regions.last <= 1} style="display:none;"{/if}>
+        <span class="pg-info">共 {$pager.regions.total} 条 · 第 1 / {$pager.regions.last} 页</span>
         <span class="sp"></span>
-        {if $pager.regions.prev}<a href="{$pager.regions.prev}">上一页</a>{else /}<span class="dis">上一页</span>{/if}
-        {if $pager.regions.next}<a href="{$pager.regions.next}">下一页</a>{else /}<span class="dis">下一页</span>{/if}
+        <button type="button" data-pg="regions" data-page="1" disabled>上一页</button>
+        <button type="button" data-pg="regions" data-page="2"{if $pager.regions.last <= 1} disabled{/if}>下一页</button>
     </div>
-    {/if}
 </div>
 
 <div class="stat-panel">
     <h2>入口页面 <small>访客进入站点时打开的第一个页面</small></h2>
     <table>
         <thead><tr><th>入口页面</th><th class="num">访问次数</th><th class="num">浏览量</th><th class="num">跳出率</th><th class="num">平均时长</th></tr></thead>
-        <tbody>
+        <tbody id="tb-entries">
         {if $rep.entries}
         {foreach $rep.entries as $e}
         <tr>
@@ -165,21 +161,19 @@ html[data-theme="dark"] .stat-card b { color: #e6edf3; }
         {/if}
         </tbody>
     </table>
-    {if $pager.entries.total > 0}
-    <div class="stat-pager">
-        <span>共 {$pager.entries.total} 条 · 第 {$pager.entries.page} / {$pager.entries.last} 页</span>
+    <div class="stat-pager" id="pg-entries"{if $pager.entries.last <= 1} style="display:none;"{/if}>
+        <span class="pg-info">共 {$pager.entries.total} 条 · 第 1 / {$pager.entries.last} 页</span>
         <span class="sp"></span>
-        {if $pager.entries.prev}<a href="{$pager.entries.prev}">上一页</a>{else /}<span class="dis">上一页</span>{/if}
-        {if $pager.entries.next}<a href="{$pager.entries.next}">下一页</a>{else /}<span class="dis">下一页</span>{/if}
+        <button type="button" data-pg="entries" data-page="1" disabled>上一页</button>
+        <button type="button" data-pg="entries" data-page="2"{if $pager.entries.last <= 1} disabled{/if}>下一页</button>
     </div>
-    {/if}
 </div>
 
 <div class="stat-panel">
     <h2>受访页面 <small>按浏览量</small></h2>
     <table>
         <thead><tr><th>页面</th><th class="num">PV</th><th class="num">平均停留</th></tr></thead>
-        <tbody>
+        <tbody id="tb-pages">
         {if $rep.pages}
         {foreach $rep.pages as $p}
         <tr>
@@ -196,21 +190,19 @@ html[data-theme="dark"] .stat-card b { color: #e6edf3; }
         {/if}
         </tbody>
     </table>
-    {if $pager.pages.total > 0}
-    <div class="stat-pager">
-        <span>共 {$pager.pages.total} 条 · 第 {$pager.pages.page} / {$pager.pages.last} 页</span>
+    <div class="stat-pager" id="pg-pages"{if $pager.pages.last <= 1} style="display:none;"{/if}>
+        <span class="pg-info">共 {$pager.pages.total} 条 · 第 1 / {$pager.pages.last} 页</span>
         <span class="sp"></span>
-        {if $pager.pages.prev}<a href="{$pager.pages.prev}">上一页</a>{else /}<span class="dis">上一页</span>{/if}
-        {if $pager.pages.next}<a href="{$pager.pages.next}">下一页</a>{else /}<span class="dis">下一页</span>{/if}
+        <button type="button" data-pg="pages" data-page="1" disabled>上一页</button>
+        <button type="button" data-pg="pages" data-page="2"{if $pager.pages.last <= 1} disabled{/if}>下一页</button>
     </div>
-    {/if}
 </div>
 
 <div class="stat-panel">
     <h2>自定义事件</h2>
     <table>
         <thead><tr><th>事件</th><th class="num">触发次数</th></tr></thead>
-        <tbody>
+        <tbody id="tb-events">
         {if $rep.events}
         {foreach $rep.events as $e}
         <tr><td>{$e.name}</td><td class="num">{$e.total}</td></tr>
@@ -220,34 +212,41 @@ html[data-theme="dark"] .stat-card b { color: #e6edf3; }
         {/if}
         </tbody>
     </table>
-    {if $pager.events.total > 0}
-    <div class="stat-pager">
-        <span>共 {$pager.events.total} 条 · 第 {$pager.events.page} / {$pager.events.last} 页</span>
+    <div class="stat-pager" id="pg-events"{if $pager.events.last <= 1} style="display:none;"{/if}>
+        <span class="pg-info">共 {$pager.events.total} 条 · 第 1 / {$pager.events.last} 页</span>
         <span class="sp"></span>
-        {if $pager.events.prev}<a href="{$pager.events.prev}">上一页</a>{else /}<span class="dis">上一页</span>{/if}
-        {if $pager.events.next}<a href="{$pager.events.next}">下一页</a>{else /}<span class="dis">下一页</span>{/if}
+        <button type="button" data-pg="events" data-page="1" disabled>上一页</button>
+        <button type="button" data-pg="events" data-page="2"{if $pager.events.last <= 1} disabled{/if}>下一页</button>
     </div>
-    {/if}
 </div>
 
 <div class="stat-panel">
-    <h2>实时访问 <small>最近 30 条 PV 明细</small></h2>
+    <h2>
+        <span>实时访客 <small>最近 5 分钟有动作的访客，每 10 秒自动刷新</small></span>
+        <label style="font-weight:400;font-size:12.5px;color:#6b7280;display:flex;align-items:center;gap:6px;">
+            <input type="checkbox" id="rt-auto" checked style="margin:0;"> 自动刷新
+            <span id="rt-online" style="background:#eef4ff;color:#2563eb;border-radius:999px;padding:1px 10px;font-size:12px;">{$realtime.online} 人在线</span>
+        </label>
+    </h2>
     <table>
-        <thead><tr><th>时间</th><th>页面</th><th>来源</th><th>设备</th><th>地区</th><th>IP</th></tr></thead>
-        <tbody>
-        {if $latest}
-        {foreach $latest as $v}
+        <thead><tr><th>最近动作</th><th>当前页面</th><th>进入页面</th><th>来源</th><th>设备</th><th>地区</th><th class="num">浏览</th><th class="num">停留</th><th>IP</th></tr></thead>
+        <tbody id="tb-realtime">
+        {if $realtime.rows}
+        {foreach $realtime.rows as $v}
         <tr>
-            <td class="num">{$v.created_at}</td>
-            <td class="url">{$v.title|default='—'}<div class="muted" style="font-size:12px;">{$v.url}</div></td>
+            <td class="num">{:date('H:i:s', strtotime((string) $v.ended_at))}<div class="muted" style="font-size:12px;">{$v.ago} 秒前</div></td>
+            <td class="url">{$v.title|default='—'}<div class="muted" style="font-size:12px;">{$v.exit_url}</div></td>
+            <td class="url">{$v.entry_url}</td>
             <td>{$v.source_label}</td>
             <td>{$v.device_label} · {$v.os} · {$v.browser}</td>
             <td>{$v.region_label}</td>
+            <td class="num">{$v.pageviews}</td>
+            <td class="num">{:human_seconds((int) $v.live_seconds)}</td>
             <td class="num">{$v.ip}</td>
         </tr>
         {/foreach}
         {else /}
-        <tr><td colspan="6" class="muted">还没有访问记录，前台刷新几个页面试试</td></tr>
+        <tr><td colspan="9" class="muted">最近 5 分钟没有访客，前台打开一个页面就会出现在这里</td></tr>
         {/if}
         </tbody>
     </table>
@@ -260,74 +259,213 @@ html[data-theme="dark"] .stat-card b { color: #e6edf3; }
 <script src="/assets/vendor/echarts.min.js"></script>
 <script>
 (function () {
-    var data = JSON.parse(document.getElementById('stat-data').textContent);
+    var init = JSON.parse(document.getElementById('stat-data').textContent);
     var dark = document.documentElement.getAttribute('data-theme') === 'dark';
     var axis = dark ? '#8b98a5' : '#8a8f99';
     var split = dark ? '#232b33' : '#f0f1f3';
     var textColor = dark ? '#c3ccd6' : '#3c434a';
+    var MUTED = '<tr><td colspan="%s" class="muted">这段时间还没有数据</td></tr>';
 
+    // 当前筛选与各列表页码（只在内存里，不写地址栏）
+    var state = { from: init.from, to: init.to, source: 1, pages: 1, entries: 1, events: 1, regions: 1 };
+
+    function csrf() {
+        var m = document.querySelector('meta[name="csrf-token"]');
+        return m ? m.content : '';
+    }
+    function esc(s) {
+        return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) {
+            return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c];
+        });
+    }
+    function human(sec) {
+        sec = parseInt(sec, 10) || 0;
+        if (sec < 60) return sec + '秒';
+        var m = Math.floor(sec / 60), s = sec % 60;
+        if (m < 60) return m + '分' + s + '秒';
+        return Math.floor(m / 60) + '时' + (m % 60) + '分';
+    }
     function chart(id, option) {
         var el = document.getElementById(id);
         if (!el || !window.echarts) return;
-        var c = echarts.init(el);
-        c.setOption(option);
-        window.addEventListener('resize', function () { c.resize(); });
+        var c = echarts.getInstanceByDom(el) || echarts.init(el);
+        c.setOption(option, true);
     }
 
-    var dates = data.series.map(function (r) { return r.date.slice(5); });
-    var pv = data.series.map(function (r) { return r.pv; });
-    var uv = data.series.map(function (r) { return r.uv; });
-    var vv = data.series.map(function (r) { return r.vv; });
-    var bounce = data.series.map(function (r) { return r.bounce; });
+    /* ---------- 图表 ---------- */
+    function drawCharts(d) {
+        var dates = d.series.map(function (r) { return r.date.slice(5); });
+        chart('chart-trend', {
+            color: ['#2563eb', '#22c55e', '#f59e0b', '#ef4444'],
+            tooltip: { trigger: 'axis' },
+            legend: { data: ['PV', 'UV', 'VV', '跳出率'], textStyle: { color: textColor }, top: 0 },
+            grid: { left: 48, right: 48, top: 44, bottom: 34 },
+            xAxis: { type: 'category', data: dates, axisLine: { lineStyle: { color: split } }, axisLabel: { color: axis } },
+            yAxis: [
+                { type: 'value', name: '数量', axisLabel: { color: axis }, splitLine: { lineStyle: { color: split } } },
+                { type: 'value', name: '跳出率 %', max: 100, axisLabel: { color: axis, formatter: '{value}%' }, splitLine: { show: false } }
+            ],
+            series: [
+                { name: 'PV', type: 'line', smooth: true, symbolSize: 6, data: d.series.map(function (r) { return r.pv; }), areaStyle: { opacity: 0.08 } },
+                { name: 'UV', type: 'line', smooth: true, symbolSize: 6, data: d.series.map(function (r) { return r.uv; }) },
+                { name: 'VV', type: 'line', smooth: true, symbolSize: 6, data: d.series.map(function (r) { return r.vv; }) },
+                { name: '跳出率', type: 'line', yAxisIndex: 1, smooth: true, symbolSize: 5, lineStyle: { type: 'dashed' }, data: d.series.map(function (r) { return r.bounce; }) }
+            ]
+        });
 
-    chart('chart-trend', {
-        color: ['#2563eb', '#22c55e', '#f59e0b', '#ef4444'],
-        tooltip: { trigger: 'axis' },
-        legend: { data: ['PV', 'UV', 'VV', '跳出率'], textStyle: { color: textColor }, top: 0 },
-        grid: { left: 48, right: 48, top: 44, bottom: 34 },
-        xAxis: { type: 'category', data: dates, axisLine: { lineStyle: { color: split } }, axisLabel: { color: axis } },
-        yAxis: [
-            { type: 'value', name: '数量', axisLabel: { color: axis }, splitLine: { lineStyle: { color: split } } },
-            { type: 'value', name: '跳出率 %', max: 100, axisLabel: { color: axis, formatter: '{value}%' }, splitLine: { show: false } }
-        ],
-        series: [
-            { name: 'PV', type: 'line', smooth: true, symbolSize: 6, data: pv, areaStyle: { opacity: 0.08 } },
-            { name: 'UV', type: 'line', smooth: true, symbolSize: 6, data: uv },
-            { name: 'VV', type: 'line', smooth: true, symbolSize: 6, data: vv },
-            { name: '跳出率', type: 'line', yAxisIndex: 1, smooth: true, symbolSize: 5, data: bounce, lineStyle: { type: 'dashed' } }
-        ]
+        var src = (d.source || []).map(function (s) { return { name: s.label, value: s.pv }; });
+        chart('chart-source', {
+            tooltip: { trigger: 'item', formatter: '{b}: {c} ({d}%)' },
+            legend: { bottom: 0, textStyle: { color: textColor } },
+            series: [{ type: 'pie', radius: ['45%', '68%'], center: ['50%', '44%'], avoidLabelOverlap: true, label: { color: textColor }, data: src.length ? src : [{ name: '暂无数据', value: 1 }] }]
+        });
+
+        var dev = (d.devices || []).map(function (x) { return { name: x.label, value: x.pv }; });
+        chart('chart-device', {
+            tooltip: { trigger: 'item', formatter: '{b}: {c} ({d}%)' },
+            legend: { bottom: 0, textStyle: { color: textColor } },
+            series: [{ type: 'pie', radius: '62%', center: ['50%', '44%'], label: { color: textColor }, data: dev.length ? dev : [{ name: '暂无数据', value: 1 }] }]
+        });
+
+        var reg = (d.regions || []).slice(0, 10).reverse();
+        chart('chart-region', {
+            tooltip: { trigger: 'axis', axisPointer: { type: 'shadow' } },
+            grid: { left: 80, right: 24, top: 16, bottom: 24 },
+            xAxis: { type: 'value', axisLabel: { color: axis }, splitLine: { lineStyle: { color: split } } },
+            yAxis: { type: 'category', data: reg.map(function (r) { return r.region; }), axisLabel: { color: axis }, axisLine: { lineStyle: { color: split } } },
+            series: [{ type: 'bar', data: reg.map(function (r) { return r.pv; }), barMaxWidth: 16, itemStyle: { color: '#2563eb', borderRadius: [0, 4, 4, 0] } }]
+        });
+    }
+
+    /* ---------- 指标卡 ---------- */
+    function drawCards(t) {
+        var set = function (k, v) {
+            var el = document.querySelector('.stat-card b[data-k="' + k + '"]');
+            if (el) el.textContent = v;
+        };
+        set('pv', t.pv); set('uv', t.uv); set('vv', t.vv); set('new', t.new);
+        set('bounce', t.bounce + '%'); set('avg_time', human(t.avg_time)); set('events', t.events);
+    }
+
+    /* ---------- 明细表 ---------- */
+    function urlCell(url, title) {
+        return '<td class="url"><a href="' + esc(url) + '" target="_blank" rel="noopener">' + esc(title || url) + '</a>' +
+            '<div class="muted" style="font-size:12px;">' + esc(url) + '</div></td>';
+    }
+    function fill(key, html) {
+        var tb = document.getElementById('tb-' + key);
+        if (tb) tb.innerHTML = html;
+    }
+    function drawTables(d) {
+        var h = '';
+        (d.source || []).forEach(function (s) {
+            h += '<tr><td>' + esc(s.label) + '</td><td class="num">' + s.pv + '</td><td class="num">' + s.uv + '</td><td class="num">' + s.vv + '</td></tr>';
+        });
+        fill('source', h || MUTED.replace('%s', 4));
+
+        h = '';
+        (d.regions || []).forEach(function (r) {
+            h += '<tr><td>' + esc(r.region || '未知') + '</td><td class="num">' + r.pv + '</td></tr>';
+        });
+        fill('regions', h || MUTED.replace('%s', 2));
+
+        h = '';
+        (d.entries || []).forEach(function (e) {
+            h += '<tr>' + urlCell(e.url, e.title) +
+                '<td class="num">' + e.vv + '</td><td class="num">' + e.pv + '</td>' +
+                '<td class="num">' + e.bounce + '%</td><td class="num">' + human(e.avg_time) + '</td></tr>';
+        });
+        fill('entries', h || MUTED.replace('%s', 5));
+
+        h = '';
+        (d.pages || []).forEach(function (p) {
+            h += '<tr>' + urlCell(p.url, p.title) + '<td class="num">' + p.pv + '</td><td class="num">' + human(p.avg_time) + '</td></tr>';
+        });
+        fill('pages', h || MUTED.replace('%s', 3));
+
+        h = '';
+        (d.events || []).forEach(function (e) {
+            h += '<tr><td>' + esc(e.name) + '</td><td class="num">' + e.total + '</td></tr>';
+        });
+        fill('events', h || MUTED.replace('%s', 2));
+
+        Object.keys(d.meta || {}).forEach(function (k) { drawPager(k, d.meta[k]); });
+    }
+    function drawPager(key, m) {
+        var box = document.getElementById('pg-' + key);
+        if (!box) return;
+        if (!m || m.last <= 1) { box.style.display = 'none'; return; }
+        box.style.display = '';
+        box.querySelector('.pg-info').textContent = '共 ' + m.total + ' 条 · 第 ' + m.page + ' / ' + m.last + ' 页';
+        var btns = box.querySelectorAll('button[data-pg]');
+        if (btns.length >= 2) {
+            btns[0].setAttribute('data-page', m.page - 1);
+            btns[0].disabled = m.page <= 1;
+            btns[1].setAttribute('data-page', m.page + 1);
+            btns[1].disabled = m.page >= m.last;
+        }
+    }
+
+    /* ---------- 拉数据（不跳转、不动地址栏） ---------- */
+    var seq = 0;
+    function load(keys) {
+        var mine = ++seq;
+        var body = new URLSearchParams();
+        body.append('from', state.from);
+        body.append('to', state.to);
+        ['source', 'pages', 'entries', 'events', 'regions'].forEach(function (k) {
+            body.append('p_' + k, String(state[k] || 1));
+        });
+        // 只翻某一页时，其它列表回到第 1 页由后端各自取自己的页码，这里保持各自状态
+        return fetch('/admin/stat/data', {
+            method: 'POST',
+            credentials: 'same-origin',
+            headers: {
+                'Content-Type': 'application/x-www-form-urlencoded; charset=UTF-8',
+                'X-Requested-With': 'XMLHttpRequest',
+                'X-CSRF-Token': csrf()
+            },
+            body: body.toString()
+        }).then(function (r) { return r.json(); }).then(function (d) {
+            if (mine !== seq) return; // 只认最后一次请求
+            if (!d || d.code !== 0) return;
+            drawCards(d.totals);
+            drawCharts(d);
+            drawTables(d);
+            var p = document.querySelector('.admin-head p');
+            if (p) p.innerHTML = d.from + ' 至 ' + d.to + ' · ' + (d.redis ? '<span class="stat-pill">Redis 实时计数已连接</span>' : '<span class="stat-pill" style="background:#fff4e5;color:#b26a00;">Redis 未连接，已用 MySQL 计数</span>');
+        }).catch(function () {});
+    }
+
+    /* ---------- 交互 ---------- */
+    // 分页
+    document.addEventListener('click', function (e) {
+        var b = e.target.closest ? e.target.closest('button[data-pg]') : null;
+        if (!b) return;
+        var k = b.getAttribute('data-pg');
+        var page = parseInt(b.getAttribute('data-page'), 10);
+        if (!k || !page || page < 1) return;
+        state[k] = page;
+        load();
     });
 
-    var src = (data.source || []).map(function (s) { return { name: s.label, value: s.pv }; });
-    chart('chart-source', {
-        tooltip: { trigger: 'item', formatter: '{b}: {c} ({d}%)' },
-        legend: { bottom: 0, textStyle: { color: textColor } },
-        series: [{
-            type: 'pie', radius: ['45%', '68%'], center: ['50%', '44%'], avoidLabelOverlap: true,
-            label: { color: textColor }, data: src.length ? src : [{ name: '暂无数据', value: 1 }]
-        }]
-    });
+    // 日期筛选：不提交表单，直接局部刷新
+    var form = document.getElementById('stat-form');
+    if (form) {
+        form.addEventListener('submit', function (e) {
+            e.preventDefault();
+            applyRange(form.querySelector('input[name="from"]').value, form.querySelector('input[name="to"]').value);
+        });
+    }
+    function applyRange(from, to) {
+        if (!from || !to) return;
+        state.from = from;
+        state.to = to;
+        ['source', 'pages', 'entries', 'events', 'regions'].forEach(function (k) { state[k] = 1; });
+        load();
+    }
 
-    var dev = (data.devices || []).map(function (d) { return { name: d.label, value: d.pv }; });
-    chart('chart-device', {
-        tooltip: { trigger: 'item', formatter: '{b}: {c} ({d}%)' },
-        legend: { bottom: 0, textStyle: { color: textColor } },
-        series: [{
-            type: 'pie', radius: '62%', center: ['50%', '44%'],
-            label: { color: textColor }, data: dev.length ? dev : [{ name: '暂无数据', value: 1 }]
-        }]
-    });
-
-    var reg = (data.regions || []).slice(0, 10).reverse();
-    chart('chart-region', {
-        tooltip: { trigger: 'axis', axisPointer: { type: 'shadow' } },
-        grid: { left: 80, right: 24, top: 16, bottom: 24 },
-        xAxis: { type: 'value', axisLabel: { color: axis }, splitLine: { lineStyle: { color: split } } },
-        yAxis: { type: 'category', data: reg.map(function (r) { return r.region; }), axisLabel: { color: axis }, axisLine: { lineStyle: { color: split } } },
-        series: [{ type: 'bar', data: reg.map(function (r) { return r.pv; }), barMaxWidth: 16, itemStyle: { color: '#2563eb', borderRadius: [0, 4, 4, 0] } }]
-    });
-
-    // 日期快捷按钮
+    // 快捷日期
     document.querySelectorAll('[data-range]').forEach(function (btn) {
         btn.addEventListener('click', function () {
             var r = btn.getAttribute('data-range');
@@ -339,10 +477,9 @@ html[data-theme="dark"] .stat-card b { color: #e6edf3; }
             if (r === 'today') { from = to = fmt(now); }
             else if (r === 'yesterday') { var y = new Date(now.getTime() - day); from = to = fmt(y); }
             else { var n = parseInt(r, 10); to = fmt(now); from = fmt(new Date(now.getTime() - (n - 1) * day)); }
-            var form = document.getElementById('stat-form');
             form.querySelector('input[name="from"]').value = from;
             form.querySelector('input[name="to"]').value = to;
-            form.submit();
+            applyRange(from, to);
         });
     });
 
@@ -351,9 +488,8 @@ html[data-theme="dark"] .stat-card b { color: #e6edf3; }
     if (aggBtn) {
         aggBtn.addEventListener('click', function () {
             if (!confirm('按天重算最近 2 天的聚合表？数据量大时会有几秒耗时。')) return;
-            var token = (document.querySelector('meta[name="csrf-token"]') || {}).content || '';
             var fd = new FormData();
-            fd.append('_token', token);
+            fd.append('_token', csrf());
             fd.append('days', '2');
             aggBtn.disabled = true;
             aggBtn.textContent = '聚合中…';
@@ -362,8 +498,7 @@ html[data-theme="dark"] .stat-card b { color: #e6edf3; }
                 .then(function (res) {
                     aggBtn.disabled = false;
                     aggBtn.textContent = '补聚合';
-                    alert(res.msg || (res.code === 0 ? '已完成' : '失败'));
-                    if (res.code === 0) location.reload();
+                    if (res.code === 0) { load(); } else { alert(res.msg || '失败'); }
                 })
                 .catch(function () {
                     aggBtn.disabled = false;
@@ -372,6 +507,74 @@ html[data-theme="dark"] .stat-card b { color: #e6edf3; }
                 });
         });
     }
+
+    drawCharts(init);
+
+    /* ---------- 实时访客（10 秒轮询，不刷新页面） ---------- */
+    function drawRealtime(d) {
+        var online = document.getElementById('rt-online');
+        if (online) online.textContent = (d.online || 0) + ' 人在线';
+        var tb = document.getElementById('tb-realtime');
+        if (!tb) return;
+        var rows = d.rows || [];
+        if (!rows.length) {
+            tb.innerHTML = '<tr><td colspan="9" class="muted">最近 ' + (d.minutes || 5) + ' 分钟没有访客，前台打开一个页面就会出现在这里</td></tr>';
+            return;
+        }
+        var h = '';
+        rows.forEach(function (v) {
+            var ago = v.ago < 60 ? v.ago + ' 秒前' : Math.floor(v.ago / 60) + ' 分钟前';
+            h += '<tr>' +
+                '<td class="num">' + esc((v.ended_at || '').slice(11, 19)) + '<div class="muted" style="font-size:12px;">' + ago + '</div></td>' +
+                '<td class="url">' + esc(v.title || '—') + '<div class="muted" style="font-size:12px;">' + esc(v.exit_url) + '</div></td>' +
+                '<td class="url">' + esc(v.entry_url) + '</td>' +
+                '<td>' + esc(v.source_label) + '</td>' +
+                '<td>' + esc(v.device_label + ' · ' + (v.os || '') + ' · ' + (v.browser || '')) + '</td>' +
+                '<td>' + esc(v.region_label || '未知') + '</td>' +
+                '<td class="num">' + (v.pageviews || 0) + '</td>' +
+                '<td class="num">' + human(v.live_seconds) + '</td>' +
+                '<td class="num">' + esc(v.ip) + '</td>' +
+                '</tr>';
+        });
+        tb.innerHTML = h;
+    }
+
+    var rtTimer = null;
+    var rtBusy = false;
+    function loadRealtime() {
+        if (rtBusy) return;
+        rtBusy = true;
+        fetch('/admin/stat/realtime', {
+            method: 'POST',
+            credentials: 'same-origin',
+            headers: {
+                'Content-Type': 'application/x-www-form-urlencoded; charset=UTF-8',
+                'X-Requested-With': 'XMLHttpRequest',
+                'X-CSRF-Token': csrf()
+            },
+            body: 'minutes=5'
+        }).then(function (r) { return r.json(); })
+            .then(function (res) {
+                rtBusy = false;
+                if (res && res.code === 0) drawRealtime(res.data || {});
+            })
+            .catch(function () { rtBusy = false; });
+    }
+    function startRealtime() {
+        var box = document.getElementById('rt-auto');
+        function tick() {
+            if (!box || box.checked) loadRealtime();
+        }
+        if (rtTimer) clearInterval(rtTimer);
+        rtTimer = setInterval(function () {
+            if (document.visibilityState === 'hidden') return; // 标签没在前台就省流量
+            tick();
+        }, 10000);
+        document.addEventListener('visibilitychange', function () {
+            if (document.visibilityState === 'visible') tick();
+        });
+    }
+    startRealtime();
 })();
 </script>
 {/block}

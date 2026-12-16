@@ -1069,6 +1069,63 @@ class Stat
         }
     }
 
+    /**
+     * 实时访客：最近 N 分钟内仍有动作的会话（每个访客一行，显示他最近停留的页面）
+     * stat_sessions.ended_at 每次 PV / 事件都会更新，所以它就是"最后一次活动时间"。
+     */
+    public static function realtimeVisitors(int $minutes = 5, int $limit = 30): array
+    {
+        self::ensureTables();
+        $minutes = max(1, min(60, $minutes));
+        $since = date('Y-m-d H:i:s', time() - $minutes * 60);
+        $online = 0;
+        $rows = [];
+        try {
+            $online = (int) Db::name('stat_sessions')->where('ended_at', '>=', $since)->count();
+            $rows = Db::name('stat_sessions')
+                ->where('ended_at', '>=', $since)
+                ->order('ended_at desc')
+                ->limit($limit)
+                ->select()->toArray();
+        } catch (\Throwable $e) {
+            return ['online' => 0, 'minutes' => $minutes, 'rows' => []];
+        }
+
+        // 当前页面标题：从最近明细里取
+        if ($rows) {
+            $urls = array_values(array_unique(array_map(static function ($r) {
+                return (string) $r['exit_url'];
+            }, $rows)));
+            $titles = [];
+            try {
+                $id = implode(',', array_fill(0, count($urls), '?'));
+                $t = Db::query(
+                    'SELECT `url`, `title` FROM `stat_visits` WHERE `url` IN (' . $id . ')
+                     ORDER BY `id` DESC LIMIT 200',
+                    $urls
+                );
+                foreach ($t as $x) {
+                    if (!isset($titles[(string) $x['url']]) && (string) $x['title'] !== '') {
+                        $titles[(string) $x['url']] = (string) $x['title'];
+                    }
+                }
+            } catch (\Throwable $e) {
+            }
+            $now = time();
+            foreach ($rows as &$r) {
+                $r['title'] = $titles[(string) $r['exit_url']] ?? '';
+                $r['source_label'] = self::sourceLabel((string) $r['source']);
+                $r['device_label'] = self::deviceLabel((string) $r['device']);
+                $r['region_label'] = (string) ($r['province'] !== '' ? $r['province'] : ($r['city'] !== '' ? $r['city'] : '未知'));
+                $r['ago'] = max(0, $now - strtotime((string) $r['ended_at']));
+                $r['live_seconds'] = max((int) $r['duration'], $r['ago']);
+            }
+            unset($r);
+        }
+
+        return ['online' => $online, 'minutes' => $minutes, 'rows' => $rows];
+    }
+
     private static function token(string $v): string
     {
         $v = strtolower(trim($v));
