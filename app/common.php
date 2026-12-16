@@ -1790,6 +1790,32 @@ if (!function_exists('unread_notifications')) {
         return (int) ($user['email_verified'] ?? 0) === 1;
     }
 
+    /** 站点图标地址：后台可配置，未配置时用内置 favicon.ico */
+    function site_favicon(): string
+    {
+        $path = '';
+        try {
+            $path = trim((string) setting('site_favicon', ''));
+        } catch (\Throwable $e) {
+            $path = '';
+        }
+        if ($path === '') {
+            return '/favicon.ico';
+        }
+        // 拼上文件修改时间，换图标后不会读到浏览器缓存
+        if (strpos($path, '://') === false) {
+            try {
+                $file = public_path() . ltrim($path, '/');
+                if (is_file($file)) {
+                    return $path . '?v=' . filemtime($file);
+                }
+            } catch (\Throwable $e) {
+            }
+        }
+
+        return $path;
+    }
+
     /** 站点根地址（CLI 下回落到 127.0.0.1:8899） */
     function site_base(): string
     {

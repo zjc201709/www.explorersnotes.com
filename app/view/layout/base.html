@@ -6,7 +6,7 @@
     <title>{block name="title"}{$site.name} · {$site.slogan}{/block}</title>
     <meta name="description" content="{block name="desc"}{$site.slogan}{/block}">
     {block name="seo"}{/block}
-    <link rel="icon" href="/assets/img/avatar.svg">
+    <link rel="icon" href="{:site_favicon()}">
     <meta name="csrf-token" content="{:csrf_token()}">
     <link rel="stylesheet" href="/assets/app.css?v={:substr(md5((string) @filemtime(public_path() . 'assets/app.css')), 0, 8)}">
     <link rel="stylesheet" href="/assets/fa/css/all.min.css?v={:substr(md5((string) @filemtime(public_path() . 'assets/fa/css/all.min.css')), 0, 8)}">

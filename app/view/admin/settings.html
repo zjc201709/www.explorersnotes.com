@@ -10,6 +10,28 @@
 <form class="panel admin-form" action="/admin/settings/save" method="post">
     {:csrf_field()}
     <div class="panel-body">
+        <div class="setting-group">
+            <div class="setting-group-head">站点图标（favicon）</div>
+            <div class="fav-box">
+                <div class="fav-preview" id="fav-preview">
+                    <img src="{:site_favicon()}" alt="站点图标" id="fav-img">
+                </div>
+                <div class="fav-main">
+                    <div class="fav-tip">显示在浏览器标签页、收藏夹里。建议 32×32 或 64×64 的 <b>ico / png</b>，正方形效果最好，单文件不超过 1MB。</div>
+                    <div class="fav-actions">
+                        <label class="btn btn-ghost fav-upload">
+                            选择图标文件
+                            <input type="file" id="fav-file" accept=".ico,.png,.svg,.jpg,.jpeg,.webp" hidden>
+                        </label>
+                        <input class="input fav-url" type="text" id="fav-url" placeholder="或填图片地址，如 /uploads/site/favicon.ico">
+                        <button class="btn btn-primary" type="button" id="fav-save">保存图标</button>
+                        <button class="btn btn-ghost" type="button" id="fav-reset">恢复默认</button>
+                    </div>
+                    <div class="fav-msg" id="fav-msg"></div>
+                </div>
+            </div>
+        </div>
+
         <div class="two-col">
             <div class="form-row">
                 <label>站点名称</label>
@@ -121,6 +143,61 @@
         </div>
     </div>
 </form>
+
+<script>
+(function () {
+  var file  = document.getElementById('fav-file');
+  var img   = document.getElementById('fav-img');
+  var urlIn = document.getElementById('fav-url');
+  var msg   = document.getElementById('fav-msg');
+  var token = (document.querySelector('input[name="_token"]') || {}).value || '';
+  if (!file || !img) return;
+
+  function say(text, ok) {
+    msg.textContent = text || '';
+    msg.className = 'fav-msg' + (text ? (ok ? ' is-ok' : ' is-bad') : '');
+  }
+
+  function upload(body) {
+    body.append('_token', token);
+    fetch('/admin/setting/favicon', {
+      method: 'POST',
+      credentials: 'same-origin',
+      headers: { 'X-Requested-With': 'XMLHttpRequest' },
+      body: body
+    }).then(function (r) { return r.json(); }).then(function (d) {
+      if (d.code === 0) {
+        img.src = d.url + (d.url.indexOf('?') > -1 ? '' : '?t=' + Date.now());
+        say(d.msg || '图标已更新', true);
+      } else {
+        say(d.msg || '上传失败', false);
+      }
+    }).catch(function () { say('上传失败，请重试', false); });
+  }
+
+  file.addEventListener('change', function () {
+    if (!file.files || !file.files[0]) return;
+    var fd = new FormData();
+    fd.append('file', file.files[0]);
+    say('上传中…', true);
+    upload(fd);
+  });
+
+  document.getElementById('fav-save').addEventListener('click', function () {
+    var u = (urlIn.value || '').trim();
+    if (!u) { say('请选择文件或填写图标地址', false); return; }
+    var fd = new FormData();
+    fd.append('url', u);
+    upload(fd);
+  });
+
+  document.getElementById('fav-reset').addEventListener('click', function () {
+    var fd = new FormData();
+    fd.append('reset', '1');
+    upload(fd);
+  });
+})();
+</script>
 
 <div class="panel">
     <div class="panel-head">运行环境</div>

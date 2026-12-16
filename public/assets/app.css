@@ -1195,6 +1195,14 @@ body.page-forum .card-title { color: var(--f-text); }
 }
 .auth-card h1 { font-size: 20px; margin-bottom: 4px; }
 .auth-card .tip { color: var(--sub); font-size: 13px; margin: 0 0 20px; }
+/* 密码行：左侧标题 + 右侧「忘记密码」入口 */
+.label-row { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; margin-bottom: 6px; }
+.label-row label { margin-bottom: 0; }
+.forgot-link { font-size: 12.5px; color: #2271b1; text-decoration: none; }
+.forgot-link:hover { text-decoration: underline; }
+.auth-card .foot { margin-top: 14px; text-align: center; font-size: 13px; color: var(--sub); }
+.auth-card .foot a { color: #2271b1; text-decoration: none; }
+.auth-card .foot a:hover { text-decoration: underline; }
 
 .form-card { background: #fff; border-radius: var(--radius); box-shadow: var(--shadow); padding: 22px 24px; }
 .form-row { margin-bottom: 16px; }
@@ -3819,6 +3827,20 @@ html[data-theme="dark"] .composer { background: var(--card); color: var(--text);
 html[data-theme="dark"] .prose img,
 html[data-theme="dark"] .reply img,
 html[data-theme="dark"] .comment img { filter: brightness(.92); }
+
+/* 后台站点图标设置 */
+.fav-box { display: flex; gap: 18px; align-items: flex-start; padding: 4px 0 2px; }
+.fav-preview { width: 84px; height: 84px; flex: 0 0 auto; border: 1px solid #e3e6ea; border-radius: 12px; background: #fafbfc; display: flex; align-items: center; justify-content: center; overflow: hidden; }
+.fav-preview img { max-width: 100%; max-height: 100%; object-fit: contain; }
+.fav-main { flex: 1 1 auto; min-width: 0; }
+.fav-tip { font-size: 12.5px; color: #646970; line-height: 1.75; margin-bottom: 10px; }
+.fav-tip b { color: #2271b1; }
+.fav-actions { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+.fav-upload { height: 34px; line-height: 32px; cursor: pointer; }
+.fav-url { max-width: 320px; height: 34px; }
+.fav-msg { margin-top: 8px; font-size: 12.5px; }
+.fav-msg.is-ok { color: #17804c; }
+.fav-msg.is-bad { color: #c0392b; }
 
 /* ================= 表单控件统一（兜底样式，可被既有类覆盖） ================= */
 :where(input[type="text"], input[type="email"], input[type="password"], input[type="search"],

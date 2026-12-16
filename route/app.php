@@ -109,6 +109,7 @@ Route::group('admin', function () {
 
     Route::get('settings', 'Admin/settings');
     Route::post('settings/save', 'Admin/settingsSave');
+    Route::post('setting/favicon', 'Admin/settingFavicon');
 Route::post('mail/test', 'Admin/mailTest');
     Route::get('mail', 'Admin/mail');
     Route::post('mail/save', 'Admin/mailSave');
