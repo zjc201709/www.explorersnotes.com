@@ -1298,33 +1298,8 @@ class Admin extends BaseController
             }
         }
 
-        // 邮件服务
-        $mailEnable = $this->request->post('mail_enable') ? '1' : '0';
-        $mailPort   = max(1, min(65535, (int) $this->request->post('mail_port', 465)));
-        $mailSecure = (string) $this->request->post('mail_secure', 'ssl');
-        $mailSecure = in_array($mailSecure, ['ssl', 'tls', 'none'], true) ? $mailSecure : 'ssl';
-        $mailPass   = (string) $this->request->post('mail_pass', '');
-        $mailFields = [
-            'mail_enable'    => $mailEnable,
-            'mail_host'      => trim((string) $this->request->post('mail_host', '')),
-            'mail_port'      => (string) $mailPort,
-            'mail_secure'    => $mailSecure,
-            'mail_user'      => trim((string) $this->request->post('mail_user', '')),
-            'mail_from'      => trim((string) $this->request->post('mail_from', '')),
-            'mail_from_name' => trim((string) $this->request->post('mail_from_name', '')),
-        ];
-        // 密码留空表示不修改
-        if ($mailPass !== '') {
-            $mailFields['mail_pass'] = $mailPass;
-        }
-        foreach ($mailFields as $f => $value) {
-            $exists = Db::name('settings')->where('name', $f)->find();
-            if ($exists) {
-                Db::name('settings')->where('name', $f)->update(['value' => $value]);
-            } else {
-                Db::name('settings')->insert(['name' => $f, 'value' => $value]);
-            }
-        }
+        // 邮件服务配置只在「系统 → 邮件设置」里保存（见 mailSave），
+        // 这里不能再写 mail_*：站点设置页没有这些输入框，会把已有配置覆盖成空。
 
         // 登录失败次数限制
         $enable  = $this->request->post('login_limit_enable') ? '1' : '0';
@@ -1628,26 +1603,50 @@ class Admin extends BaseController
         return json(['code' => 0, 'msg' => '已删除']);
     }
 
-    /** 保存 SMTP 配置 */
+    /** 保存 SMTP 配置（只更新本次表单确实提交的字段，避免误清空已有配置） */
     public function mailSave()
     {
-        $pass = (string) $this->request->post('mail_pass', '');
-        $secure = (string) $this->request->post('mail_secure', 'ssl');
-        $map = [
-            'mail_enable'    => $this->request->post('mail_enable') ? '1' : '0',
-            'mail_host'      => trim((string) $this->request->post('mail_host', '')),
-            'mail_port'      => (string) max(1, min(65535, (int) $this->request->post('mail_port', 465))),
-            'mail_secure'    => in_array($secure, ['ssl', 'tls', 'none'], true) ? $secure : 'ssl',
-            'mail_user'      => trim((string) $this->request->post('mail_user', '')),
-            'mail_from'      => trim((string) $this->request->post('mail_from', '')),
-            'mail_from_name' => trim((string) $this->request->post('mail_from_name', '')),
-            'mail_reset_ttl' => (string) max(5, min(10080, (int) $this->request->post('mail_reset_ttl', 30))),
-            'mail_block_suffix' => mail_norm_suffixes((string) $this->request->post('mail_block_suffix', '')),
-        ];
+        $req = $this->request;
+        $map = [];
+
+        // 复选款未勾选时浏览器不提交该字段，用同表单的 mail_host 判断是否为邮件表单提交
+        if ($req->has('mail_host', 'post')) {
+            $map['mail_enable'] = $req->post('mail_enable') ? '1' : '0';
+        }
+        if ($req->has('mail_host', 'post')) {
+            $map['mail_host'] = trim((string) $req->post('mail_host', ''));
+        }
+        if ($req->has('mail_port', 'post')) {
+            $map['mail_port'] = (string) max(1, min(65535, (int) $req->post('mail_port', 465)));
+        }
+        if ($req->has('mail_secure', 'post')) {
+            $secure = (string) $req->post('mail_secure', 'ssl');
+            $map['mail_secure'] = in_array($secure, ['ssl', 'tls', 'none'], true) ? $secure : 'ssl';
+        }
+        if ($req->has('mail_user', 'post')) {
+            $map['mail_user'] = trim((string) $req->post('mail_user', ''));
+        }
+        if ($req->has('mail_from', 'post')) {
+            $map['mail_from'] = trim((string) $req->post('mail_from', ''));
+        }
+        if ($req->has('mail_from_name', 'post')) {
+            $map['mail_from_name'] = trim((string) $req->post('mail_from_name', ''));
+        }
+        if ($req->has('mail_reset_ttl', 'post')) {
+            $map['mail_reset_ttl'] = (string) max(5, min(10080, (int) $req->post('mail_reset_ttl', 30)));
+        }
+        if ($req->has('mail_block_suffix', 'post')) {
+            $map['mail_block_suffix'] = mail_norm_suffixes((string) $req->post('mail_block_suffix', ''));
+        }
+
+        $pass = (string) $req->post('mail_pass', '');
         if ($pass !== '') {
             $map['mail_pass'] = $pass;
         }
-        $this->saveSettings($map);
+
+        if ($map) {
+            $this->saveSettings($map);
+        }
 
         return redirect('/admin/mail')->with('success', '邮件配置已保存');
     }
