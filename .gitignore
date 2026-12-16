@@ -4,13 +4,10 @@ composer.phar
 .DS_Store
 Thumbs.db
 /.idea
-/.vscode
-/vendor
+/.vscode 
 /.settings
 /.buildpath
 /.project
 /runtime/*
 !/runtime/.gitkeep
-/database/site.db
-/public/uploads/*
-!/public/uploads/.gitkeep
+/database/site.db 
