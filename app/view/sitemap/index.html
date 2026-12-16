@@ -1,0 +1,63 @@
+{extend name="layout/base" /}
+
+{block name="title"}网站地图 · {$site.name}{/block}
+
+{block name="desc"}网站地图：本站全部文章、论坛帖子、文章分类与标签的直达链接。{/block}
+
+{block name="content"}
+<div class="wrap layout">
+    <div class="main-col">
+        <div class="map">
+            <h1 class="map-title">网站地图</h1>
+            <p class="map-sub">全站文章、帖子、分类、标签的直达链接；共 {:count($map.articles) + count($map.topics) + count($map.cats) + count($map.tags)} 项内容。</p>
+
+            <section class="map-sec">
+                <h2>文章分类 <em>{:count($map.cats)}</em></h2>
+                <div class="map-links">
+                    {foreach $map.cats as $c}
+                    <a href="{$c.url}">{$c.name}</a>
+                    {/foreach}
+                </div>
+            </section>
+
+            <section class="map-sec">
+                <h2>论坛版块 <em>{:count($map.boards)}</em></h2>
+                <div class="map-links">
+                    {foreach $map.boards as $b}
+                    <a href="{$b.url}">{$b.name}</a>
+                    {/foreach}
+                </div>
+            </section>
+
+            <section class="map-sec">
+                <h2>标签 <em>{:count($map.tags)}</em></h2>
+                <div class="map-links">
+                    {foreach $map.tags as $t}
+                    <a href="{$t.url}"># {$t.name}</a>
+                    {/foreach}
+                </div>
+            </section>
+
+            <section class="map-sec">
+                <h2>文章 <em>{:count($map.articles)}</em></h2>
+                <ul class="map-list">
+                    {foreach $map.articles as $a}
+                    <li><a href="{$a.url}">{$a.name}</a><span>{$a.date}</span></li>
+                    {/foreach}
+                </ul>
+            </section>
+
+            <section class="map-sec">
+                <h2>帖子 <em>{:count($map.topics)}</em></h2>
+                <ul class="map-list">
+                    {foreach $map.topics as $t}
+                    <li><a href="{$t.url}">{$t.name}</a><span>{$t.date}</span></li>
+                    {/foreach}
+                </ul>
+            </section>
+
+            <p class="map-xml">本页同时提供 <a href="/sitemap.xml">sitemap.xml</a>，供搜索引擎抓取。</p>
+        </div>
+    </div>
+</div>
+{/block}

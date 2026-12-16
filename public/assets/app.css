@@ -3967,3 +3967,34 @@ html[data-theme="dark"] :where(input[type="date"], input[type="datetime-local"],
 html[data-theme="dark"] :where(input, select, textarea):focus { background-color: #1f262e; }
 html[data-theme="dark"] :where(input, select, textarea):disabled { background-color: #171d23; color: #6b7681; }
 html[data-theme="dark"] :where(input[type="file"])::file-selector-button { background: #232b33; border-color: #2f3841; color: #c3ccd6; }
+
+/* ---------------- 网站地图 ---------------- */
+.map { background: var(--card, #fff); border: 1px solid var(--line, #e8e8ea); border-radius: 14px; padding: 28px 30px 30px; }
+.map-title { margin: 0 0 6px; font-size: 24px; line-height: 1.4; }
+.map-sub { margin: 0 0 6px; color: #8a8f99; font-size: 13.5px; }
+.map-sec { margin-top: 26px; padding-top: 22px; border-top: 1px solid #f0f1f3; }
+.map-sec:first-of-type { border-top: 0; padding-top: 6px; }
+.map-sec h2 { margin: 0 0 14px; font-size: 16px; font-weight: 600; color: #2c3338; }
+.map-sec h2 em { font-style: normal; font-size: 12px; font-weight: 500; color: #9aa0aa; background: #f3f4f6; border-radius: 999px; padding: 2px 8px; margin-left: 6px; }
+.map-links { display: flex; flex-wrap: wrap; gap: 8px; }
+.map-links a { display: inline-block; padding: 6px 12px; border: 1px solid #e4e6ea; border-radius: 999px; font-size: 13px; color: #3c434a; text-decoration: none; }
+.map-links a:hover { border-color: #2271b1; color: #2271b1; background: #f6f9ff; }
+.map-list { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: 1fr 1fr; column-gap: 30px; }
+.map-list li { display: flex; justify-content: space-between; gap: 12px; padding: 7px 0; border-bottom: 1px dashed #f0f1f3; break-inside: avoid; font-size: 13.5px; }
+.map-list li a { color: #2c3338; text-decoration: none; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.map-list li a:hover { color: #2271b1; }
+.map-list li span { flex: 0 0 auto; color: #a2a8b3; font-size: 12px; }
+.map-xml { margin: 26px 0 0; font-size: 13px; color: #8a8f99; }
+.map-xml a { color: #2271b1; }
+@media (max-width: 760px) {
+  .map { padding: 20px 16px 22px; }
+  .map-list { grid-template-columns: 1fr; }
+  .map-title { font-size: 20px; }
+}
+html[data-theme="dark"] .map { background: #171d23; border-color: #2b333b; }
+html[data-theme="dark"] .map-sec { border-top-color: #232b33; }
+html[data-theme="dark"] .map-sec h2 { color: #e6edf3; }
+html[data-theme="dark"] .map-links a { border-color: #2b333b; color: #c3ccd6; }
+html[data-theme="dark"] .map-links a:hover { border-color: #4d94d6; color: #7fb7ea; background: #1b232c; }
+html[data-theme="dark"] .map-list li { border-bottom-color: #232b33; }
+html[data-theme="dark"] .map-list li a { color: #c3ccd6; }
