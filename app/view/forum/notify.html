@@ -24,7 +24,7 @@
                 {if in_array($n.type, ['deleted','report','security','login'])}
                 <span class="notify-sys">{:icon('bell')}</span>
                 {else /}
-                <a href="{:author_url($n.username, $n.actor_id)}"><img src="{$n.avatar|default='/assets/img/avatar.svg'}" alt=""></a>
+                <a href="{:author_url($n.username, $n.actor_id)}">{:avatar_html($n['avatar'] ?? '', $n['nickname'] ?? '', $n['username'] ?? '', 'notify-av')}</a>
                 {/if}
                 <div class="notify-body">
                     {if in_array($n.type, ['deleted','report','security','login'])}

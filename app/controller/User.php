@@ -49,7 +49,7 @@ class User extends BaseController
         ]);
     }
 
-    /** 修改资料 */
+    /** 修改资料：昵称 / 头像需要管理员审核，简介直接生效 */
     public function update()
     {
         $this->needLogin();
@@ -62,23 +62,42 @@ class User extends BaseController
         if ($nickname === '' || mb_strlen($nickname) > 20) {
             return redirect(back_url())->with('error', '昵称不能为空且不超过 20 字');
         }
-        // 昵称与用户名、昵称都不能重复
-        $dupNick = Db::name('users')->where('nickname', $nickname)->where('id', '<>', $me['id'])->find();
-        if ($dupNick) {
-            return redirect(back_url())->with('error', '该昵称已被其他用户使用，换一个吧');
-        }
-        $dupUser = Db::name('users')->where('username', $nickname)->where('id', '<>', $me['id'])->find();
-        if ($dupUser) {
-            return redirect(back_url())->with('error', '该昵称与已有用户名重复，换一个吧');
+        $curNick   = (string) $me['nickname'];
+        $curAvatar = (string) $me['avatar'];
+        $nickChanged   = $nickname !== $curNick;
+        $avatarChanged = $avatar !== $curAvatar;
+
+        if ($nickChanged) {
+            // 昵称与用户名、昵称都不能重复（待审的昵称也算占用，避免两个人同时通过）
+            $dupNick = Db::name('users')->where('id', '<>', $me['id'])
+                ->where(function ($q) use ($nickname) {
+                    $q->where('nickname', $nickname)->whereOr('pending_nickname', $nickname);
+                })->find();
+            if ($dupNick) {
+                return redirect(back_url())->with('error', '该昵称已被其他用户使用，换一个吧');
+            }
+            $dupUser = Db::name('users')->where('username', $nickname)->where('id', '<>', $me['id'])->find();
+            if ($dupUser) {
+                return redirect(back_url())->with('error', '该昵称与已有用户名重复，换一个吧');
+            }
         }
 
-        Db::name('users')->where('id', $me['id'])->update([
-            'nickname' => $nickname,
-            'bio'      => mb_substr($bio, 0, 100),
-            'avatar'   => $avatar,
-        ]);
+        $data = ['bio' => mb_substr($bio, 0, 100)];
+        if (!$nickChanged && !$avatarChanged) {
+            Db::name('users')->where('id', $me['id'])->update($data);
+            return redirect('/user')->with('success', '资料已更新');
+        }
 
-        return redirect('/user')->with('success', '资料已更新');
+        // 昵称 / 头像改动进审核队列，原值继续对外展示
+        $data['pending_nickname'] = $nickChanged ? $nickname : $curNick;
+        $data['pending_avatar']   = $avatarChanged ? $avatar : $curAvatar;
+        $data['pending_at']       = date('Y-m-d H:i:s');
+        Db::name('users')->where('id', $me['id'])->update($data);
+
+        $what = [];
+        if ($nickChanged) { $what[] = '昵称'; }
+        if ($avatarChanged) { $what[] = '头像'; }
+        return redirect('/user')->with('success', implode('、', $what) . '已提交审核，通过后自动生效（简介已保存）');
     }
 
     /** 修改密码 */

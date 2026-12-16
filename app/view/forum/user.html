@@ -7,7 +7,7 @@
     <div class="breadcrumb"><a href="/bbs">{$site.forum}</a> <span>/</span> <span>{$user.nickname}</span></div>
 
     <div class="profile-hero">
-        <img class="avatar avatar-xl" src="{$user.avatar|default='/assets/img/avatar.svg'}" alt="{$user.nickname}">
+        {:avatar_html($user['avatar'] ?? '', $user['nickname'] ?? '', $user['username'] ?? '', 'avatar avatar-xl')}
         <div class="info">
             <h1>{$user.nickname} {if $user.role == 'admin'}<span class="badge red">站长</span>{/if}</h1>
             <p>{$user.bio|default='这个人很懒，还没有写简介。'}</p>

@@ -17,6 +17,7 @@ Route::post('archives/:id/comment', 'Article/comment');
 Route::get('login', 'Auth/login');
 Route::post('login', 'Auth/doLogin');
 Route::get('register', 'Auth/register');
+Route::get('register/check', 'Auth/checkUnique');
 Route::post('register', 'Auth/doRegister');
 Route::get('forgot', 'Auth/forgot');
 Route::post('forgot', 'Auth/doForgot');
@@ -102,6 +103,9 @@ Route::group('admin', function () {
     Route::get('users', 'Admin/users');
     Route::post('user/save', 'Admin/userSave');
     Route::post('user/verify', 'Admin/userVerify');
+
+    Route::get('audits', 'Admin/audits');
+    Route::post('audit/handle', 'Admin/auditHandle');
 
     Route::get('settings', 'Admin/settings');
     Route::post('settings/save', 'Admin/settingsSave');

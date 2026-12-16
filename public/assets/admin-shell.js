@@ -55,7 +55,7 @@
   var URL_GROUPS = [
     [/^\/admin\/(articles|article|categories|category|comments|comment)(\/|$)/, 'content'],
     [/^\/admin\/(topics|topic|replies|reply|reports|report|boards|board|tags|tag)(\/|$)/, 'community'],
-    [/^\/admin\/(users|user|roles|role|identities|identity)(\/|$)/, 'people'],
+    [/^\/admin\/(users|user|roles|role|identities|identity|audits|audit)(\/|$)/, 'people'],
     [/^\/admin\/(widgets|widget|navs|nav)(\/|$)/, 'appearance'],
     [/^\/admin\/(settings|mail|mail_send)(\/|$)/, 'system']
   ];

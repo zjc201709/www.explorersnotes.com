@@ -71,6 +71,7 @@
 .tg-card-foot { display: flex; align-items: center; justify-content: space-between; padding: 14px 20px; border-top: 1px solid #f0f0f1; margin-top: 14px; }
 .tg-del { border: 0; background: none; color: #b32d2e; font-size: 12.5px; cursor: pointer; padding: 0; }
 .tg-del:hover { text-decoration: underline; }
+.tg-del:disabled { color: #a7aaad; cursor: not-allowed; text-decoration: none; }
 @media (max-width: 860px) { .tg-wrap { grid-template-columns: 1fr 1fr; } .tg-set-col { grid-column: 1 / -1; } }
 </style>
 
@@ -351,6 +352,19 @@
     $('f-del-id').value = t.id || 0;
     $('f-icon-menu').hidden = true;
 
+    // 标签下还有帖子 / 文章时不允许删除
+    var tUsed = Number(t.topics || 0), aUsed = Number(t.articles || 0);
+    var delBtn = $('f-del');
+    if (tUsed + aUsed > 0) {
+      delBtn.disabled = true;
+      delBtn.textContent = '标签下有内容，无法删除';
+      delBtn.title = '帖子 ' + tUsed + ' 篇 / 文章 ' + aUsed + ' 篇，请先改到其他标签';
+    } else {
+      delBtn.disabled = false;
+      delBtn.textContent = '删除标签';
+      delBtn.title = '';
+    }
+
     var badge = $('tg-badge');
     badge.textContent = (isNew ? '新建' : '') + (isChild ? '次标签' : '主标签') + (isNew ? '' : '：' + (t.name || ''));
     badge.style.background = t.color || '#2f6fed';
@@ -430,7 +444,7 @@
 
   $('f-del').addEventListener('click', function () {
     var name = $('f-name').value;
-    if (!confirm('删除标签「' + name + '」？它与主题的关联也会一起移除。')) return;
+    if (!confirm('删除标签「' + name + '」？此操作不可恢复。')) return;
     $('f-del-id').value = $('f-id').value;
     document.getElementById('tg-del-form').submit();
   });

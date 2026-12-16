@@ -9,7 +9,7 @@
     <div class="pc-hero">
         <div class="pc-cover"></div>
         <div class="pc-hero-main">
-            <img class="pc-avatar" src="{$user.avatar|default='/assets/img/avatar.svg'}" alt="{$user.nickname}" id="pc-avatar-img">
+            {:avatar_html($user['avatar'] ?? '', $user['nickname'] ?? '', $user['username'] ?? '', 'pc-avatar', '', 'id="pc-avatar-img"')}
             <div class="pc-id">
                 <h1>{$user.nickname|default=$user.username}</h1>
                 <div class="pc-meta">
@@ -100,15 +100,28 @@
         <aside class="pc-side">
             <div class="card pc-card">
                 <h3 class="pc-card-title">基本资料</h3>
+                {if $user.pending_at}
+                <div class="pc-audit-tip">
+                    {:icon('bell')}
+                    <div>
+                        <b>昵称 / 头像修改审核中</b>
+                        <div class="pc-audit-sub">
+                            {if $user.pending_nickname && $user.pending_nickname != $user.nickname}昵称：{$user.pending_nickname}{/if}
+                            {if $user.pending_avatar && $user.pending_avatar != $user.avatar}头像：<img src="{$user.pending_avatar}" alt="" class="pc-audit-av">{/if}
+                        </div>
+                        <div class="pc-audit-sub">提交于 {$user.pending_at}，审核通过后自动替换当前显示。</div>
+                    </div>
+                </div>
+                {/if}
                 <form action="/user/profile" method="post">
                     {:csrf_field()}
                     <div class="pc-avatar-row">
-                        <img class="pc-avatar-sm" src="{$user.avatar|default='/assets/img/avatar.svg'}" alt="" id="pc-avatar-preview">
+                        {:avatar_html($user['avatar'] ?? '', $user['nickname'] ?? '', $user['username'] ?? '', 'pc-avatar-sm', '', 'id="pc-avatar-preview"')}
                         <div>
                             <button type="button" class="btn btn-ghost pc-upload" id="pc-avatar-open">
                                 {:icon('camera')} 更换头像
                             </button>
-                            <p class="pc-hint">从我的附件库选一张，建议 1:1 正方形</p>
+                            <p class="pc-hint">从我的附件库选一张，建议 1:1 正方形；改头像和昵称需管理员审核</p>
                         </div>
                     </div>
                     <input type="hidden" name="avatar" value="{$user.avatar}" id="pc-avatar-value">
@@ -216,10 +229,22 @@
   var tip = document.getElementById('av-tip');
   var tokenInput = document.querySelector('input[name="_token"]');
 
+  function swapAvatar(el, cls, url) {
+    if (!el) return el;
+    if (el.tagName === 'IMG') { el.src = url; return el; }
+    var img = document.createElement('img');
+    img.className = cls;
+    img.id = el.id;
+    img.src = url;
+    img.alt = '';
+    el.parentNode.replaceChild(img, el);
+    return img;
+  }
+
   function applyAvatar(url) {
     field.value = url;
-    if (preview) preview.src = url;
-    if (heroImg) heroImg.src = url;
+    preview = swapAvatar(preview, 'pc-avatar-sm', url);
+    heroImg = swapAvatar(heroImg, 'pc-avatar', url);
     modal.hidden = true;
   }
 

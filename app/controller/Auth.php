@@ -109,6 +109,53 @@ class Auth extends BaseController
         return view('auth/register', ['active' => '']);
     }
 
+    /** 注册时的实时查重：?field=username|nickname|email&value=xxx */
+    public function checkUnique()
+    {
+        $field = (string) $this->request->param('field', '');
+        $value = trim((string) $this->request->param('value', ''));
+        if ($value === '') {
+            return json(['code' => 1, 'ok' => false, 'msg' => '请输入内容']);
+        }
+
+        if ($field === 'username') {
+            if (!preg_match('/^[a-zA-Z0-9_]{3,20}$/', $value)) {
+                return json(['code' => 0, 'ok' => false, 'msg' => '3–20 位字母、数字或下划线']);
+            }
+            if (Db::name('users')->where('username', $value)->find()) {
+                return json(['code' => 0, 'ok' => false, 'msg' => '该用户名已被占用']);
+            }
+            return json(['code' => 0, 'ok' => true, 'msg' => '用户名可用']);
+        }
+
+        if ($field === 'nickname') {
+            if (mb_strlen($value) > 20) {
+                return json(['code' => 0, 'ok' => false, 'msg' => '昵称不超过 20 字']);
+            }
+            if (Db::name('users')->where(function ($q) use ($value) {
+                $q->where('nickname', $value)->whereOr('pending_nickname', $value);
+            })->find()) {
+                return json(['code' => 0, 'ok' => false, 'msg' => '该昵称已被使用']);
+            }
+            if (Db::name('users')->where('username', $value)->find()) {
+                return json(['code' => 0, 'ok' => false, 'msg' => '该昵称与已有用户名重复']);
+            }
+            return json(['code' => 0, 'ok' => true, 'msg' => '昵称可用']);
+        }
+
+        if ($field === 'email') {
+            if (!filter_var($value, FILTER_VALIDATE_EMAIL)) {
+                return json(['code' => 0, 'ok' => false, 'msg' => '邮箱格式不正确']);
+            }
+            if (Db::name('users')->where('email', $value)->find()) {
+                return json(['code' => 0, 'ok' => false, 'msg' => '该邮箱已被注册']);
+            }
+            return json(['code' => 0, 'ok' => true, 'msg' => '邮箱可用']);
+        }
+
+        return json(['code' => 1, 'ok' => false, 'msg' => '参数不正确']);
+    }
+
     public function doRegister()
     {
         $username = trim((string) $this->request->post('username'));
@@ -138,7 +185,9 @@ class Auth extends BaseController
         if (Db::name('users')->where('username', $username)->find()) {
             return $this->back('该用户名已被占用，换一个试试');
         }
-        if ($nickname !== '' && Db::name('users')->where('nickname', $nickname)->find()) {
+        if ($nickname !== '' && Db::name('users')->where(function ($q) use ($nickname) {
+            $q->where('nickname', $nickname)->whereOr('pending_nickname', $nickname);
+        })->find()) {
             return $this->back('该昵称已被使用，换一个试试');
         }
         if ($nickname !== '' && Db::name('users')->where('username', $nickname)->find()) {

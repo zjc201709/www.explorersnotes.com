@@ -96,7 +96,7 @@
 
         {volist name="comments" id="cm"}
         <div class="comment">
-            <img class="avatar avatar-sm" src="{$cm.avatar|default='/assets/img/avatar.svg'}" alt="">
+            {:avatar_html($cm['avatar'] ?? '', $cm['nickname'] ?? '', $cm['username'] ?? '', 'avatar avatar-sm')}
             <div>
                 <div class="head">
                     <strong>{$cm.nickname}</strong>
@@ -113,7 +113,7 @@
                 <div class="children">
                     {volist name="cm.children" id="child"}
                     <div class="comment">
-                        <img class="avatar avatar-sm" src="{$child.avatar|default='/assets/img/avatar.svg'}" alt="">
+                        {:avatar_html($child['avatar'] ?? '', $child['nickname'] ?? '', $child['username'] ?? '', 'avatar avatar-sm')}
                         <div>
                             <div class="head">
                                 <strong>{$child.nickname}</strong>
@@ -174,7 +174,7 @@
     <aside class="sidebar">
         <div class="author-card">
             <div class="author-cover"></div>
-            <img class="author-avatar" src="{$article.author_avatar|default='/assets/img/avatar.svg'}" alt="{$article.author_name}">
+            {:avatar_html($article['author_avatar'] ?? '', $article['author_name'] ?? '', '', 'author-avatar')}
             <div class="author-name">{$article.author_name}</div>
             <div class="author-stats">
                 <div><b>{$authorStats.articles}</b><span>文章数</span></div>

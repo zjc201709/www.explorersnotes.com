@@ -535,11 +535,19 @@ class Admin extends BaseController
     public function tagDelete()
     {
         $id = (int) $this->request->post('id');
+
+        $topics   = Db::name('topic_tags')->where('tag_id', $id)->count();
+        $articles = Db::name('article_tags')->where('tag_id', $id)->count();
+        if ($topics > 0 || $articles > 0) {
+            $msg = '该标签下还有内容（帖子 ' . $topics . ' 篇 / 文章 ' . $articles . ' 篇），无法删除。请先把这些内容改到其他标签后再删除。';
+            return redirect('/admin/tags')->with('error', $msg);
+        }
+
         Db::name('topic_tags')->where('tag_id', $id)->delete();
         Db::name('article_tags')->where('tag_id', $id)->delete();
         Db::name('tags')->where('id', $id)->delete();
 
-        return redirect('/admin/tags')->with('success', '已删除该标签及其关联');
+        return redirect('/admin/tags')->with('success', '已删除该标签');
     }
 
     /** 一键清理没有任何主题 / 文章的标签 */
@@ -1020,6 +1028,75 @@ class Admin extends BaseController
             'pager'   => pager($page, $total, $per, '/admin/users' . ($qs ? '?' . $qs : '')),
             'menu'    => 'users',
         ]);
+    }
+
+    /** 资料审核：用户提交的昵称 / 头像修改 */
+    public function audits()
+    {
+        $page  = max(1, (int) $this->request->param('page', 1));
+        $per   = 20;
+        $total = (int) Db::name('users')->where('pending_at', '<>', '')->count();
+        $list  = Db::name('users')->where('pending_at', '<>', '')
+            ->field('id,username,nickname,avatar,email,pending_nickname,pending_avatar,pending_at')
+            ->order('pending_at desc,id desc')->page($page, $per)->select()->toArray();
+
+        return view('admin/audits', [
+            'list'  => $list,
+            'total' => $total,
+            'pager' => pager($page, $total, $per, '/admin/audits'),
+            'menu'  => 'audits',
+        ]);
+    }
+
+    /** 通过 / 驳回资料审核 */
+    public function auditHandle()
+    {
+        $id   = (int) $this->request->post('id');
+        $act  = (string) $this->request->post('act', 'pass');
+        $note = trim((string) $this->request->post('note', ''));
+
+        $u = Db::name('users')->where('id', $id)->find();
+        if (!$u || (string) $u['pending_at'] === '') {
+            return redirect(back_url())->with('error', '该用户没有待审核的资料');
+        }
+
+        $newNick = (string) ($u['pending_nickname'] ?: $u['nickname']);
+        $newAv   = (string) ($u['pending_avatar'] ?: $u['avatar']);
+
+        if ($act === 'pass') {
+            if ($newNick !== (string) $u['nickname']) {
+                $dup = Db::name('users')->where('id', '<>', $id)->where('nickname', $newNick)->find();
+                if ($dup) {
+                    return redirect(back_url())->with('error', '昵称「' . $newNick . '」已被其他人使用，请驳回后让用户换一个');
+                }
+                if (Db::name('users')->where('id', '<>', $id)->where('username', $newNick)->find()) {
+                    return redirect(back_url())->with('error', '昵称「' . $newNick . '」与已有用户名重复，请驳回后让用户换一个');
+                }
+            }
+            Db::name('users')->where('id', $id)->update([
+                'nickname'         => $newNick,
+                'avatar'           => $newAv,
+                'pending_nickname' => '',
+                'pending_avatar'   => '',
+                'pending_at'       => '',
+            ]);
+            notification_add($id, 0, 'audit', [
+                'url'     => '/user',
+                'excerpt' => '昵称 / 头像修改已通过审核，已更新为最新资料。' . ($note !== '' ? '管理员备注：' . $note : ''),
+            ]);
+            return redirect(back_url())->with('success', '已通过，用户资料已更新为「' . $newNick . '」');
+        }
+
+        Db::name('users')->where('id', $id)->update([
+            'pending_nickname' => '',
+            'pending_avatar'   => '',
+            'pending_at'       => '',
+        ]);
+        notification_add($id, 0, 'audit', [
+            'url'     => '/user',
+            'excerpt' => '昵称 / 头像修改未通过审核。' . ($note !== '' ? '原因：' . $note : '可以修改后重新提交。'),
+        ]);
+        return redirect(back_url())->with('success', '已驳回');
     }
 
     public function userSave()

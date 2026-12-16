@@ -18,7 +18,7 @@
         <h1>{$topic.title}</h1>
         <div class="meta">
             <span class="who">
-                <img class="avatar avatar-sm" src="{$topic.avatar|default='/assets/img/avatar.svg'}" alt="">
+                {:avatar_html($topic['avatar'] ?? '', $topic['nickname'] ?? '', $topic['username'] ?? '', 'avatar avatar-sm')}
                 <a href="{:author_url($topic.username, $topic.user_id)}">{$topic.nickname}</a>
                 {if $topic.role == 'admin'}<span class="badge-admin">站长</span>{/if}
             </span>
@@ -80,7 +80,7 @@
             {volist name="replies" id="r" key="k"}
             <div class="reply{if $r.depth > 0} is-child depth-{$r.depth}{/if}" id="reply-{$r.id}"{if $r.depth > 0} style="margin-left:{:intval($r['depth']) * 34}px"{/if}>
                 <a href="{:author_url($r.username, $r.user_id)}">
-                    <img class="avatar" src="{$r.avatar|default='/assets/img/avatar.svg'}" alt="{$r.nickname}">
+                    {:avatar_html($r['avatar'] ?? '', $r['nickname'] ?? '', $r['username'] ?? '', 'avatar')}
                 </a>
                 <div>
                     {if $r.parent_nick && !$r.has_mention}

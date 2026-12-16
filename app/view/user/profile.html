@@ -10,7 +10,7 @@
     <section class="author-hero">
         <div class="author-hero-bg"></div>
         <div class="author-hero-main">
-            <img class="author-hero-avatar" src="{$author.avatar|default='/assets/img/avatar.svg'}" alt="{$author.display}">
+            {:avatar_html($author['avatar'] ?? '', $author['display'] ?? '', $author['username'] ?? '', 'author-hero-avatar')}
             <div class="author-hero-info">
                 <h1 class="author-hero-name">{$author.display}
                     {if $author.role == 'admin'}<span class="author-badge">站长</span>{/if}

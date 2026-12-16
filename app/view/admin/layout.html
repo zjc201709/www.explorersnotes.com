@@ -28,7 +28,7 @@
             <a href="/admin" data-nav="dashboard" class="{if empty($menu) || $menu == 'dashboard'}is-active{/if}">仪表盘</a>
             <button type="button" data-nav="content" class="{if in_array($menu, ['articles','categories','comments'])}is-active{/if}">内容管理</button>
             <button type="button" data-nav="community" class="{if in_array($menu, ['topics','replies','reports','boards','tags'])}is-active{/if}">社区</button>
-            <button type="button" data-nav="people" class="{if in_array($menu, ['users','roles','identities'])}is-active{/if}">用户与权限</button>
+            <button type="button" data-nav="people" class="{if in_array($menu, ['users','roles','identities','audits'])}is-active{/if}">用户与权限</button>
             <button type="button" data-nav="appearance" class="{if in_array($menu, ['widgets','navs'])}is-active{/if}">外观</button>
             <button type="button" data-nav="system" class="{if in_array($menu, ['settings','mail','mail_send'])}is-active{/if}">系统</button>
         </nav>
@@ -40,7 +40,7 @@
     </header>
 
     <div class="fa-body">
-        <aside class="admin-side" id="fa-side" data-active="{if in_array($menu, ['articles','categories','comments'])}content{elseif in_array($menu, ['topics','replies','reports','boards','tags'])}community{elseif in_array($menu, ['users','roles','identities'])}people{elseif in_array($menu, ['widgets','navs'])}appearance{elseif in_array($menu, ['settings','mail','mail_send'])}system{/if}">
+        <aside class="admin-side" id="fa-side" data-active="{if in_array($menu, ['articles','categories','comments'])}content{elseif in_array($menu, ['topics','replies','reports','boards','tags'])}community{elseif in_array($menu, ['users','roles','identities','audits'])}people{elseif in_array($menu, ['widgets','navs'])}appearance{elseif in_array($menu, ['settings','mail','mail_send'])}system{/if}">
             <div class="fa-side-group" data-group="content">
                 <div class="fa-side-title">内容管理</div>
                 <a class="{if $menu == 'articles'}is-active{/if}" href="/admin/articles">文章管理</a>
@@ -57,6 +57,7 @@
             <div class="fa-side-group" data-group="people">
                 <div class="fa-side-title">用户与权限</div>
                 <a class="{if $menu == 'users'}is-active{/if}" href="/admin/users">用户管理</a>
+                <a class="{if $menu == 'audits'}is-active{/if}" href="/admin/audits">资料审核{if pending_audit_count() > 0}<span class="side-badge">{:pending_audit_count()}</span>{/if}</a>
                 <a class="{if $menu == 'roles'}is-active{/if}" href="/admin/roles">角色权限</a>
                 <a class="{if $menu == 'identities'}is-active{/if}" href="/admin/identities">发布身份</a>
             </div>

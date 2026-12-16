@@ -106,6 +106,54 @@ if (!function_exists('avatar_url')) {
     }
 }
 
+if (!function_exists('avatar_char')) {
+    /** 无头像时取昵称首字，昵称为空则取用户名首字母（大写） */
+    function avatar_char(?string $name, ?string $username = ''): string
+    {
+        $name = trim((string) $name);
+        if ($name !== '') {
+            return mb_strtoupper(mb_substr($name, 0, 1));
+        }
+        $username = trim((string) $username);
+        if ($username !== '') {
+            return mb_strtoupper(mb_substr($username, 0, 1));
+        }
+        return 'U';
+    }
+}
+
+if (!function_exists('avatar_html')) {
+    /** 统一头像输出：有头像出 img，无头像出头字圆形块 */
+    function avatar_html($avatar = '', ?string $name = '', ?string $username = '', string $class = 'avatar', string $alt = '', string $attrs = ''): string
+    {
+        $avatar = trim((string) $avatar);
+        $class  = htmlspecialchars(trim($class) ?: 'avatar', ENT_QUOTES, 'UTF-8');
+        $name   = (string) $name;
+        $alt    = htmlspecialchars($alt !== '' ? $alt : ($name !== '' ? $name : (string) $username), ENT_QUOTES, 'UTF-8');
+        $attrs  = trim($attrs) !== '' ? ' ' . $attrs : '';
+
+        if ($avatar !== '') {
+            return '<img class="' . $class . '" src="' . htmlspecialchars($avatar, ENT_QUOTES, 'UTF-8') . '" alt="' . $alt . '"' . $attrs . ' loading="lazy">';
+        }
+
+        $palette = [
+            ['#5b8def', '#3d6fe0'],
+            ['#f0a24b', '#e0812f'],
+            ['#54b98c', '#2f9b6c'],
+            ['#a480e0', '#8a5fd0'],
+            ['#e2778f', '#cf566f'],
+            ['#4bb6c4', '#319aa8'],
+            ['#7d8f9e', '#5f7180'],
+        ];
+        $seed = crc32($name !== '' ? $name : (string) $username);
+        $pair = $palette[$seed % count($palette)];
+        $char = avatar_char($name, (string) $username);
+        $style = 'background:linear-gradient(135deg,' . $pair[0] . ',' . $pair[1] . ')';
+
+        return '<span class="' . $class . ' avatar-ch" style="' . $style . '" aria-label="' . $alt . '"' . $attrs . '>' . htmlspecialchars($char, ENT_QUOTES, 'UTF-8') . '</span>';
+    }
+}
+
 if (!function_exists('fmt_num')) {
     /** 3288 -> 3,288 */
     function fmt_num($n): string
@@ -1164,6 +1212,7 @@ if (!function_exists('notify_events')) {
             'report'   => '举报处理结果',
             'security' => '账号安全提醒',
             'login'    => '异地 / 新设备登录',
+            'audit'    => '资料审核结果',
         ];
     }
 }
@@ -1358,6 +1407,7 @@ if (!function_exists('notification_add')) {
             'deleted'  => ['你的内容已被处理', '<p>你的内容被删除或隐藏：</p>'],
             'report'   => ['举报处理结果', '<p>你提交的举报已有处理结果：</p>'],
             'login'    => ['账号在新设备登录', '<p>你的账号刚刚在一台新设备 / 新网络环境下登录：</p>'],
+            'audit'    => ['资料审核结果', '<p>你提交的昵称 / 头像修改已处理：</p>'],
             default    => ['你有一条新通知', '<p>' . e($actorName) . ' 给你发来一条消息：</p>'],
         };
         $body = $intro
@@ -1388,6 +1438,18 @@ if (!function_exists('login_device')) {
             if (str_contains($s, $k)) { $br = $v; break; }
         }
         return $os . ' · ' . $br;
+    }
+}
+
+if (!function_exists('pending_audit_count')) {
+    /** 待审核的资料修改数量（后台侧栏徽标用） */
+    function pending_audit_count(): int
+    {
+        try {
+            return (int) Db::name('users')->where('pending_at', '<>', '')->count();
+        } catch (\Throwable $e) {
+            return 0;
+        }
     }
 }
 

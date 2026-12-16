@@ -219,6 +219,24 @@ body.page-forum .wrap { max-width: 1180px; }
 .avatar-lg { width: 64px; height: 64px; }
 .avatar-xl { width: 88px; height: 88px; }
 
+/* 无头像时用首字圆形块 */
+.avatar-ch {
+    display: inline-flex; align-items: center; justify-content: center;
+    border-radius: 50%; color: #fff; font-weight: 600; line-height: 1;
+    font-size: 15px; flex: none; overflow: hidden; user-select: none;
+    letter-spacing: 0; text-transform: uppercase; background: #5b8def;
+}
+.avatar-ch.avatar-sm { font-size: 12px; }
+.avatar-ch.avatar-lg { font-size: 26px; }
+.avatar-ch.avatar-xl { font-size: 36px; }
+.avatar-ch.author-avatar { font-size: 15px; }
+.avatar-ch.author-hero-avatar { font-size: 34px; }
+.avatar-ch.pc-avatar { font-size: 34px; }
+.avatar-ch.pc-avatar-sm { font-size: 22px; }
+@media (max-width: 720px) {
+    .avatar-ch.author-hero-avatar { font-size: 30px; }
+}
+
 /* ---------- 论坛头部 ---------- */
 .forum-header {
     background: var(--f-primary);
@@ -3347,6 +3365,7 @@ body.composer-open { padding-bottom: 0; }
 .notify-item.is-unread { background: #f7faff; border-color: #e2ebfa; }
 .notify-item:hover { border-color: #d7e0ec; }
 .notify-item img { width: 40px; height: 40px; border-radius: 50%; object-fit: cover; }
+.notify-av { width: 40px; height: 40px; border-radius: 50%; object-fit: cover; flex: none; font-size: 16px; }
 .notify-body { flex: 1; min-width: 0; font-size: 14px; color: #1f2d3d; }
 .notify-body > a:first-child { font-weight: 600; color: #1f2d3d; }
 .notify-excerpt { margin-top: 5px; font-size: 13px; color: #67727e; line-height: 1.6; }
@@ -3472,6 +3491,12 @@ html[data-theme="dark"] .tb-btn { background: #1b2229; border-color: #2b333c; co
 .pc-upload input{display:none}
 .pc-hint{margin:5px 0 0;font-size:12px;color:#9aa3b2}
 .pc-hint-inline{font-size:12px;color:#9aa3b2;font-weight:400}
+/* 资料审核中提示 */
+.pc-audit-tip{display:flex;gap:10px;align-items:flex-start;margin:14px 0 0;padding:10px 12px;background:#fffaeb;border:1px solid #f5e0b0;border-radius:8px;font-size:12.5px;line-height:1.7;color:#8a5a00}
+.pc-audit-tip svg{width:15px;height:15px;flex:0 0 auto;margin-top:2px}
+.pc-audit-tip b{display:block;font-size:13px;color:#7a4f00;margin-bottom:2px}
+.pc-audit-sub{color:#9a7220}
+.pc-audit-av{width:22px;height:22px;border-radius:50%;object-fit:cover;vertical-align:middle;margin-left:2px}
 
 .pc-tabs{display:flex;gap:24px;margin:0 -20px 4px;padding:0 20px;border-bottom:1px solid #f2f4f7}
 .pc-tabs a{position:relative;padding:14px 0 12px;font-size:14px;color:#5a6472;text-decoration:none;transition:.18s}
@@ -3748,9 +3773,13 @@ html[data-theme="dark"] .head-report:hover { background: #2a333d; color: #e6edf3
 html[data-theme="dark"] .badge-admin { background: #2b3641; color: #a9c4e6; }
 
 /* 表单与弹窗 */
-html[data-theme="dark"] .btn,
+html[data-theme="dark"] .btn:not(.btn-primary):not(.btn-danger):not(.danger),
 html[data-theme="dark"] .btn-ghost { background: #232b33; border-color: #2b343d; color: var(--text); }
 html[data-theme="dark"] .btn-ghost:hover { background: #2a333d; border-color: #3b4753; }
+html[data-theme="dark"] .btn-primary,
+html[data-theme="dark"] .btn-primary:hover { background: var(--primary); border-color: var(--primary); color: #fff; }
+html[data-theme="dark"] .btn.danger,
+html[data-theme="dark"] .btn.btn-danger { background: var(--danger); border-color: var(--danger); color: #fff; }
 html[data-theme="dark"] input, html[data-theme="dark"] textarea,
 html[data-theme="dark"] select { background: #1f262e; border-color: #2b343d; color: var(--text); }
 html[data-theme="dark"] input::placeholder,
@@ -3790,3 +3819,121 @@ html[data-theme="dark"] .composer { background: var(--card); color: var(--text);
 html[data-theme="dark"] .prose img,
 html[data-theme="dark"] .reply img,
 html[data-theme="dark"] .comment img { filter: brightness(.92); }
+
+/* ================= 表单控件统一（兜底样式，可被既有类覆盖） ================= */
+:where(input[type="text"], input[type="email"], input[type="password"], input[type="search"],
+       input[type="tel"], input[type="url"], input[type="number"], input[type="date"],
+       input[type="datetime-local"], input[type="time"], input[type="month"], select, textarea) {
+    box-sizing: border-box;
+    width: 100%;
+    max-width: 100%;
+    height: 38px;
+    padding: 0 12px;
+    font-size: 14px;
+    font-family: inherit;
+    line-height: 1.5;
+    color: var(--text);
+    background-color: #fbfcfd;
+    border: 1px solid #e3e6ea;
+    border-radius: 6px;
+    transition: border-color .15s, box-shadow .15s, background-color .15s;
+}
+:where(textarea) {
+    height: auto;
+    min-height: 120px;
+    padding: 10px 12px;
+    line-height: 1.7;
+    resize: vertical;
+}
+:where(select) {
+    -webkit-appearance: none;
+    appearance: none;
+    padding-right: 32px;
+    background-image: url("data:image/svg+xml;charset=utf8,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 12'%3E%3Cpath d='M2.5 4.5 6 8l3.5-3.5' fill='none' stroke='%238a909a' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
+    background-repeat: no-repeat;
+    background-position: right 10px center;
+    background-size: 12px;
+    cursor: pointer;
+}
+:where(input[type="text"], input[type="email"], input[type="password"], input[type="search"],
+       input[type="tel"], input[type="url"], input[type="number"], input[type="date"],
+       input[type="datetime-local"], input[type="time"], select, textarea):hover {
+    border-color: #d3d8df;
+}
+:where(input[type="text"], input[type="email"], input[type="password"], input[type="search"],
+       input[type="tel"], input[type="url"], input[type="number"], input[type="date"],
+       input[type="datetime-local"], input[type="time"], select, textarea):focus {
+    outline: 0;
+    background-color: #fff;
+    border-color: var(--primary);
+    box-shadow: 0 0 0 3px rgba(28, 96, 243, .12);
+}
+:where(input, textarea)::placeholder { color: #a6aeb8; }
+:where(input, select, textarea):disabled,
+:where(input, select, textarea)[disabled] {
+    background-color: #f2f4f7;
+    color: #9198a1;
+    cursor: not-allowed;
+    border-color: #e6e8eb;
+}
+:where(input, textarea)[readonly] { background-color: #f7f8fa; }
+
+/* 选择框 / 单选框 */
+:where(input[type="checkbox"], input[type="radio"]) {
+    width: 15px;
+    height: 15px;
+    margin: 0;
+    accent-color: var(--primary);
+    cursor: pointer;
+    vertical-align: -2px;
+}
+label > :where(input[type="checkbox"], input[type="radio"]),
+:where(.check-line, .check-row) :where(input[type="checkbox"], input[type="radio"]) { margin-right: 7px; }
+
+/* 文件选择 */
+:where(input[type="file"]) {
+    font-family: inherit;
+    font-size: 13px;
+    color: #5b6472;
+    max-width: 100%;
+}
+:where(input[type="file"])::file-selector-button {
+    height: 32px;
+    margin-right: 10px;
+    padding: 0 12px;
+    font-family: inherit;
+    font-size: 13px;
+    color: #3c434a;
+    background: #fff;
+    border: 1px solid #dcdde1;
+    border-radius: 6px;
+    cursor: pointer;
+    transition: border-color .15s, color .15s;
+}
+:where(input[type="file"]):hover::file-selector-button { border-color: var(--primary); color: var(--primary); }
+
+/* 颜色选择 */
+:where(input[type="color"]) { width: 40px; height: 30px; padding: 2px; border: 1px solid #e3e6ea; border-radius: 6px; background: #fff; cursor: pointer; }
+
+/* 表单字段提示 / 校验状态 */
+.field-msg { display: none; margin: 6px 0 0; font-size: 12.5px; line-height: 1.6; }
+.field-msg.is-ok, .field-msg.is-bad { display: block; }
+.field-msg.is-ok { color: #17804c; }
+.field-msg.is-bad { color: #c0392b; }
+.field-msg.is-ok::before { content: "✓ "; }
+.field-msg.is-bad::before { content: "! "; }
+.form-row .input.is-ok, .form-row input.is-ok { border-color: #47b881; background-color: #f7fdfa; }
+.form-row .input.is-bad, .form-row input.is-bad { border-color: #e0655a; background-color: #fff9f8; }
+
+/* 暗色下的表单控件 */
+html[data-theme="dark"] :where(input[type="text"], input[type="email"], input[type="password"], input[type="search"],
+       input[type="tel"], input[type="url"], input[type="number"], input[type="date"],
+       input[type="datetime-local"], input[type="time"], select, textarea) {
+    background-color: #1b2127;
+    border-color: #2b333b;
+    color: #e6edf3;
+}
+html[data-theme="dark"] :where(input[type="date"], input[type="datetime-local"], input[type="time"]) { color-scheme: dark; }
+html[data-theme="dark"] :where(input, select, textarea):focus { background-color: #1f262e; }
+html[data-theme="dark"] :where(input, select, textarea):disabled { background-color: #171d23; color: #6b7681; }
+html[data-theme="dark"] :where(input[type="file"])::file-selector-button { background: #232b33; border-color: #2f3841; color: #c3ccd6; }

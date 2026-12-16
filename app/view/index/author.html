@@ -7,7 +7,7 @@
     <div class="breadcrumb"><a href="/">首页</a> <span>/</span> <span>{$author.nickname}</span></div>
 
     <div class="profile-hero">
-        <img class="avatar avatar-xl" src="{$author.avatar|default='/assets/img/avatar.svg'}" alt="{$author.nickname}">
+        {:avatar_html($author['avatar'] ?? '', $author['nickname'] ?? '', $author['username'] ?? '', 'avatar avatar-xl')}
         <div class="info">
             <h1>{$author.nickname}</h1>
             <p>{$author.bio|default='这个人很懒，还没有写简介。'}</p>
