@@ -1032,6 +1032,37 @@ if (!function_exists('mail_body_to_html')) {
     }
 }
 
+if (!function_exists('human_minutes')) {
+    /**
+     * 分钟数 → 自然时长文本，避免出现「3000 分钟」这种长数字
+     * 45 → 45 分钟；60 → 1 小时；90 → 1 小时 30 分钟；1440 → 1 天；1500 → 1 天 1 小时
+     */
+    function human_minutes(int $minutes): string
+    {
+        $minutes = max(0, $minutes);
+        if ($minutes < 60) {
+            return $minutes . ' 分钟';
+        }
+        $days = intdiv($minutes, 1440);
+        $hours = intdiv($minutes % 1440, 60);
+        $mins = $minutes % 60;
+
+        $out = [];
+        if ($days > 0) {
+            $out[] = $days . ' 天';
+        }
+        if ($hours > 0) {
+            $out[] = $hours . ' 小时';
+        }
+        // 上了天就不再补分钟，避免「1 天 2 小时 37 分钟」太长
+        if ($mins > 0 && $days === 0) {
+            $out[] = $mins . ' 分钟';
+        }
+
+        return implode(' ', $out);
+    }
+}
+
 if (!function_exists('mail_render')) {
     /** 替换邮件模板里的变量：{site} {nickname} {username} {email} {link} {expires} {date} */
     function mail_render(string $tpl, array $vars): string
@@ -1137,8 +1168,8 @@ if (!function_exists('mail_scene_vars')) {
             'link'     => '按钮链接',
         ];
         $map = [
-            'reset'    => ['expires' => '链接有效期', 'excerpt' => '重置说明'],
-            'activate' => ['expires' => '链接有效期'],
+            'reset'    => ['expires' => '失效时间点', 'expires_in' => '有效时长（如 30 分钟 / 2 小时）', 'excerpt' => '重置说明'],
+            'activate' => ['expires' => '失效时间点', 'expires_in' => '有效时长'],
             'reply'    => ['actor' => '回复人', 'excerpt' => '回复摘要', 'title' => '主题标题'],
             'mention'  => ['actor' => '提及你的人', 'excerpt' => '内容摘要', 'title' => '主题标题'],
             'deleted'  => ['actor' => '操作人', 'excerpt' => '被处理内容摘要', 'title' => '主题标题'],

@@ -61,8 +61,8 @@
                 </div>
             </div>
             <div class="form-row">
-                <label>找回密码链接有效期 <span class="tip">用户点「忘记密码」时，重置链接多久后失效（分钟）</span></label>
-                <input class="input" type="number" name="mail_reset_ttl" min="5" max="1440" value="{$settings.mail_reset_ttl|default='30'}" style="max-width:180px;">
+                <label>找回密码链接有效期 <span class="tip">用户点「忘记密码」时，重置链接多久后失效（分钟，最长 7 天）；邮件里超过 60 分钟会自动显示成小时</span></label>
+                <input class="input" type="number" name="mail_reset_ttl" min="5" max="10080" value="{$settings.mail_reset_ttl|default='30'}" style="max-width:180px;">
             </div>
             <div class="form-row">
                 <label>发送测试邮件 <span class="tip">先确认能发出去，再开启上面的开关</span></label>

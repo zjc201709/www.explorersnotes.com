@@ -279,7 +279,9 @@ class Auth extends BaseController
             return redirect('/forgot');
         }
 
-        [$token, $expires] = issue_reset_token((int) $u['id'], 30);
+        $ttl = max(5, min(10080, (int) setting('mail_reset_ttl', '30')));
+        [$token, $expires] = issue_reset_token((int) $u['id'], $ttl);
+        $expText = date('Y-m-d H:i', strtotime($expires));
         $link = reset_link($token);
         $site = (string) setting('site_name', '探索者笔记');
         $name = (string) ($u['nickname'] ?: $u['username']);
@@ -287,14 +289,14 @@ class Auth extends BaseController
         $html = mail_html(
             '重置你的登录密码',
             '<p>' . e($name) . '，你好：</p>'
-            . '<p>我们收到了找回密码的请求。点击下面的按钮设置新密码，链接 30 分钟内有效。</p>'
+            . '<p>我们收到了找回密码的请求。点击下面的按钮设置新密码，链接 ' . e($expText) . ' 前有效。</p>'
             . '<p style="color:#8b949e;font-size:12.5px;">如果不是你本人操作，忽略这封邮件即可，原密码不会被修改。</p>',
             '设置新密码',
             $link
         );
         $ok = send_mail((string) $u['email'], '【' . $site . '】重置你的登录密码', $html);
         session($ok ? 'success' : 'error', $ok
-            ? '重置邮件已发送，请在 30 分钟内完成操作'
+            ? '重置邮件已发送，请在 ' . $expText . ' 前完成操作'
             : '邮件发送失败，请稍后重试或联系站长');
 
         return redirect('/forgot');

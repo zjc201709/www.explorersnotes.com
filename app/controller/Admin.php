@@ -16,7 +16,8 @@ class Admin extends BaseController
             $target = '/login?redirect=' . urlencode($this->request->url());
             throw new \think\exception\HttpResponseException(redirect($target));
         }
-        if (!is_admin()) {
+        // 进入后台的准入：拥有「进入管理后台」(admin.access) 权限即可，不再只限超级管理员
+        if (!can('admin.access')) {
             throw new \think\exception\HttpResponseException(redirect('/'));
         }
     }
@@ -1425,13 +1426,15 @@ class Admin extends BaseController
             default    => site_base() . '/bbs',
         };
         $site = (string) setting('site_name', '探索者笔记');
+        $ttlDemo = max(5, (int) ($t['ttl'] ?? (int) setting('mail_reset_ttl', '30')));
         $vars = [
             'site'     => $site,
             'nickname' => (string) (($u['nickname'] ?? '') ?: ($u['username'] ?? '示例用户')),
             'username' => (string) ($u['username'] ?? 'demo'),
             'email'    => (string) ($u['email'] ?? 'demo@example.com'),
             'link'     => $link,
-            'expires'  => date('Y-m-d H:i', time() + max(5, (int) ($t['ttl'] ?? 30)) * 60),
+            'expires'  => date('Y-m-d H:i', time() + $ttlDemo * 60),
+            'expires_in' => human_minutes($ttlDemo),
             'date'     => date('Y-m-d H:i:s'),
             'title'    => (string) ($t['name'] ?? ''),
             'actor'    => '林晚星',
@@ -1450,6 +1453,11 @@ class Admin extends BaseController
         if (!$t) {
             return json(['code' => 1, 'msg' => '模板不存在']);
         }
+        // 预览时允许用当前输入的分钟数覆盖，保证截止时间所见即所得
+        $ttl = (int) $this->request->post('ttl', 0);
+        if ($ttl > 0) {
+            $t['ttl'] = max(5, min(10080, $ttl));
+        }
         return json(['code' => 0, 'html' => $this->mailPreviewHtml($t)]);
     }
 
@@ -1462,7 +1470,7 @@ class Admin extends BaseController
         $scene   = (string) $this->request->post('scene', 'notice');
         $subject = trim((string) $this->request->post('subject', ''));
         $body    = (string) $this->request->post('body', '');
-        $ttl     = max(5, min(1440, (int) $this->request->post('ttl', 30)));
+        $ttl     = max(5, min(10080, (int) $this->request->post('ttl', 30)));
         $btnText = trim((string) $this->request->post('btn_text', ''));
 
         if ($name === '') {
@@ -1523,7 +1531,7 @@ class Admin extends BaseController
             'mail_user'      => trim((string) $this->request->post('mail_user', '')),
             'mail_from'      => trim((string) $this->request->post('mail_from', '')),
             'mail_from_name' => trim((string) $this->request->post('mail_from_name', '')),
-            'mail_reset_ttl' => (string) max(5, min(1440, (int) $this->request->post('mail_reset_ttl', 30))),
+            'mail_reset_ttl' => (string) max(5, min(10080, (int) $this->request->post('mail_reset_ttl', 30))),
         ];
         if ($pass !== '') {
             $map['mail_pass'] = $pass;
@@ -1553,7 +1561,7 @@ class Admin extends BaseController
         $limit    = max(1, min(30, (int) $this->request->post('limit', 10)));
         $roleId   = (int) $this->request->post('role_id', 0);
         $verified = (string) $this->request->post('verified', 'all');
-        $ttl      = max(5, min(1440, (int) $this->request->post('ttl', (int) ($tpl['ttl'] ?? 30))));
+        $ttl      = max(5, min(10080, (int) $this->request->post('ttl', (int) ($tpl['ttl'] ?? 30))));
         $siteName = (string) setting('site_name', '探索者笔记');
 
         $build = function () use ($roleId, $verified) {
@@ -1581,11 +1589,13 @@ class Admin extends BaseController
             $nick = (string) ($u['nickname'] ?: $u['username']);
             $link = '';
             $expiresText = '';
+            $expiresIn = '';
 
             if ($scene === 'reset') {
                 [$token, $exp] = issue_reset_token((int) $u['id'], $ttl);
                 $link = reset_link($token);
                 $expiresText = date('Y-m-d H:i', strtotime($exp));
+                $expiresIn = human_minutes($ttl);
             } elseif ($scene === 'activate') {
                 $token = (string) ($u['verify_token'] ?? '');
                 if ($token === '') {
@@ -1596,7 +1606,8 @@ class Admin extends BaseController
                     ]);
                 }
                 $link = site_base() . '/verify/' . $token;
-                $expiresText = '长期有效，点击即完成激活';
+                $expiresText = date('Y-m-d H:i', time() + 86400 * 365);
+                $expiresIn = '长期';
             }
 
             $vars = [
@@ -1606,6 +1617,7 @@ class Admin extends BaseController
                 'email'    => (string) $u['email'],
                 'link'     => $link,
                 'expires'  => $expiresText,
+                'expires_in' => $expiresIn,
                 'date'     => date('Y-m-d H:i:s'),
                 'title'    => (string) ($tpl['name'] ?? ''),
                 'actor'    => $siteName,

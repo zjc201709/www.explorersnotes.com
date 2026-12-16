@@ -67,8 +67,8 @@
             </div>
         </div>
         <div class="form-row">
-            <label>重置链接有效期（分钟）<span class="tip">只有「密码重置」类模板用得到，默认取模板里配置的值</span></label>
-            <input class="input" type="number" id="bt-ttl" min="5" max="1440" value="{$ttlDefault}" style="max-width:180px;">
+            <label>重置链接有效期（分钟）<span class="tip">只有「密码重置」类模板用得到，默认取模板里配置的值；邮件里超过 60 分钟自动显示为小时</span></label>
+            <input class="input" type="number" id="bt-ttl" min="5" max="10080" value="{$ttlDefault}" style="max-width:180px;">
         </div>
 
         <p class="tip" style="margin:0 0 12px;">按每批 10 封依次发出，发送期间请不要关闭页面。</p>
@@ -128,7 +128,7 @@
                 </div>
                 <div class="form-row">
                     <label>重置链接有效期（分钟）<span class="tip">仅「密码重置」类模板生效</span></label>
-                    <input class="input" type="number" id="f-ttl" min="5" max="1440" value="30">
+                    <input class="input" type="number" id="f-ttl" min="5" max="10080" value="30">
                 </div>
             </div>
             <div class="ms-vars">
@@ -197,6 +197,8 @@
         tipEl.textContent = '正在刷新预览…';
         var fd = new FormData();
         fd.append('id', sel.value);
+        var ttlInput = document.getElementById('bt-ttl');
+        fd.append('ttl', (t.ttl || (ttlInput && ttlInput.value) || 30));
         if (token) fd.append('_token', token);
         fetch('/admin/mail/preview', { method: 'POST', body: fd, credentials: 'same-origin' })
             .then(function (r) { return r.json(); })
@@ -208,6 +210,17 @@
     }
 
     sel.addEventListener('change', loadPreview);
+
+    // 有效分钟数变化时同步刷新预览里的截止时间
+    (function () {
+      var ttlInput = document.getElementById('bt-ttl');
+      if (!ttlInput) return;
+      var timer = null;
+      ttlInput.addEventListener('input', function () {
+        clearTimeout(timer);
+        timer = setTimeout(loadPreview, 400);
+      });
+    })();
 
     // 弹窗
     function mountEditor(html) {
