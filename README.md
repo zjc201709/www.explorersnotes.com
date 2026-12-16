@@ -153,3 +153,9 @@ php database/migrate_widgets.php
 - 模板继承 `layout/base`（前台）与 `admin/layout`（后台），变量 `$me`、`$site`、`$navCategories`、`$navBoards` 由 `BaseController` 全局注入
 - 分页统一用 `pager($page, $total, $per, $baseUrl)` 输出
 - 文章/帖子正文支持轻量 Markdown：`## 标题`、`**加粗**`、`- 列表`、`> 引用`、`![](图片)`
+## 部署说明
+
+- GitHub 默认分支为 main，服务器部署钩子只跟随 main，改动需推送到 main 分支。
+- vendor 目录随仓库提交，部署时不可删除，否则站点会因缺少 autoload 报 500。
+- 本地数据库统一使用 .env 中配置的远程库。
+
