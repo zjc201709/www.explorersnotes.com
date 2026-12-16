@@ -3,6 +3,7 @@
 composer.phar
 .DS_Store
 Thumbs.db
+explorersnotes.txt
 /.idea
 /.vscode 
 /.settings
