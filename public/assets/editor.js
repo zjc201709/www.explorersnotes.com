@@ -380,10 +380,10 @@
       } catch (e) {}
       closeMentions();
       try {
-        var recent = JSON.parse(localStorage.getItem('syr.mention.recent') || '[]') || [];
+        var recent = JSON.parse(localStorage.getItem('syr.mention.recent.v2') || '[]') || [];
         recent = recent.filter(function (x) { return x.id !== u.id; });
         recent.unshift({ id: u.id, nickname: u.nickname, avatar: u.avatar });
-        localStorage.setItem('syr.mention.recent', JSON.stringify(recent.slice(0, 12)));
+        localStorage.setItem('syr.mention.recent.v2', JSON.stringify(recent.slice(0, 12)));
       } catch (e2) {}
     }
 
@@ -429,7 +429,7 @@
       if (ctx.query === '') {
         // 先给本地最近用过的，再拉服务端的
         var recent = [];
-        try { recent = JSON.parse(localStorage.getItem('syr.mention.recent') || '[]') || []; } catch (e) {}
+        try { recent = JSON.parse(localStorage.getItem('syr.mention.recent.v2') || '[]') || []; } catch (e) {}
         if (recent.length) {
           renderMentionList(recent.slice(0, 6));
         }

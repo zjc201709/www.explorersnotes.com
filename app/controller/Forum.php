@@ -921,6 +921,10 @@ class Forum extends BaseController
                     $w->whereLike('nickname', '%' . $q . '%')->whereOr('username', 'like', '%' . $q . '%');
                 })
                 ->field('id,nickname,avatar,bio')->orderRaw('id asc')->limit(8);
+            $blocked = mention_blocked_user_ids();
+            if ($blocked) {
+                $query->whereNotIn('id', $blocked);
+            }
             $list = $query->select()->toArray();
         }
 

@@ -1480,13 +1480,60 @@ if (!function_exists('notify_login_alert')) {
     }
 }
 
+if (!function_exists('mention_blocked_user_ids')) {
+    /** 不允许被 @ 的账号（主管理员 / admin 相关账号） */
+    function mention_blocked_user_ids(): array
+    {
+        static $cache = null;
+        if ($cache !== null) {
+            return $cache;
+        }
+        try {
+            // 管理类角色（roles.is_admin = 1，即管理员 / 副管理）
+            $roleIds = [];
+            try {
+                $roleIds = array_map('intval', Db::name('roles')->where('is_admin', 1)->column('id') ?: []);
+            } catch (\Throwable $e) {
+                $roleIds = [1, 2];
+            }
+            if (!$roleIds) {
+                $roleIds = [1, 2];
+            }
+
+            $cache = Db::name('users')
+                ->where(function ($q) use ($roleIds) {
+                    $q->whereIn('role_id', $roleIds)
+                        ->whereOr('role', 'admin')
+                        ->whereOr('username', 'like', '%admin%')
+                        ->whereOr('nickname', 'like', '%admin%');
+                })
+                ->column('id');
+            $cache = array_map('intval', $cache ?: []);
+        } catch (\Throwable $e) {
+            $cache = [];
+        }
+
+        return $cache;
+    }
+}
+
+if (!function_exists('mention_blocked_user')) {
+    /** 指定的用户是否禁止被 @ */
+    function mention_blocked_user(int $uid): bool
+    {
+        return $uid > 0 && in_array($uid, mention_blocked_user_ids(), true);
+    }
+}
+
 if (!function_exists('notify_mentions')) {
-    /** 正文里的 @ 通知；返回被提及的用户 id */
+    /** 正文里的 @ 通知；返回被提及的用户 id（管理员不会被 @） */
     function notify_mentions(int $actorId, string $html, array $data = []): array
     {
-        $uids = mention_uids($html);
+        $uids = array_values(array_filter(mention_uids($html), function ($uid) {
+            return !mention_blocked_user((int) $uid);
+        }));
         foreach ($uids as $uid) {
-            notification_add($uid, $actorId, 'mention', $data);
+            notification_add((int) $uid, $actorId, 'mention', $data);
         }
 
         return $uids;
@@ -1527,12 +1574,16 @@ if (!function_exists('mention_recent_users')) {
         if ($meId <= 0) {
             return [];
         }
+        $blocked = mention_blocked_user_ids();
         $rows = [];
         try {
-            $rows = Db::name('user_recent')->alias('r')->leftJoin('users u', 'u.id = r.target_id')
+            $q1 = Db::name('user_recent')->alias('r')->leftJoin('users u', 'u.id = r.target_id')
                 ->field('u.id,u.nickname,u.avatar,u.bio')
-                ->where('r.user_id', $meId)->where('u.status', 1)
-                ->order('r.updated_at desc')->limit($limit)->select()->toArray();
+                ->where('r.user_id', $meId)->where('u.status', 1);
+            if ($blocked) {
+                $q1->whereNotIn('u.id', $blocked);
+            }
+            $rows = $q1->order('r.updated_at desc')->limit($limit)->select()->toArray();
         } catch (\Throwable $e) {
             $rows = [];
         }
@@ -1543,15 +1594,18 @@ if (!function_exists('mention_recent_users')) {
         // 兜底：我回复过的楼层 / 主题的作者
         try {
             $seen = array_column($rows, 'id');
-            $extra = Db::name('replies')->alias('r')
+            $q2 = Db::name('replies')->alias('r')
                 ->leftJoin('users u', 'u.id = r.user_id')
                 ->field('u.id,u.nickname,u.avatar,u.bio')
                 ->where('r.status', 1)->where('u.status', 1)
                 ->whereIn('r.topic_id', function ($q) use ($meId) {
                     $q->name('replies')->where('user_id', $meId)->field('topic_id');
                 })
-                ->where('u.id', '<>', $meId)
-                ->group('u.id')->order('MAX(r.id) desc')->limit($limit)->select()->toArray();
+                ->where('u.id', '<>', $meId);
+            if ($blocked) {
+                $q2->whereNotIn('u.id', $blocked);
+            }
+            $extra = $q2->group('u.id')->order('MAX(r.id) desc')->limit($limit)->select()->toArray();
             foreach ($extra as $e) {
                 if (in_array($e['id'], $seen, true)) {
                     continue;
