@@ -1493,12 +1493,13 @@ class Admin extends BaseController
                 }
                 foreach ($q->order('t.id desc')->limit(20)->select()->toArray() as $r) {
                     $author = (string) (($r['nickname'] ?? '') ?: ($r['username'] ?? '匿名'));
+                    $plain = trim((string) preg_replace('/\s+/u', ' ', strip_tags((string) $r['content'])));
                     $list[] = [
                         'type'       => 'topic',
                         'type_label' => '帖子',
                         'id'         => (int) $r['id'],
                         'title'      => (string) $r['title'],
-                        'excerpt'    => excerpt_of((string) $r['content'], 60),
+                        'excerpt'    => excerpt_of($plain, 60),
                         'cover'      => '',
                         'meta'       => $author . ' · ' . mb_substr((string) $r['created_at'], 0, 10)
                             . ' · ' . (int) $r['views'] . ' 阅读 · ' . (int) $r['replies'] . ' 回复',
@@ -1515,9 +1516,9 @@ class Admin extends BaseController
                 }
                 foreach ($q->order('a.id desc')->limit(20)->select()->toArray() as $r) {
                     $author = (string) (($r['nickname'] ?? '') ?: ($r['username'] ?? '匿名'));
-                    $excerpt = trim((string) $r['excerpt']);
+                    $excerpt = trim((string) preg_replace('/\s+/u', ' ', strip_tags((string) $r['excerpt'])));
                     if ($excerpt === '') {
-                        $excerpt = excerpt_of((string) $r['content'], 60);
+                        $excerpt = excerpt_of((string) preg_replace('/\s+/u', ' ', strip_tags((string) $r['content'])), 60);
                     }
                     $cover = trim((string) $r['cover']);
                     if ($cover !== '' && !preg_match('#^https?://#i', $cover) && strpos($cover, '//') !== 0) {

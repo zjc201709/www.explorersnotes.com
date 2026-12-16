@@ -1361,12 +1361,13 @@ if (!function_exists('mail_pick_content')) {
                     return null;
                 }
                 $author = (string) (($r['nickname'] ?? '') ?: ($r['username'] ?? '匿名'));
+                $plain = trim((string) preg_replace('/\s+/u', ' ', strip_tags((string) $r['content'])));
                 return [
                     'type'       => 'topic',
                     'type_label' => '帖子',
                     'id'         => (int) $r['id'],
                     'title'      => (string) $r['title'],
-                    'excerpt'    => excerpt_of((string) $r['content'], 64),
+                    'excerpt'    => excerpt_of($plain, 64),
                     'cover'      => '',
                     'author'     => $author,
                     'meta'       => $author . ' · ' . mb_substr((string) $r['created_at'], 0, 10)
@@ -1383,9 +1384,9 @@ if (!function_exists('mail_pick_content')) {
                 return null;
             }
             $author = (string) (($r['nickname'] ?? '') ?: ($r['username'] ?? '匿名'));
-            $excerpt = trim((string) $r['excerpt']);
+            $excerpt = trim((string) preg_replace('/\s+/u', ' ', strip_tags((string) $r['excerpt'])));
             if ($excerpt === '') {
-                $excerpt = excerpt_of((string) $r['content'], 64);
+                $excerpt = excerpt_of((string) preg_replace('/\s+/u', ' ', strip_tags((string) $r['content'])), 64);
             } elseif (mb_strlen($excerpt) > 64) {
                 $excerpt = mb_substr($excerpt, 0, 64) . '…';
             }
