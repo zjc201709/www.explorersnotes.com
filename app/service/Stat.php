@@ -868,7 +868,49 @@ class Stat
             'bounce'   => $sum['vv'] > 0 ? round($sum['bounced'] / $sum['vv'] * 100, 2) : 0,
             'avg_time' => $sum['vv'] > 0 ? (int) round($sum['duration'] / $sum['vv']) : 0,
             'events'   => $sum['events'],
+            'depth'    => $sum['vv'] > 0 ? round($sum['pv'] / $sum['vv'], 2) : 0,
         ];
+
+        // 访问深度分布：一次访问看了几个页面
+        $depth = [];
+        $depthTotal = 0;
+        try {
+            $rows = Db::query(
+                'SELECT CASE
+                     WHEN `pageviews` <= 1 THEN "1"
+                     WHEN `pageviews` = 2 THEN "2"
+                     WHEN `pageviews` = 3 THEN "3"
+                     WHEN `pageviews` <= 5 THEN "4-5"
+                     WHEN `pageviews` <= 10 THEN "6-10"
+                     WHEN `pageviews` <= 20 THEN "11-20"
+                     ELSE "20+"
+                   END AS `bucket`,
+                   COUNT(*) AS vv, SUM(`pageviews`) AS pv, SUM(`bounced`) AS bounced
+                 FROM `stat_sessions` WHERE `stat_date` BETWEEN ? AND ?
+                 GROUP BY `bucket`',
+                [$from, $to]
+            );
+            $order = ['1' => 1, '2' => 2, '3' => 3, '4-5' => 4, '6-10' => 5, '11-20' => 6, '20+' => 7];
+            foreach ($rows as $r) {
+                $depth[(string) $r['bucket']] = [
+                    'bucket'  => (string) $r['bucket'],
+                    'vv'      => (int) $r['vv'],
+                    'pv'      => (int) $r['pv'],
+                    'bounced' => (int) $r['bounced'],
+                ];
+                $depthTotal += (int) $r['vv'];
+            }
+            foreach ($depth as &$d) {
+                $d['share'] = $depthTotal > 0 ? round($d['vv'] / $depthTotal * 100, 2) : 0;
+                $d['skip']  = $depthTotal > 0 ? round($d['pv'] / $depthTotal, 2) : 0;
+            }
+            unset($d);
+            uksort($depth, static function ($a, $b) use ($order) {
+                return ($order[$a] ?? 99) <=> ($order[$b] ?? 99);
+            });
+            $depth = array_values($depth);
+        } catch (\Throwable $e) {
+        }
 
         $source = [];
         $srcPage = $pgOf('source');
@@ -1043,6 +1085,7 @@ class Stat
             'source'  => $source,
             'pages'   => $pages,
             'entries' => $entries,
+            'depth'   => $depth,
             'devices' => $devices,
             'regions' => $regions,
             'events'  => $events,

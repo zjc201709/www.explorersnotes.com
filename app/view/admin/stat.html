@@ -69,7 +69,8 @@ html[data-theme="dark"] .stat-card b { color: #e6edf3; }
     <div class="stat-card"><span>新访客</span><b data-k="new">{$rep.totals.new}</b><em>首次到站的人</em></div>
     <div class="stat-card"><span>跳出率</span><b data-k="bounce">{$rep.totals.bounce}%</b><em>只看一页就离开</em></div>
     <div class="stat-card"><span>平均访问时长</span><b data-k="avg_time">{:human_seconds((int) $rep.totals.avg_time)}</b><em>会话时长均值</em></div>
-    <div class="stat-card"><span>自定义事件</span><b data-k="events">{$rep.totals.events}</b><em>今日实时 {$rep.real.events}</em></div>
+    <div class="stat-card"><span>访问深度</span><b data-k="depth">{$rep.totals.depth}</b><em>人均浏览 {$rep.totals.depth} 页</em></div>
+<div class="stat-card"><span>自定义事件</span><b data-k="events">{$rep.totals.events}</b><em>今日实时 {$rep.real.events}</em></div>
 </div>
 
 <div class="stat-panel">
@@ -167,6 +168,28 @@ html[data-theme="dark"] .stat-card b { color: #e6edf3; }
         <button type="button" data-pg="entries" data-page="1" disabled>上一页</button>
         <button type="button" data-pg="entries" data-page="2"{if $pager.entries.last <= 1} disabled{/if}>下一页</button>
     </div>
+</div>
+
+<div class="stat-panel">
+    <h2>访问深度 <small>一次访问看了几个页面</small></h2>
+    <table>
+        <thead><tr><th>访问深度</th><th class="num">访问次数</th><th class="num">占比</th><th class="num">贡献 PV</th><th class="num">人均页数</th></tr></thead>
+        <tbody id="tb-depth">
+        {if $rep.depth}
+        {foreach $rep.depth as $d}
+        <tr>
+            <td>{if $d.bucket == '1'}1 页（跳出）{elseif $d.bucket == '20+'}20 页以上{else /}{$d.bucket} 页{/if}</td>
+            <td class="num">{$d.vv}</td>
+            <td class="num">{$d.share}%</td>
+            <td class="num">{$d.pv}</td>
+            <td class="num">{$d.skip}</td>
+        </tr>
+        {/foreach}
+        {else /}
+        <tr><td colspan="5" class="muted">这段时间还没有数据</td></tr>
+        {/if}
+        </tbody>
+    </table>
 </div>
 
 <div class="stat-panel">
@@ -346,6 +369,7 @@ html[data-theme="dark"] .stat-card b { color: #e6edf3; }
         };
         set('pv', t.pv); set('uv', t.uv); set('vv', t.vv); set('new', t.new);
         set('bounce', t.bounce + '%'); set('avg_time', human(t.avg_time)); set('events', t.events);
+        set('depth', t.depth + ' 页');
     }
 
     /* ---------- 明细表 ---------- */
@@ -383,6 +407,15 @@ html[data-theme="dark"] .stat-card b { color: #e6edf3; }
             h += '<tr>' + urlCell(p.url, p.title) + '<td class="num">' + p.pv + '</td><td class="num">' + human(p.avg_time) + '</td></tr>';
         });
         fill('pages', h || MUTED.replace('%s', 3));
+
+        h = '';
+        (d.depth || []).forEach(function (x) {
+            var label = x.bucket === '1' ? '1 页（跳出）' : (x.bucket === '20+' ? '20 页以上' : x.bucket + ' 页');
+            h += '<tr><td>' + esc(label) + '</td><td class="num">' + x.vv + '</td>' +
+                '<td class="num">' + x.share + '%</td><td class="num">' + x.pv + '</td>' +
+                '<td class="num">' + x.skip + '</td></tr>';
+        });
+        fill('depth', h || MUTED.replace('%s', 5));
 
         h = '';
         (d.events || []).forEach(function (e) {
