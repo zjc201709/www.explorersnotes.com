@@ -403,20 +403,10 @@ body.modal-open { overflow: hidden; }
 .main-col { min-width: 0; }
 .sidebar {
     min-width: 0;
-    position: sticky;
-    top: 82px;
     align-self: start;
-    max-height: calc(100vh - 100px);
-    overflow-y: auto;
-    scrollbar-width: thin;
-    scrollbar-color: #b9bec5 #eef0f3;
 }
-.sidebar::-webkit-scrollbar { width: 9px; }
-.sidebar::-webkit-scrollbar-track { background: #eef0f3; border-radius: 0; }
-.sidebar::-webkit-scrollbar-thumb { background: #b9bec5; border-radius: 5px; border: 2px solid #eef0f3; }
-.sidebar::-webkit-scrollbar-thumb:hover { background: #8f949b; }
 @media (max-width: 960px) {
-    .sidebar { position: static; max-height: none; overflow: visible; }
+    .sidebar { display: block; }
 }
 
 .hero { background: #fff; border-bottom: 1px solid #f0f0f0; padding: 22px 0 4px; }
