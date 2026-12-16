@@ -204,8 +204,25 @@
     f.addEventListener('load', function () {
       var t = '';
       try { t = (f.contentDocument.title || '').split('·')[0].trim(); } catch (e) { t = ''; }
-      var k = find(url);
+      // 框架内自己跳转过（例如保存后 redirect）：把标签地址和地址栏一起更新
+      var cu = '';
+      try { cu = f.contentWindow.location.pathname + f.contentWindow.location.search; } catch (e) { cu = ''; }
+      if (cu && cu !== f.dataset.url) {
+        var old = f.dataset.url;
+        var k2 = find(old);
+        if (k2 > -1) { tabs[k2].url = cu; save(); }
+        delete frameMap[old];
+        f.dataset.url = cu;
+        frameMap[cu] = f;
+        if (old === cur || cu === cur) { cur = cu; }
+      }
+      var k = find(cu || f.dataset.url);
       if (t && k > -1) { tabs[k].title = t; render(); save(); }
+      if ((cu || f.dataset.url) === cur) {
+        try { history.replaceState(history.state, '', cur); } catch (e) {}
+        window.syrWantNav = cur;
+        try { window.dispatchEvent(new CustomEvent('syr:nav', { detail: cur })); } catch (e) {}
+      }
     });
     frames.appendChild(f);
     frameMap[url] = f;
@@ -224,6 +241,9 @@
     });
     render();
     save();
+    // 地址栏跟着当前标签走：否则地址栏长期停在上一个整页地址（如 /admin/stat），
+    // 用户按 F5 刷新就会跳回那个页面
+    try { history.replaceState(history.state, '', cur); } catch (e) {}
     try { localStorage.setItem(KEY_ACTIVE, cur); } catch (e) {}
     // 让外壳顶栏 / 侧栏跟着当前标签走
     window.syrWantNav = cur;
