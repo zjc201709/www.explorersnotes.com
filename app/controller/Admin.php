@@ -1011,6 +1011,11 @@ class Admin extends BaseController
         }
         foreach ($list as &$u) {
             $u['role_name'] = $roleMap[$u['role_id']] ?? ($u['role'] === 'admin' ? '管理员' : '普通用户');
+            // 内容统计：博客（文章）/ 评论 / 帖子（主题）/ 回帖
+            $u['n_articles'] = (int) Db::name('articles')->where('user_id', $u['id'])->count();
+            $u['n_comments'] = (int) Db::name('comments')->where('user_id', $u['id'])->count();
+            $u['n_topics']   = (int) Db::name('topics')->where('user_id', $u['id'])->count();
+            $u['n_replies']  = (int) Db::name('replies')->where('user_id', $u['id'])->count();
         }
         unset($u);
 

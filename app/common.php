@@ -154,6 +154,65 @@ if (!function_exists('avatar_html')) {
     }
 }
 
+if (!function_exists('identity_conflict')) {
+    /**
+     * 用户名 / 昵称 / 邮箱 三者全局互斥（含他人待审昵称）
+     *
+     * @param string $field    username | nickname | email
+     * @param string $value    待检查的值
+     * @param int    $exceptId 排除的用户 id（自己改资料时传自己的 id）
+     * @return string 冲突说明；返回空字符串表示可用
+     */
+    function identity_conflict(string $field, string $value, int $exceptId = 0): string
+    {
+        $value = trim($value);
+        if ($value === '') {
+            return '';
+        }
+
+        $labels = ['username' => '用户名', 'nickname' => '昵称', 'email' => '邮箱'];
+        $label  = $labels[$field] ?? '资料';
+
+        try {
+            $q = Db::name('users')->where(function ($w) use ($value) {
+                $w->where('username', $value)
+                    ->whereOr('nickname', $value)
+                    ->whereOr('pending_nickname', $value)
+                    ->whereOr('email', $value);
+            });
+            if ($exceptId > 0) {
+                $q->where('id', '<>', $exceptId);
+            }
+            $hit = $q->field('id,username,nickname,pending_nickname,email')->find();
+        } catch (\Throwable $e) {
+            return '';
+        }
+
+        if (!$hit) {
+            return '';
+        }
+
+        $names = [
+            'username'         => '用户名',
+            'nickname'         => '昵称',
+            'pending_nickname' => '昵称（他人待审）',
+            'email'            => '邮箱',
+        ];
+        foreach ($names as $k => $name) {
+            $cur = (string) ($hit[$k] ?? '');
+            if ($cur === '' || mb_strtolower($cur) !== mb_strtolower($value)) {
+                continue;
+            }
+            if ($k === $field) {
+                return $label . '「' . $value . '」已被占用';
+            }
+            return $label . '「' . $value . '」与已有' . $name . '重复';
+        }
+
+        return $label . '「' . $value . '」已被占用';
+    }
+}
+
 if (!function_exists('fmt_num')) {
     /** 3288 -> 3,288 */
     function fmt_num($n): string
@@ -2367,8 +2426,31 @@ if (!function_exists('nav_active')) {
 }
 
 if (!function_exists('excerpt_of')) {
-    function excerpt_of(string $text, int $len = 100): string
+    function excerpt_of($text, int $len = 100): string
     {
+        $text = (string) $text;
+
+        // 迁移数据可能是 JSON 串或带 \uXXXX 转义，先还原成纯文本
+        if ($text !== '' && ($text[0] === '[' || $text[0] === '{')) {
+            $decoded = json_decode($text, true);
+            if (is_array($decoded)) {
+                $parts = [];
+                array_walk_recursive($decoded, function ($v) use (&$parts) {
+                    if (is_string($v) && trim($v) !== '') {
+                        $parts[] = $v;
+                    }
+                });
+                if ($parts) {
+                    $text = implode(' ', $parts);
+                }
+            }
+        }
+        if (strpos($text, '\\u') !== false) {
+            $text = preg_replace_callback('/\\\\u([0-9a-fA-F]{4})/', function ($m) {
+                return mb_convert_encoding(pack('H*', $m[1]), 'UTF-8', 'UCS-2BE');
+            }, $text) ?? $text;
+        }
+
         $text = strip_tags($text);
         $text = preg_replace('/\s+/u', ' ', trim($text));
         return mb_strlen($text) > $len ? mb_substr($text, 0, $len) . '…' : $text;

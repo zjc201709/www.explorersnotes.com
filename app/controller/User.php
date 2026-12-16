@@ -68,17 +68,10 @@ class User extends BaseController
         $avatarChanged = $avatar !== $curAvatar;
 
         if ($nickChanged) {
-            // 昵称与用户名、昵称都不能重复（待审的昵称也算占用，避免两个人同时通过）
-            $dupNick = Db::name('users')->where('id', '<>', $me['id'])
-                ->where(function ($q) use ($nickname) {
-                    $q->where('nickname', $nickname)->whereOr('pending_nickname', $nickname);
-                })->find();
-            if ($dupNick) {
-                return redirect(back_url())->with('error', '该昵称已被其他用户使用，换一个吧');
-            }
-            $dupUser = Db::name('users')->where('username', $nickname)->where('id', '<>', $me['id'])->find();
-            if ($dupUser) {
-                return redirect(back_url())->with('error', '该昵称与已有用户名重复，换一个吧');
+            // 昵称与用户名、昵称、邮箱全局互斥（他人待审昵称也算占用）
+            $err = identity_conflict('nickname', $nickname, (int) $me['id']);
+            if ($err !== '') {
+                return redirect(back_url())->with('error', $err . '，换一个吧');
             }
         }
 

@@ -14,17 +14,26 @@
     <a class="{if $state == 'all'}is-on{/if}" href="/admin/reports?state=all">全部</a>
 </div>
 
-<div class="panel">
-    <table class="table">
+<div class="panel" style="overflow-x:auto;">
+    <table class="table" style="min-width:760px;">
+        <colgroup>
+            <col style="width:56px;">
+            <col style="width:74px;">
+            <col>
+            <col style="width:110px;">
+            <col style="width:96px;">
+            <col style="width:110px;">
+            <col style="width:150px;">
+        </colgroup>
         <thead>
             <tr>
-                <th style="width:60px;">ID</th>
-                <th style="width:90px;">类型</th>
+                <th>ID</th>
+                <th>类型</th>
                 <th>被举报内容</th>
-                <th style="width:130px;">举报人</th>
-                <th style="width:120px;">原因</th>
-                <th style="width:120px;">时间</th>
-                <th style="width:190px;">操作</th>
+                <th>举报人</th>
+                <th>原因</th>
+                <th>时间</th>
+                <th>操作</th>
             </tr>
         </thead>
         <tbody>
