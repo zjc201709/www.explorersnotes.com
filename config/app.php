@@ -27,4 +27,6 @@ return [
     'error_message'    => '页面错误！请稍后再试～',
     // 显示错误信息
     'show_error_msg'   => false,
+    // 页面 Trace 调试浮标：线上即使误开 APP_DEBUG 也不要输出（会带进大量调试标记，影响 SEO）
+    'app_trace'        => false,
 ];
