@@ -43,21 +43,31 @@ class Auth extends BaseController
 
         $user = Db::name('users')->where('username', $account)->whereOr('email', $account)->find();
 
-        if (!$user || !password_verify($password, $user['password'])) {
-            if ($limitOn) {
-                $fails++;
-                session('login_fails', $fails);
+        if (!$user || !pwd_verify($password, (string) $user['password'])) {
+            $fails++;
+            session('login_fails', $fails);
+            session('login_fail_flash', $fails);
+            if ($limitOn && $fails >= $maxFails) {
                 session('login_until', time() + $lockMin * 60);
-                if ($fails >= $maxFails) {
-                    return $this->back('尝试次数过多，请 ' . $lockMin . ' 分钟后再试');
-                }
-                $left = $maxFails - $fails;
-                return $this->back('账号或密码不正确，还可尝试 ' . $left . ' 次');
+                return $this->back('尝试次数过多，请 ' . $lockMin . ' 分钟后再试');
             }
-            return $this->back('账号或密码不正确');
+            if ($limitOn) {
+                session('login_until', time() + $lockMin * 60);
+            }
+            $msg = $fails >= 3 ? '密码已连续错误 ' . $fails . ' 次，建议立即重置密码' : '账号或密码不正确';
+            // 弹窗登录：错误直接回传前端；普通表单提交：只靠密码框下方那次提示，不再顶部重复
+            if ($this->request->isAjax()) {
+                return json(['code' => 1, 'msg' => $msg, 'fails' => $fails]);
+            }
+            return redirect(back_url('/login'));
         }
         if (!(int) $user['status']) {
             return $this->back('账号已被禁用，请联系站长');
+        }
+
+        // 密码哈希算法 / 密钥升级：登录成功后静默重算
+        if (pwd_needs_rehash((string) $user['password'])) {
+            Db::name('users')->where('id', $user['id'])->update(['password' => pwd_hash($password)]);
         }
 
         session('login_fails', 0);
@@ -191,7 +201,7 @@ class Auth extends BaseController
             'email_verified' => 0,
             'verify_token'   => $token,
             'verify_sent_at' => $now,
-            'password'       => password_hash($password, PASSWORD_DEFAULT),
+            'password'       => pwd_hash($password),
             'role'           => 'user',
             'status'         => 1,
             'bio'            => '',
@@ -331,7 +341,7 @@ class Auth extends BaseController
         }
 
         Db::name('users')->where('id', $u['id'])->update([
-            'password'      => password_hash($new, PASSWORD_DEFAULT),
+            'password'      => pwd_hash($new),
             'reset_token'   => '',
             'reset_expires' => '',
         ]);
@@ -371,11 +381,11 @@ class Auth extends BaseController
         return redirect('/');
     }
 
-    private function back(string $msg)
+    private function back(string $msg, array $extra = [])
     {
         // 弹窗登录时把错误直接返回给前端
         if ($this->request->isAjax()) {
-            return json(['code' => 1, 'msg' => $msg]);
+            return json(array_merge(['code' => 1, 'msg' => $msg], $extra));
         }
         session('error', $msg);
         return redirect(back_url('/login'));

@@ -21,8 +21,14 @@
                     <a class="forgot-link" href="/forgot">忘记密码？</a>
                 </div>
                 <input class="input" type="password" name="password" autocomplete="current-password" required>
+                {if $loginFails >= 3}
+                <p class="field-tip is-warn">密码已连续错误 <b>{$loginFails}</b> 次，建议<a href="/forgot">立即重置密码</a></p>
+                {elseif $loginFails > 0}
+                <p class="field-tip is-warn">密码不正确，已连续错误 <b>{$loginFails}</b> 次</p>
+                {/if}
             </div>
             <button class="btn btn-primary btn-block" type="submit">登录</button>
+            <a class="btn btn-ghost btn-block auth-forgot-btn" href="/forgot">找回密码</a>
         </form>
 
         <div class="foot">还没有账号？<a href="/register">立即注册</a></div>

@@ -1174,7 +1174,7 @@ class Admin extends BaseController
             if (strlen($pwd) < 6) {
                 return redirect(back_url())->with('error', '密码至少 6 位');
             }
-            $data['password'] = password_hash($pwd, PASSWORD_DEFAULT);
+            $data['password'] = pwd_hash($pwd);
         }
 
         Db::name('users')->where('id', $id)->update($data);
@@ -2127,7 +2127,7 @@ class Admin extends BaseController
         if ($pwd === '') {
             return redirect(back_url('/admin/identities'))->with('error', '请输入「' . $target['nickname'] . '」的登录密码');
         }
-        if (!password_verify($pwd, (string) $target['password'])) {
+        if (!pwd_verify($pwd, (string) $target['password'])) {
             return redirect(back_url('/admin/identities'))->with('error', '密码不正确，无法绑定「' . $target['nickname'] . '」');
         }
 
