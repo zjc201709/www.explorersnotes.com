@@ -159,17 +159,17 @@
 
 {block name="script"}
 <style>
-.ms-layout { display: grid; grid-template-columns: minmax(0, 1fr) 400px; gap: 18px; align-items: start; }
+.ms-layout { display: grid; grid-template-columns: minmax(0, 1fr) clamp(520px, 46%, 680px); gap: 18px; align-items: start; }
 .ms-side { position: sticky; top: 8px; }
 .ms-preview-panel { margin: 0; }
 .ms-preview-panel .panel-head { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
 .ms-preview-body { padding: 10px; }
 .ms-preview-head { display: flex; justify-content: space-between; align-items: center; margin: 6px 0 8px; font-size: 13px; color: #3c434a; }
 .ms-preview { width: 100%; height: calc(100vh - 210px); min-height: 420px; border: 1px solid #dcdcde; border-radius: 6px; background: #f0f0f1; display: block; }
-@media (max-width: 1200px) {
+@media (max-width: 1280px) {
   .ms-layout { grid-template-columns: minmax(0, 1fr); }
   .ms-side { position: static; }
-  .ms-preview { height: 520px; }
+  .ms-preview { height: 620px; }
 }
 .ms-modal { position: fixed; inset: 0; background: rgba(0,0,0,.45); z-index: 9999; display: flex; align-items: center; justify-content: center; padding: 24px; }
 .ms-modal[hidden] { display: none; }
