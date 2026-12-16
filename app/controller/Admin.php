@@ -1709,8 +1709,13 @@ class Admin extends BaseController
         $sent = 0;
         $failed = 0;
         $errors = [];
+        $lastError = '';
 
-        foreach ($users as $u) {
+        foreach ($users as $i => $u) {
+            // 批内单封之间留 300ms，避免同一连接瞬间连发被 SMTP 判为垃圾邮件
+            if ($i > 0) {
+                usleep(300000);
+            }
             // 双保险：命中屏蔽后缀的收件人一律不发
             if (mail_blocked((string) $u['email'])) {
                 continue;
@@ -1761,10 +1766,14 @@ class Admin extends BaseController
 
             $mail = mail_compose($tpl, $vars, ['link' => $link]);
 
-            if (send_mail((string) $u['email'], $mail['subject'], $mail['html'])) {
+            [$ok, $why] = send_mail_detail((string) $u['email'], $mail['subject'], $mail['html']);
+            if ($ok) {
                 $sent++;
             } else {
                 $failed++;
+                if ($why !== '' && $lastError === '') {
+                    $lastError = $why;
+                }
                 if (count($errors) < 6) {
                     $errors[] = (string) $u['email'];
                 }
@@ -1780,6 +1789,7 @@ class Admin extends BaseController
             'sent'   => $sent,
             'failed' => $failed,
             'errors' => $errors,
+            'error'  => $lastError,
             'end'    => $done >= $total || count($users) === 0,
         ]);
     }

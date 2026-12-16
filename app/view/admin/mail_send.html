@@ -101,8 +101,14 @@
         <div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap;">
             <button class="btn btn-primary" type="button" id="bt-start">开始批量发送</button>
             <button class="btn btn-ghost" type="button" id="bt-stop" hidden>停止</button>
+            <label class="tip" style="display:flex;align-items:center;gap:6px;">
+                每批间隔
+                <input type="number" id="bt-gap" value="3" min="1" max="60" step="0.5" style="width:64px;padding:3px 6px;">
+                秒
+            </label>
             <span class="tip" id="bt-state"></span>
         </div>
+        <p class="tip" style="margin:8px 0 0;">每批 5 封、批内单封间隔 0.3 秒。263/QQ/阿里等对新域名群发限流很严，失败成批出现就说明发快了，把间隔调到 5～10 秒再继续。</p>
 
         <div id="bt-progress" hidden style="margin-top:14px;">
             <div style="height:8px;background:#eef0f3;border-radius:4px;overflow:hidden;">
@@ -563,6 +569,15 @@
     var countEl = document.getElementById('bt-count');
     var stateEl = document.getElementById('bt-state');
 
+    var gapEl = document.getElementById('bt-gap');
+    var failStreak = 0, paused = false;
+
+    function gapMs() {
+        var s = parseFloat(gapEl && gapEl.value || '3');
+        if (!(s > 0)) s = 3;
+        return Math.max(1000, Math.min(60000, s * 1000));
+    }
+
     function log(line) {
         logEl.hidden = false;
         logEl.textContent += line + '\n';
@@ -572,7 +587,7 @@
     function stop() {
         running = false;
         startBtn.disabled = false;
-        startBtn.textContent = '开始批量发送';
+        startBtn.textContent = (offset > 0 && offset < total) ? '继续发送' : '开始批量发送';
         stopBtn.hidden = true;
     }
 
@@ -585,7 +600,7 @@
         fd.append('verified', document.getElementById('bt-verified').value);
         fd.append('ttl', document.getElementById('bt-ttl').value);
         fd.append('offset', String(offset));
-        fd.append('limit', '10');
+        fd.append('limit', '5');
         if (recItem && isRecScene()) { fd.append('rec_type', recItem.type); fd.append('rec_id', String(recItem.id)); }
         fetch('/admin/mail/batch', { method: 'POST', body: fd, credentials: 'same-origin' })
             .then(function (r) { return r.json(); })
@@ -606,6 +621,7 @@
                 countEl.textContent = '进度 ' + offset + ' / ' + total + '（成功 ' + sent + '，失败 ' + failed + '）';
                 if (res.sent || res.failed) {
                     log('批次：成功 ' + res.sent + '，失败 ' + res.failed + (res.errors && res.errors.length ? '（' + res.errors.join('、') + '）' : ''));
+                    if (res.error) log('　原因：' + res.error);
                 }
                 if (res.end) {
                     stateEl.style.color = failed ? '#d63638' : '#00a32a';
@@ -614,7 +630,18 @@
                     stop();
                     return;
                 }
-                setTimeout(step, 350);
+                if (res.sent === 0 && res.failed > 0) { failStreak++; } else { failStreak = 0; }
+                if (failStreak >= 2) {
+                    paused = true;
+                    stateEl.style.color = '#d63638';
+                    stateEl.textContent = '连续 2 批全部失败，疑似被 SMTP 限流，已自动暂停（把间隔调大后点「继续发送」）';
+                    log('!! 连续多批 0 成功，已自动暂停，避免把剩余收件人全部打废');
+                    stopBtn.hidden = true;
+                    startBtn.disabled = false;
+                    startBtn.textContent = '继续发送';
+                    return;
+                }
+                setTimeout(step, gapMs());
             })
             .catch(function () {
                 stateEl.style.color = '#d63638';
@@ -626,14 +653,23 @@
     startBtn.addEventListener('click', function () {
         var t = tplById(sel.value);
         if (!t) { alert('请先选择模板'); return; }
-        if (!confirm('确认用模板「' + t.name + '」开始批量发送？')) return;
+        var resume = paused && offset > 0 && offset < total;
+        if (!resume) {
+            if (!confirm('确认用模板「' + t.name + '」开始批量发送？')) return;
+            offset = 0; sent = 0; failed = 0; total = 0;
+            logEl.textContent = '';
+            logEl.hidden = true;
+        } else {
+            log('== 从第 ' + (offset + 1) + ' 位继续 ==');
+        }
+        paused = false;
+        failStreak = 0;
         running = true;
-        offset = 0; sent = 0; failed = 0; total = 0;
-        logEl.textContent = '';
-        logEl.hidden = true;
         document.getElementById('bt-progress').hidden = false;
-        bar.style.width = '0';
-        countEl.textContent = '准备中…';
+        bar.style.width = (total > 0 ? Math.round(offset / total * 100) : 0) + '%';
+        countEl.textContent = total > 0
+            ? ('进度 ' + offset + ' / ' + total + '（成功 ' + sent + '，失败 ' + failed + '）')
+            : '准备中…';
         stateEl.style.color = '#646970';
         stateEl.textContent = '正在发送…';
         startBtn.disabled = true;

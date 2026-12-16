@@ -1663,6 +1663,26 @@ if (!function_exists('send_mail')) {
     }
 }
 
+if (!function_exists('send_mail_detail')) {
+    /** 发信并返回失败原因，群发排错用：返回 [bool, 原因] */
+    function send_mail_detail(string $to, string $subject, string $html, string $text = ''): array
+    {
+        if (!mail_enabled()) {
+            return [false, '邮件功能未开启或 SMTP 配置不完整'];
+        }
+        if ($to === '' || !filter_var($to, FILTER_VALIDATE_EMAIL)) {
+            return [false, '收件地址格式不正确'];
+        }
+        try {
+            $m = new \app\service\Mailer(mail_config());
+            $ok = $m->send($to, $subject, $html, $text);
+            return [$ok, $ok ? '' : (string) $m->error];
+        } catch (\Throwable $e) {
+            return [false, $e->getMessage()];
+        }
+    }
+}
+
 if (!function_exists('mail_test')) {
     /** 后台「发送测试邮件」：返回 [bool, 说明] */
     function mail_test(string $to): array
