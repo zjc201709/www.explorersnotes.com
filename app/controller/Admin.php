@@ -2384,6 +2384,16 @@ class Admin extends BaseController
     {
         $from = (string) $this->request->param('from', date('Y-m-d', strtotime('-6 day')));
         $to   = (string) $this->request->param('to', date('Y-m-d'));
+
+        // 打开报表时把「今天」补聚合一次，避免没配定时任务时今天一直显示 0
+        $today = date('Y-m-d');
+        if ($from <= $today && $to >= $today) {
+            try {
+                StatService::aggregate($today);
+            } catch (\Throwable $e) {
+            }
+        }
+
         $rep  = StatService::report($from, $to);
 
         $latest = StatService::latestVisits(30);
