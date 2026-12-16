@@ -1205,6 +1205,8 @@ class Admin extends BaseController
             if ($file->getSize() > 1024 * 1024) {
                 return json(['code' => 1, 'msg' => '图标文件不能超过 1MB']);
             }
+            $size = (int) $file->getSize();
+            $original = (string) $file->getOriginalName();
             $dir = public_path() . 'uploads' . DIRECTORY_SEPARATOR . 'site';
             if (!is_dir($dir)) {
                 @mkdir($dir, 0755, true);
@@ -1212,6 +1214,22 @@ class Admin extends BaseController
             $name = 'favicon-' . date('Ymd') . '-' . bin2hex(random_bytes(4)) . '.' . $ext;
             $file->move($dir, $name);
             $saved = '/uploads/site/' . $name;
+
+            // 同步记进附件库，方便以后复用
+            try {
+                $me = current_user();
+                Db::name('user_media')->insert([
+                    'user_id'    => $me ? (int) $me['id'] : 0,
+                    'kind'       => 'image',
+                    'path'       => $saved,
+                    'thumb'      => $saved,
+                    'origin'     => mb_substr($original, 0, 200),
+                    'source'     => 'user',
+                    'filesize'   => $size,
+                    'created_at' => date('Y-m-d H:i:s'),
+                ]);
+            } catch (\Throwable $e) {
+            }
         } else {
             if (!preg_match('#^(https?://|/)#i', $url)) {
                 return json(['code' => 1, 'msg' => '地址需以 http(s):// 或 / 开头']);
