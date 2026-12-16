@@ -11,6 +11,4 @@ explorersnotes.txt
 /.project
 /runtime/*
 !/runtime/.gitkeep
-/database/site.db
-/public/uploads/*
-!/public/uploads/.gitkeep
+/database/site.db 
