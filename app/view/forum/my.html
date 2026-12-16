@@ -1,0 +1,29 @@
+{extend name="layout/base" /}
+
+{block name="title"}我的主题 · {$site.forum}{/block}
+
+{block name="content"}
+<div class="wrap" style="padding: 34px 0 72px; max-width: 920px;">
+    <div class="breadcrumb"><a href="/bbs">{$site.forum}</a> <span>/</span> <span>我的主题</span></div>
+
+    <div class="admin-head" style="margin-bottom:18px;">
+        <div>
+            <h1 style="font-size:22px;">我的主题</h1>
+            <p>共 {:$topics ? count($topics) : 0} 个</p>
+        </div>
+        <a class="btn btn-primary" href="/bbs/new">发布主题</a>
+    </div>
+
+    <div class="simple-list">
+        {volist name="topics" id="t"}
+        <div class="simple-row">
+            <span class="tag-board" style="color:{$t.board_color};background:rgba(20,20,20,.05);">{$t.board_name}</span>
+            <div class="grow"><a href="/bbs/d/{$t.id}">{$t.title}</a></div>
+            <span class="badge {if $t.status}ok{else}off{/if}">{if $t.status}正常{else}已隐藏{/if}</span>
+            <span class="time">{$t.replies} 回复 · {$t.created_at|time_ago}</span>
+        </div>
+        {/volist}
+        {empty name="topics"}<div class="simple-row"><span class="empty-line">你还没有发过主题，去发第一帖吧。</span></div>{/empty}
+    </div>
+</div>
+{/block}

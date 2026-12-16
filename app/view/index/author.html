@@ -1,0 +1,32 @@
+{extend name="layout/base" /}
+
+{block name="title"}{$author.nickname} 的文章 · {$site.name}{/block}
+
+{block name="content"}
+<div class="wrap" style="padding: 34px 0 72px; max-width: 920px;">
+    <div class="breadcrumb"><a href="/">首页</a> <span>/</span> <span>{$author.nickname}</span></div>
+
+    <div class="profile-hero">
+        {:avatar_html($author['avatar'] ?? '', $author['nickname'] ?? '', $author['username'] ?? '', 'avatar avatar-xl')}
+        <div class="info">
+            <h1>{$author.nickname}</h1>
+            <p>{$author.bio|default='这个人很懒，还没有写简介。'}</p>
+        </div>
+    </div>
+
+    <div class="section-head" style="margin-top:34px;"><h2>TA 的文章</h2><span>共 {:$list ? count($list) : 0} 篇</span></div>
+
+    <div class="simple-list" style="margin-top:12px;">
+        {volist name="list" id="a"}
+        <div class="simple-row">
+            <span class="tag-board" style="color:#d9251d;background:rgba(217,37,29,.07);">{$a.category_name}</span>
+            <div class="grow"><a href="/archives/{$a.id}">{$a.title}</a></div>
+            <span class="time">{$a.views|fmt_num} 阅读 · {$a.created_at|substr=0,10}</span>
+        </div>
+        {/volist}
+        {empty name="list"}<div class="simple-row"><span class="empty-line">还没有文章</span></div>{/empty}
+    </div>
+
+    {$pager|raw}
+</div>
+{/block}

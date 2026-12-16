@@ -1,0 +1,76 @@
+{extend name="admin/layout" /}
+
+{block name="title"}角色权限{/block}
+
+{block name="content"}
+<div class="admin-head">
+    <div><h1>角色与权限</h1><p>每个角色可勾选能执行的操作，前台「更多操作」菜单会按当前用户的角色自动显示可用项。</p></div>
+    <form action="/admin/role/add" method="post" style="display:flex;gap:8px;">
+        {:csrf_field()}
+        <input class="input" type="text" name="name" placeholder="新角色名" maxlength="20" style="width:150px;">
+        <button class="btn btn-primary" type="submit">添加角色</button>
+    </form>
+</div>
+
+{foreach $list as $r}
+<div class="panel">
+    <div class="panel-head">
+        <span>{$r.name} <em style="font-weight:400;color:#646970;font-style:normal;">· {$r.count} 位用户{if $r.id == 1} · 全部权限{/if}</em></span>
+        {if $r.id > 3}
+        <form action="/admin/role/delete" method="post" data-confirm="删除角色「{$r.name}」？该角色下的用户会变为普通用户。">
+            {:csrf_field()}
+            <input type="hidden" name="id" value="{$r.id}">
+            <button class="btn btn-ghost is-danger" type="submit" style="color:#b32d2e;">删除角色</button>
+        </form>
+        {/if}
+    </div>
+    <div class="panel-body">
+        {if $r.id == 1}
+        <p style="color:#646970;font-size:13px;">管理员拥有全部权限，不可修改。</p>
+        <div class="perm-grid">
+            {foreach $catalog as $group => $items}
+                {foreach $items as $key => $label}
+                <label class="perm-item is-on"><input type="checkbox" checked disabled><span>{$label}</span></label>
+                {/foreach}
+            {/foreach}
+        </div>
+        {else /}
+        <form action="/admin/role/save" method="post">
+            {:csrf_field()}
+            <input type="hidden" name="id" value="{$r.id}">
+            <div class="form-row" style="max-width:320px;">
+                <label>角色名称</label>
+                <input class="input" type="text" name="name" value="{$r.name}" maxlength="20">
+            </div>
+            <div class="perm-grid">
+                {foreach $catalog as $group => $items}
+                <div class="perm-group">
+                    <div class="perm-group-name">{$group}</div>
+                    {foreach $items as $key => $label}
+                    <label class="perm-item {if in_array($key, $r.perms)}is-on{/if}">
+                        <input type="checkbox" name="perms[]" value="{$key}" {if in_array($key, $r.perms)}checked{/if}>
+                        <span>{$label}</span>
+                    </label>
+                    {/foreach}
+                </div>
+                {/foreach}
+            </div>
+            <div class="form-actions" style="padding-left:0;">
+                <button class="btn btn-primary" type="submit">保存权限</button>
+            </div>
+        </form>
+        {/if}
+    </div>
+</div>
+{/foreach}
+{/block}
+
+{block name="script"}
+<script>
+document.querySelectorAll('.perm-item input').forEach(function (cb) {
+  cb.addEventListener('change', function () {
+    cb.closest('.perm-item').classList.toggle('is-on', cb.checked);
+  });
+});
+</script>
+{/block}

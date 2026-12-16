@@ -1,0 +1,37 @@
+{extend name="layout/base" /}
+
+{block name="title"}{if $category}{$category.name} · {/if}{$site.name} · {$site.slogan}{/block}
+
+{block name="content"}
+<div class="wrap layout">
+    <div class="main-col">
+        <div class="post-list" id="post-list">
+            {if $list}
+            {include file="index/_cards" /}
+            {else /}
+            <div class="empty">这个分类下还没有内容，去论坛逛逛吧。</div>
+            {/if}
+        </div>
+
+        <div class="list-foot">
+            <span class="list-total">共 {$total|default=0} 篇</span>
+            {if list_mode('blog') == 'more'}
+            <div class="load-more" data-more-url="{$moreUrl}" data-more-box="#post-list">
+                <button type="button" class="lm-btn">加载更多</button>
+                <span class="lm-end" hidden>没有更多了</span>
+            </div>
+            {else /}
+            {$pager|raw}
+            {/if}
+        </div>
+    </div>
+
+    <aside class="sidebar">
+        {if $site.notice}
+        <div class="notice">{$site.notice}</div>
+        {/if}
+
+        {:render_widgets('sidebar')}
+    </aside>
+</div>
+{/block}

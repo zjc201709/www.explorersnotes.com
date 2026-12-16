@@ -1,0 +1,438 @@
+{extend name="admin/layout" /}
+
+{block name="title"}邮件发送{/block}
+
+{block name="content"}
+<div class="admin-head">
+    <h1>邮件发送</h1>
+    <p>选择模板 → 看预览 → 按范围批量发出；模板可新建、编辑、删除</p>
+</div>
+
+{if !$mailOn}
+<div class="flash is-error">邮件功能未开启或 SMTP 配置不完整，这里发出的邮件不会真正送达。<a href="/admin/mail">去邮件设置</a></div>
+{/if}
+
+<div hidden>{:csrf_field()}</div>
+
+<div class="panel">
+    <div class="panel-head">选择模板</div>
+    <div class="panel-body">
+        <div class="two-col">
+            <div class="form-row">
+                <label>邮件模板</label>
+                <select class="input" id="ms-tpl">
+                    {foreach $templates as $t}
+                    <option value="{$t.id}" {if $cur && $cur.id == $t.id}selected{/if}>{$t.name}{if $t.name != $scenes[$t.scene]} · {$scenes[$t.scene]}{/if}</option>
+                    {/foreach}
+                </select>
+            </div>
+            <div class="form-row">
+                <label>模板操作</label>
+                <div style="display:flex;gap:8px;flex-wrap:wrap;">
+                    <button class="btn btn-ghost" type="button" id="ms-new">新建模板</button>
+                    <button class="btn btn-ghost" type="button" id="ms-edit">编辑当前</button>
+                    <button class="btn btn-ghost" type="button" id="ms-del">删除</button>
+                </div>
+            </div>
+        </div>
+
+        <div class="ms-preview-head">
+            <span>发送后的效果预览</span>
+            <span class="tip" id="ms-preview-tip"></span>
+        </div>
+        <iframe id="ms-preview" class="ms-preview" title="邮件预览"></iframe>
+    </div>
+</div>
+
+<div class="panel">
+    <div class="panel-head">批量发送</div>
+    <div class="panel-body">
+        <div class="two-col">
+            <div class="form-row">
+                <label>收件人范围</label>
+                <select class="input" id="bt-verified">
+                    <option value="all">全部有邮箱的用户（{$stats.all}）</option>
+                    <option value="verified">仅已激活邮箱（{$stats.verified}）</option>
+                    <option value="unverified">仅未激活邮箱（{$stats.unverified}）</option>
+                </select>
+            </div>
+            <div class="form-row">
+                <label>限定角色</label>
+                <select class="input" id="bt-role">
+                    <option value="0">全部角色</option>
+                    {foreach $roles as $r}
+                    <option value="{$r.id}">{$r.name}</option>
+                    {/foreach}
+                </select>
+            </div>
+        </div>
+        <div class="form-row">
+            <label>重置链接有效期（分钟）<span class="tip">只有「密码重置」类模板用得到，默认取模板里配置的值</span></label>
+            <input class="input" type="number" id="bt-ttl" min="5" max="1440" value="{$ttlDefault}" style="max-width:180px;">
+        </div>
+
+        <p class="tip" style="margin:0 0 12px;">按每批 10 封依次发出，发送期间请不要关闭页面。</p>
+
+        <div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap;">
+            <button class="btn btn-primary" type="button" id="bt-start">开始批量发送</button>
+            <button class="btn btn-ghost" type="button" id="bt-stop" hidden>停止</button>
+            <span class="tip" id="bt-state"></span>
+        </div>
+
+        <div id="bt-progress" hidden style="margin-top:14px;">
+            <div style="height:8px;background:#eef0f3;border-radius:4px;overflow:hidden;">
+                <div id="bt-bar" style="height:100%;width:0;background:#2271b1;transition:width .25s;"></div>
+            </div>
+            <p class="tip" id="bt-count" style="margin:8px 0 0;"></p>
+        </div>
+        <pre id="bt-log" hidden style="margin:12px 0 0;padding:12px;background:#f6f7f7;border:1px solid #e5e7eb;border-radius:6px;font-size:12.5px;line-height:1.8;max-height:220px;overflow:auto;"></pre>
+    </div>
+</div>
+
+<div class="ms-modal" id="ms-modal" hidden>
+    <div class="ms-modal-box">
+        <div class="ms-modal-head">
+            <b id="ms-modal-title">新建模板</b>
+            <button type="button" class="ms-close" id="ms-modal-close">×</button>
+        </div>
+        <div class="ms-modal-body">
+            <input type="hidden" id="f-id" value="0">
+            <div class="two-col">
+                <div class="form-row">
+                    <label>模板名称</label>
+                    <input class="input" type="text" id="f-name" placeholder="例如：安全升级通知">
+                </div>
+                <div class="form-row">
+                    <label>模板类型</label>
+                    <select class="input" id="f-scene">
+                        {foreach $scenes as $k => $label}
+                        <option value="{$k}">{$label}</option>
+                        {/foreach}
+                    </select>
+                </div>
+            </div>
+            <div class="form-row">
+                <label>邮件主题</label>
+                <input class="input" type="text" id="f-subject" placeholder="【{site}】请重置你的登录密码">
+            </div>
+            <div class="form-row">
+                <label>邮件正文 <span class="tip">富文本编辑；变量点下方标签直接插入光标处</span></label>
+                <div id="f-body-wrap">
+                    <textarea class="rte-source" id="f-body" data-rte></textarea>
+                </div>
+            </div>
+            <div class="two-col">
+                <div class="form-row">
+                    <label>按钮文字 <span class="tip">填了才显示按钮，链接固定取 {link}</span></label>
+                    <input class="input" type="text" id="f-btn" placeholder="设置新密码">
+                </div>
+                <div class="form-row">
+                    <label>重置链接有效期（分钟）<span class="tip">仅「密码重置」类模板生效</span></label>
+                    <input class="input" type="number" id="f-ttl" min="5" max="1440" value="30">
+                </div>
+            </div>
+            <div class="ms-vars">
+                <div class="ms-vars-title">本类型可用变量 <span id="f-scene-name"></span></div>
+                <div class="ms-vars-list" id="f-vars"></div>
+            </div>
+            <p class="tip" id="ms-modal-msg" style="margin:8px 0 0;"></p>
+        </div>
+        <div class="ms-modal-foot">
+            <button class="btn btn-ghost" type="button" id="ms-modal-cancel">取消</button>
+            <button class="btn btn-primary" type="button" id="ms-modal-save">保存模板</button>
+        </div>
+    </div>
+</div>
+
+<script type="application/json" id="ms-data">{$tplJson|raw}</script>
+{/block}
+
+{block name="script"}
+<style>
+.ms-preview-head { display: flex; justify-content: space-between; align-items: center; margin: 6px 0 8px; font-size: 13px; color: #3c434a; }
+.ms-preview { width: 100%; height: 520px; border: 1px solid #dcdcde; border-radius: 6px; background: #f0f0f1; }
+.ms-modal { position: fixed; inset: 0; background: rgba(0,0,0,.45); z-index: 9999; display: flex; align-items: center; justify-content: center; padding: 24px; }
+.ms-modal[hidden] { display: none; }
+.ms-modal-box { background: #fff; border-radius: 8px; width: 100%; max-width: 760px; max-height: 92vh; display: flex; flex-direction: column; box-shadow: 0 20px 50px rgba(0,0,0,.25); }
+.ms-modal-head { display: flex; justify-content: space-between; align-items: center; padding: 14px 18px; border-bottom: 1px solid #e5e7eb; font-size: 15px; }
+.ms-close { border: 0; background: none; font-size: 20px; line-height: 1; cursor: pointer; color: #646970; }
+.ms-modal-body { padding: 16px 18px; overflow: auto; }
+.ms-modal-foot { padding: 12px 18px; border-top: 1px solid #e5e7eb; display: flex; justify-content: flex-end; gap: 8px; }
+.ms-vars { margin-top: 4px; padding: 10px 12px; background: #f6f8fc; border: 1px dashed #cfd9ea; border-radius: 8px; }
+.ms-vars-title { font-size: 12.5px; color: #4a5568; margin-bottom: 8px; }
+.ms-vars-title span { color: #2271b1; }
+.ms-vars-list { display: flex; flex-wrap: wrap; gap: 6px; }
+.ms-var-chip { border: 1px solid #ccd6e5; background: #fff; border-radius: 999px; padding: 3px 10px; font-size: 12px; color: #2c3338; cursor: pointer; line-height: 1.6; }
+.ms-var-chip:hover { border-color: #2271b1; color: #2271b1; }
+.ms-var-chip em { font-style: normal; color: #8c8f94; margin-left: 4px; font-size: 11px; }
+</style>
+<script>
+(function () {
+    var tokenEl = document.querySelector('input[name="_token"]');
+    var metaEl = document.querySelector('meta[name="csrf-token"]');
+    var token = (tokenEl && tokenEl.value) || (metaEl && metaEl.content) || '';
+    var data = JSON.parse(document.getElementById('ms-data').textContent);
+    var sel = document.getElementById('ms-tpl');
+    var frame = document.getElementById('ms-preview');
+    var tipEl = document.getElementById('ms-preview-tip');
+    var modal = document.getElementById('ms-modal');
+    var msg = document.getElementById('ms-modal-msg');
+
+    function tplById(id) {
+        for (var i = 0; i < data.templates.length; i++) {
+            if (String(data.templates[i].id) === String(id)) return data.templates[i];
+        }
+        return null;
+    }
+
+    function writeFrame(html) {
+        frame.srcdoc = html || '<p style="font-family:sans-serif;padding:20px;color:#999;">暂无预览</p>';
+    }
+
+    writeFrame(data.preview);
+
+    function loadPreview() {
+        var t = tplById(sel.value);
+        if (!t) { frame.srcdoc = ''; return; }
+        tipEl.textContent = '正在刷新预览…';
+        var fd = new FormData();
+        fd.append('id', sel.value);
+        if (token) fd.append('_token', token);
+        fetch('/admin/mail/preview', { method: 'POST', body: fd, credentials: 'same-origin' })
+            .then(function (r) { return r.json(); })
+            .then(function (res) {
+                if (res.code === 0) { writeFrame(res.html); tipEl.textContent = ''; }
+                else { tipEl.textContent = res.msg || '预览失败'; }
+            })
+            .catch(function () { tipEl.textContent = '预览请求失败'; });
+    }
+
+    sel.addEventListener('change', loadPreview);
+
+    // 弹窗
+    function mountEditor(html) {
+        var wrap = document.getElementById('f-body-wrap');
+        wrap.innerHTML = '';
+        var ta = document.createElement('textarea');
+        ta.className = 'rte-source';
+        ta.id = 'f-body';
+        ta.setAttribute('data-rte', '');
+        ta.value = html || '';
+        wrap.appendChild(ta);
+        if (window.SyrEditor) window.SyrEditor.init();
+    }
+
+    function syncEditor() {
+        var ws = document.querySelectorAll('#ms-modal .rte');
+        for (var i = 0; i < ws.length; i++) { if (ws[i]._sync) ws[i]._sync(); }
+    }
+
+    // 按当前模板类型列出可用变量，点一下插到光标处
+    function insertVar(token) {
+        var body = document.querySelector('#ms-modal .rte-body');
+        var ta = document.getElementById('f-body');
+        if (body) {
+            body.focus();
+            var ok = false;
+            try { ok = document.execCommand('insertText', false, token); } catch (e) { ok = false; }
+            if (!ok) { body.innerHTML = (body.innerHTML || '') + token; }
+            var rte = body.closest ? body.closest('.rte') : null;
+            if (rte && rte._sync) rte._sync();
+        } else if (ta) {
+            ta.value = (ta.value || '') + token;
+        }
+    }
+
+    function renderVars(scene) {
+        var list = document.getElementById('f-vars');
+        var nameEl = document.getElementById('f-scene-name');
+        var vars = (data.sceneVars && data.sceneVars[scene]) || {};
+        var sceneName = (data.scenes && data.scenes[scene]) || '';
+        if (nameEl) nameEl.textContent = sceneName ? '· ' + sceneName : '';
+        if (!list) return;
+        list.innerHTML = '';
+        Object.keys(vars).forEach(function (k) {
+            var b = document.createElement('button');
+            b.type = 'button';
+            b.className = 'ms-var-chip';
+            b.innerHTML = '{' + k + '}<em>' + vars[k] + '</em>';
+            b.addEventListener('mousedown', function (e) { e.preventDefault(); });
+            b.addEventListener('click', function () { insertVar('{' + k + '}'); });
+            list.appendChild(b);
+        });
+        if (!Object.keys(vars).length) {
+            list.innerHTML = '<span class="tip">该类型没有专属变量</span>';
+        }
+    }
+
+    document.getElementById('f-scene').addEventListener('change', function () { renderVars(this.value); });
+
+    function openModal(t) {
+        document.getElementById('f-id').value = t ? t.id : 0;
+        document.getElementById('f-name').value = t ? t.name : '';
+        document.getElementById('f-scene').value = t ? t.scene : 'notice';
+        document.getElementById('f-subject').value = t ? t.subject : '';
+        mountEditor(t ? t.body : '');
+        document.getElementById('f-btn').value = t ? (t.btn_text || '') : '';
+        document.getElementById('f-ttl').value = t ? (t.ttl || 30) : 30;
+        renderVars(t ? t.scene : 'notice');
+        document.getElementById('ms-modal-title').textContent = t ? '编辑模板：' + t.name : '新建模板';
+        msg.textContent = '';
+        modal.hidden = false;
+    }
+
+    function closeModal() { modal.hidden = true; }
+
+    document.getElementById('ms-new').addEventListener('click', function () { openModal(null); });
+    document.getElementById('ms-edit').addEventListener('click', function () {
+        var t = tplById(sel.value);
+        if (t) openModal(t);
+    });
+    document.getElementById('ms-modal-close').addEventListener('click', closeModal);
+    document.getElementById('ms-modal-cancel').addEventListener('click', closeModal);
+    modal.addEventListener('click', function (e) { if (e.target === modal) closeModal(); });
+
+    document.getElementById('ms-modal-save').addEventListener('click', function () {
+        var btn = this;
+        syncEditor();
+        var fd = new FormData();
+        if (token) fd.append('_token', token);
+        fd.append('id', document.getElementById('f-id').value);
+        fd.append('name', document.getElementById('f-name').value);
+        fd.append('scene', document.getElementById('f-scene').value);
+        fd.append('subject', document.getElementById('f-subject').value);
+        fd.append('body', (document.getElementById('f-body') || {}).value || '');
+        fd.append('btn_text', document.getElementById('f-btn').value || '');
+        fd.append('ttl', document.getElementById('f-ttl').value);
+        btn.disabled = true;
+        msg.style.color = '#646970';
+        msg.textContent = '保存中…';
+        fetch('/admin/mail/tpl', { method: 'POST', body: fd, credentials: 'same-origin' })
+            .then(function (r) { return r.json(); })
+            .then(function (res) {
+                if (res.code !== 0) {
+                    msg.style.color = '#d63638';
+                    msg.textContent = res.msg || '保存失败';
+                    btn.disabled = false;
+                    return;
+                }
+                window.location.href = '/admin/mail/send?tpl=' + res.id;
+            })
+            .catch(function () {
+                msg.style.color = '#d63638';
+                msg.textContent = '网络错误，请重试';
+                btn.disabled = false;
+            });
+    });
+
+    document.getElementById('ms-del').addEventListener('click', function () {
+        var t = tplById(sel.value);
+        if (!t) return;
+        if (!confirm('确认删除模板「' + t.name + '」？')) return;
+        var fd = new FormData();
+        if (token) fd.append('_token', token);
+        fd.append('id', t.id);
+        fetch('/admin/mail/tpl/delete', { method: 'POST', body: fd, credentials: 'same-origin' })
+            .then(function (r) { return r.json(); })
+            .then(function (res) {
+                if (res.code === 0) { window.location.href = '/admin/mail/send'; }
+                else { alert(res.msg || '删除失败'); }
+            });
+    });
+
+    // 批量发送
+    var startBtn = document.getElementById('bt-start');
+    var stopBtn = document.getElementById('bt-stop');
+    var running = false, offset = 0, sent = 0, failed = 0, total = 0;
+    var logEl = document.getElementById('bt-log');
+    var bar = document.getElementById('bt-bar');
+    var countEl = document.getElementById('bt-count');
+    var stateEl = document.getElementById('bt-state');
+
+    function log(line) {
+        logEl.hidden = false;
+        logEl.textContent += line + '\n';
+        logEl.scrollTop = logEl.scrollHeight;
+    }
+
+    function stop() {
+        running = false;
+        startBtn.disabled = false;
+        startBtn.textContent = '开始批量发送';
+        stopBtn.hidden = true;
+    }
+
+    function step() {
+        if (!running) return;
+        var fd = new FormData();
+        if (token) fd.append('_token', token);
+        fd.append('template_id', sel.value);
+        fd.append('role_id', document.getElementById('bt-role').value);
+        fd.append('verified', document.getElementById('bt-verified').value);
+        fd.append('ttl', document.getElementById('bt-ttl').value);
+        fd.append('offset', String(offset));
+        fd.append('limit', '10');
+        fetch('/admin/mail/batch', { method: 'POST', body: fd, credentials: 'same-origin' })
+            .then(function (r) { return r.json(); })
+            .then(function (res) {
+                if (res.code !== 0) {
+                    stateEl.style.color = '#d63638';
+                    stateEl.textContent = res.msg || '发送失败';
+                    log('✗ ' + (res.msg || '发送失败'));
+                    stop();
+                    return;
+                }
+                total = res.total;
+                offset = res.done;
+                sent += res.sent;
+                failed += res.failed;
+                var pct = total > 0 ? Math.round(offset / total * 100) : 0;
+                bar.style.width = pct + '%';
+                countEl.textContent = '进度 ' + offset + ' / ' + total + '（成功 ' + sent + '，失败 ' + failed + '）';
+                if (res.sent || res.failed) {
+                    log('批次：成功 ' + res.sent + '，失败 ' + res.failed + (res.errors && res.errors.length ? '（' + res.errors.join('、') + '）' : ''));
+                }
+                if (res.end) {
+                    stateEl.style.color = failed ? '#d63638' : '#00a32a';
+                    stateEl.textContent = '发送完成：成功 ' + sent + ' 封' + (failed ? '，失败 ' + failed + ' 封' : '');
+                    log('== 完成 ==');
+                    stop();
+                    return;
+                }
+                setTimeout(step, 350);
+            })
+            .catch(function () {
+                stateEl.style.color = '#d63638';
+                stateEl.textContent = '网络错误，已停止';
+                stop();
+            });
+    }
+
+    startBtn.addEventListener('click', function () {
+        var t = tplById(sel.value);
+        if (!t) { alert('请先选择模板'); return; }
+        if (!confirm('确认用模板「' + t.name + '」开始批量发送？')) return;
+        running = true;
+        offset = 0; sent = 0; failed = 0; total = 0;
+        logEl.textContent = '';
+        logEl.hidden = true;
+        document.getElementById('bt-progress').hidden = false;
+        bar.style.width = '0';
+        countEl.textContent = '准备中…';
+        stateEl.style.color = '#646970';
+        stateEl.textContent = '正在发送…';
+        startBtn.disabled = true;
+        startBtn.textContent = '发送中…';
+        stopBtn.hidden = false;
+        step();
+    });
+
+    stopBtn.addEventListener('click', function () {
+        running = false;
+        stateEl.style.color = '#646970';
+        stateEl.textContent = '已手动停止（成功 ' + sent + '，失败 ' + failed + '）';
+        stop();
+    });
+})();
+</script>
+{/block}

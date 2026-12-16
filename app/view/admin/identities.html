@@ -1,0 +1,69 @@
+{extend name="admin/layout" /}
+
+{block name="title"}发布身份{/block}
+
+{block name="content"}
+<div class="admin-head">
+    <div>
+        <h1>发布身份</h1>
+        <p>把若干账号绑定到某个主账号，绑好后该主账号在发帖、回帖、发文时就能选择以哪个账号发布。角色里需勾选「以绑定的账号发帖 / 回帖 / 发文」才会出现下拉。</p>
+    </div>
+    {if $isRoot}
+    <form action="/admin/identities" method="get" style="display:flex;gap:8px;align-items:center;">
+        <span style="font-size:13px;color:#646970;">主账号</span>
+        <select class="select" name="owner" onchange="this.form.submit()" style="width:180px;">
+            {volist name="owners" id="o"}
+            <option value="{$o.id}" {if $o.id == $ownerId}selected{/if}>{$o.nickname}{if $o.username} · @{$o.username}{/if}</option>
+            {/volist}
+        </select>
+    </form>
+    {/if}
+</div>
+
+<div class="panel">
+    <div class="panel-head">
+        <span>{$owner.nickname|default=''} 可切换的账号（{$list|count}）</span>
+    </div>
+    <div class="panel-body">
+        <form action="/admin/identity/add" method="post" class="identity-add">
+            {:csrf_field()}
+            <input type="hidden" name="owner_id" value="{$ownerId}">
+            <input class="input" type="text" name="account" placeholder="要绑定的用户名或昵称" maxlength="60" style="max-width:240px;" autocomplete="off">
+            <input class="input" type="password" name="password" placeholder="该账号的登录密码" maxlength="60" style="max-width:200px;" autocomplete="new-password">
+            <button class="btn btn-primary" type="submit">绑定账号</button>
+        </form>
+        <p class="wp-hint" style="margin:-6px 0 14px;">需要输入被绑定账号的登录密码，验证通过才会绑定。</p>
+
+        {empty name="list"}
+        <p style="color:#646970;font-size:13px;">还没有绑定任何账号。</p>
+        {else /}
+        <table class="wp-list">
+            <thead>
+                <tr>
+                    <th style="width:34%;">账号</th>
+                    <th style="width:26%;">用户名</th>
+                    <th style="width:26%;">邮箱</th>
+                    <th style="width:14%;">操作</th>
+                </tr>
+            </thead>
+            <tbody>
+                {volist name="list" id="it"}
+                <tr>
+                    <td><strong>{$it.nickname}</strong></td>
+                    <td>@{$it.username}</td>
+                    <td style="color:#646970;">{$it.email}</td>
+                    <td>
+                        <form action="/admin/identity/delete" method="post" data-confirm="解除与「{$it.nickname}」的绑定？">
+                            {:csrf_field()}
+                            <input type="hidden" name="id" value="{$it.id}">
+                            <button class="btn btn-ghost is-danger" type="submit" style="color:#b32d2e;">解除绑定</button>
+                        </form>
+                    </td>
+                </tr>
+                {/volist}
+            </tbody>
+        </table>
+        {/empty}
+    </div>
+</div>
+{/block}

@@ -1,0 +1,127 @@
+{extend name="admin/layout" /}
+
+{block name="title"}仪表盘{/block}
+
+{block name="content"}
+<div class="admin-head">
+    <div>
+        <h1>仪表盘</h1>
+        <p id="dash-sub">站点概况与最近动态{if $clean}（已过滤水军号数据）{/if}</p>
+    </div>
+    <a class="btn btn-primary" href="/admin/article/edit/0">写新文章</a>
+</div>
+
+<div class="stat-switch" id="dash-switch">
+    <a class="{if !$clean}is-on{/if}" href="/admin" data-clean="0" data-no-tab>全站数据</a>
+    <a class="{if $clean}is-on{/if}" href="/admin?clean=1" data-clean="1" data-no-tab>过滤水军数据</a>
+    <span class="stat-switch-tip">水军号判定：邮箱域名 @explorersnotes.com，共 {$stats.spam_users} 个（文章 {$stats.spam_articles} · 主题 {$stats.spam_topics} · 回复 {$stats.spam_replies} · 评论 {$stats.spam_comments}）</span>
+</div>
+
+<div id="dash-body">
+<div class="stat-grid">
+    <div class="stat"><span>文章总数</span><b>{$stats.articles}</b></div>
+    <div class="stat"><span>文章总阅读</span><b>{$stats.views|fmt_num}</b></div>
+    <div class="stat"><span>论坛主题</span><b>{$stats.topics}</b></div>
+    <div class="stat"><span>论坛回复</span><b>{$stats.replies}</b></div>
+    <div class="stat"><span>注册用户</span><b>{$stats.users}</b></div>
+    <div class="stat"><span>文章评论</span><b>{$stats.comments}</b></div>
+</div>
+
+<div class="panel">
+    <div class="panel-head">最新文章 <a href="/admin/articles" style="font-weight:400;font-size:13px;color:#646970;">查看全部</a></div>
+    <table class="table">
+        <thead><tr><th>标题</th><th>阅读</th><th>状态</th><th>发布时间</th></tr></thead>
+        <tbody>
+        {volist name="recentArticles" id="a"}
+        <tr>
+            <td><a href="/archives/{$a.id}" target="_blank">{$a.title}</a></td>
+            <td>{$a.views|fmt_num}</td>
+            <td><span class="badge {if $a.status}ok{else}off{/if}">{if $a.status}已发布{else}草稿{/if}</span></td>
+            <td>{$a.created_at}</td>
+        </tr>
+        {/volist}
+        </tbody>
+    </table>
+</div>
+
+<div class="panel">
+    <div class="panel-head">最新主题 <a href="/admin/topics" style="font-weight:400;font-size:13px;color:#646970;">查看全部</a></div>
+    <table class="table">
+        <thead><tr><th>标题</th><th>回复</th><th>浏览</th><th>发布时间</th></tr></thead>
+        <tbody>
+        {volist name="recentTopics" id="t"}
+        <tr>
+            <td><a href="/bbs/d/{$t.id}" target="_blank">{$t.title}</a></td>
+            <td>{$t.replies}</td>
+            <td>{$t.views}</td>
+            <td>{$t.created_at}</td>
+        </tr>
+        {/volist}
+        </tbody>
+    </table>
+</div>
+
+<div class="panel">
+    <div class="panel-head">新注册用户</div>
+    <table class="table">
+        <thead><tr><th>昵称</th><th>用户名</th><th>角色</th><th>注册时间</th></tr></thead>
+        <tbody>
+        {volist name="recentUsers" id="u"}
+        <tr>
+            <td>{$u.nickname}</td>
+            <td>@{$u.username}</td>
+            <td><span class="badge {if $u.role == 'admin'}red{/if}">{$u.role}</span></td>
+            <td>{$u.created_at}</td>
+        </tr>
+        {/volist}
+        </tbody>
+    </table>
+</div>
+</div>
+{/block}
+
+{block name="script"}
+<script>
+(function () {
+  var sw = document.getElementById('dash-switch');
+  var body = document.getElementById('dash-body');
+  var sub = document.getElementById('dash-sub');
+  if (!sw || !body) return;
+  var loading = false;
+
+  function setActive(clean) {
+    var v = clean === true || clean === '1' || clean === 1 ? '1' : '0';
+    sw.querySelectorAll('a[data-clean]').forEach(function (a) {
+      a.classList.toggle('is-on', a.dataset.clean === v);
+    });
+  }
+
+  function load(clean) {
+    if (loading) return;
+    loading = true;
+    body.style.opacity = '.45';
+    fetch('/admin' + (clean ? '?clean=1' : ''), { credentials: 'same-origin' })
+      .then(function (r) { return r.text(); })
+      .then(function (html) {
+        var doc = new DOMParser().parseFromString(html, 'text/html');
+        var nextBody = doc.getElementById('dash-body');
+        var nextSub = doc.getElementById('dash-sub');
+        if (nextBody) body.innerHTML = nextBody.innerHTML;
+        if (nextSub && sub) sub.textContent = nextSub.textContent;
+        setActive(clean);
+        history.replaceState(null, '', clean ? '?clean=1' : location.pathname);
+      })
+      .catch(function () {})
+      .then(function () { loading = false; body.style.opacity = ''; });
+  }
+
+  sw.addEventListener('click', function (e) {
+    var a = e.target.closest('a[data-clean]');
+    if (!a) return;
+    e.preventDefault();
+    if (a.classList.contains('is-on')) return;
+    load(a.dataset.clean === '1');
+  });
+})();
+</script>
+{/block}

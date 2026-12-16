@@ -1,0 +1,160 @@
+{extend name="layout/base" /}
+
+{block name="title"}{$pageTitle} · {$site.forum}{/block}
+
+{block name="content"}
+{if $noticeModal.on && ($noticeModal.title || $noticeModal.body)}
+<section class="forum-hero notice-bar" id="notice-bar" data-freq="{$noticeModal.freq}" hidden>
+    <button class="notice-x" type="button" data-notice-close aria-label="关闭">×</button>
+    <div class="wrap notice-inner">
+        {if !$noticeModal.body_html && $noticeModal.title}<h1 class="notice-title">{$noticeModal.title}</h1>{/if}
+        {if $noticeModal.body}
+        <div class="notice-body notice-rich">{if $noticeModal.body_html}{$noticeModal.body|raw}{else/}{$noticeModal.body|nl2br|raw}{/if}</div>
+        {/if}
+    </div>
+</section>
+{/if}
+
+<div class="wrap forum-body">
+    <aside class="sidebar">
+        <a class="btn-new" href="/bbs/new" data-composer-open>发布主题</a>
+
+        <ul class="fnav">
+            <li><a href="/bbs" class="{if !$boardRow && !$following && !$activeTag}is-active{/if}">{:icon('chat')}<span>全部主题</span></a></li>
+            {if $me}
+            <li><a href="/bbs/following" class="{if $following}is-active{/if}">{:icon('heart')}<span>我的关注</span></a></li>
+            {/if}
+            <li><a href="/bbs/tags">{:icon('grid')}<span>标签</span></a></li>
+            <li class="sep"></li>
+            {volist name="sideTags" id="b"}
+            <li>
+                <a href="/bbs/tag/{$b.slug}" class="{if $activeTag && $activeTag.slug == $b.slug}is-active{/if}">
+                    <span style="color:{$b.color};display:flex;">{:tag_icon((string)$b.icon)}</span>
+                    <span>{$b.name}</span>
+                </a>
+            </li>
+            {/volist}
+        </ul>
+
+        <div class="card" style="margin-top:20px;">
+            <h3 class="card-title"><span>站内动态</span></h3>
+            <ul class="cat-list">
+                <li><span>主题</span><small>{$stats.topics}</small></li>
+                <li><span>回复</span><small>{$stats.replies}</small></li>
+                <li><span>成员</span><small>{$stats.users}</small></li>
+                <li><span>最新加入</span><small>{$latestUser.nickname|default='—'}</small></li>
+            </ul>
+        </div>
+
+        {:render_widgets('forum-sidebar')}
+    </aside>
+
+    <div class="main-col">
+        {if $kw}
+        <div class="search-tip">
+            搜索「<b>{$kw}</b>」，找到 {$total} 个主题 · <a href="/bbs">清除</a>
+        </div>
+        {/if}
+        <div class="toolbar">
+            {if $sortStyle == 'select'}
+            <div class="sort-select" id="sort-select">
+                <button type="button" class="ss-btn" id="ss-btn">
+                    <span id="ss-label">{if $sort == 'hot'}热门主题{elseif $sort == 'new'}新鲜出炉{elseif $sort == 'old'}陈年旧帖{else}最新回复{/if}</span>
+                    <span class="ss-caret">▾</span>
+                </button>
+                <div class="ss-menu" id="ss-menu" hidden>
+                    <a class="{if $sort == 'latest'}is-active{/if}" href="{$listBase}{if $kw}?kw={$kw}{/if}">最新回复</a>
+                    <a class="{if $sort == 'hot'}is-active{/if}" href="{$listBase}?sort=hot{if $kw}&kw={$kw}{/if}">热门主题</a>
+                    <a class="{if $sort == 'new'}is-active{/if}" href="{$listBase}?sort=new{if $kw}&kw={$kw}{/if}">新鲜出炉</a>
+                    <a class="{if $sort == 'old'}is-active{/if}" href="{$listBase}?sort=old{if $kw}&kw={$kw}{/if}">陈年旧帖</a>
+                </div>
+            </div>
+            {else /}
+            <div class="sorts">
+                <a class="{if $sort == 'latest'}is-active{/if}" href="{$listBase}{if $kw}?kw={$kw}{/if}">最新回复</a>
+                <a class="{if $sort == 'hot'}is-active{/if}" href="{$listBase}?sort=hot{if $kw}&kw={$kw}{/if}">热门</a>
+                <a class="{if $sort == 'new'}is-active{/if}" href="{$listBase}?sort=new{if $kw}&kw={$kw}{/if}">新鲜出炉</a>
+            </div>
+            {/if}
+
+            <div class="toolbar-acts">
+                <button type="button" class="tb-btn" id="tb-refresh" title="刷新列表">{:icon('refresh')}</button>
+                {if $me}
+                <button type="button" class="tb-btn{if $unreadTotal > 0} has-dot{/if}" id="tb-readall" title="一键全部已读">
+                    {:icon('check')}
+                    {if $unreadTotal > 0}<em class="tb-dot">{$unreadTotal > 99 ? '99+' : $unreadTotal}</em>{/if}
+                </button>
+                {/if}
+            </div>
+        </div>
+
+        <div class="topic-list" id="topic-list">
+            {if $pinned}
+            <div class="pin-group">
+                {volist name="pinned" id="t"}
+                {include file="forum/topic_row" /}
+                {/volist}
+            </div>
+            {/if}
+
+            {include file="forum/_topic_rows" /}
+
+            {if !$topics && !$pinned}
+            <div class="empty">{if $following}这里空空如也...{else}这里还没有主题，来发第一帖吧。{/if}</div>
+            {/if}
+        </div>
+
+        {if ($topics || $pinned) && list_mode('forum') == 'more'}
+        <div class="load-more" data-more-url="{$moreUrl}" data-more-box="#topic-list">
+            <button type="button" class="lm-btn">加载更多</button>
+            <span class="lm-end" hidden>没有更多了</span>
+        </div>
+        {elseif ($topics || $pinned) /}
+        {$pager|raw}
+        {/if}
+    </div>
+</div>
+
+{if $me}
+{include file="forum/composer" /}
+{/if}
+
+<script>
+(function () {
+    var sortBtn = document.getElementById('ss-btn'), menu = document.getElementById('ss-menu');
+    if (sortBtn && menu) {
+        sortBtn.addEventListener('click', function (e) { e.stopPropagation(); menu.hidden = !menu.hidden; });
+        document.addEventListener('click', function (e) {
+            if (!menu.hidden && !menu.contains(e.target) && !sortBtn.contains(e.target)) menu.hidden = true;
+        });
+    }
+
+    var list = document.getElementById('topic-list');
+    var refresh = document.getElementById('tb-refresh');
+    if (refresh && list) refresh.addEventListener('click', function () {
+        refresh.classList.add('is-busy');
+        fetch(location.pathname + location.search + (location.search ? '&' : '?') + '_partial=1', { credentials: 'same-origin' })
+            .then(function (r) { return r.json(); })
+            .then(function (res) { if (res && res.html) list.innerHTML = res.html; })
+            .finally(function () { refresh.classList.remove('is-busy'); });
+    });
+
+    var readAll = document.getElementById('tb-readall');
+    if (readAll) readAll.addEventListener('click', function () {
+        var meta = document.querySelector('meta[name=csrf-token]');
+        fetch('/bbs/read-all', {
+            method: 'POST',
+            credentials: 'same-origin',
+            headers: { 'X-Requested-With': 'XMLHttpRequest', 'X-CSRF-TOKEN': meta ? meta.getAttribute('content') : '' }
+        }).then(function (r) { return r.json(); }).then(function () {
+            list && list.querySelectorAll('.reply-count.is-new').forEach(function (c) { c.classList.remove('is-new'); });
+            var dot = document.querySelector('.f-bell .dot');
+            if (dot) dot.remove();
+            var td = readAll.querySelector('.tb-dot');
+            if (td) td.remove();
+            readAll.classList.remove('has-dot');
+        });
+    });
+})();
+</script>
+{/block}

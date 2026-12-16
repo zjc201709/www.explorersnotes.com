@@ -1,0 +1,152 @@
+{extend name="admin/layout" /}
+
+{block name="title"}导航菜单{/block}
+
+{block name="content"}
+<div class="admin-head">
+    <div><h1>导航菜单</h1><p>站点头部导航。拖动 ⋮⋮ 排序、上下移动，改完点保存；可见性可按角色控制（游客 / 登录用户 / 管理员）。</p></div>
+    <form action="/admin/nav/add" method="post">
+        {:csrf_field()}
+        <button class="btn btn-primary" type="submit">添加菜单项</button>
+    </form>
+</div>
+
+<div class="panel">
+    <div class="panel-head">菜单项（{$list|count}）</div>
+    <div class="panel-body">
+        <div class="nav-manager" id="nav-manager">
+            {volist name="list" id="n"}
+            <div class="nav-row" data-id="{$n.id}" draggable="true">
+                <span class="nav-grip" title="拖动排序">⋮⋮</span>
+                <form action="/admin/nav/save" method="post" class="nav-form">
+                    {:csrf_field()}
+                    <input type="hidden" name="id" value="{$n.id}">
+                    <input class="input nav-name" type="text" name="name" value="{$n.name}" placeholder="名称" maxlength="30">
+                    <input class="input nav-url" type="text" name="url" value="{$n.url}" placeholder="/ 或 https://" maxlength="200">
+                    <div class="icon-pick" data-icon="{$n.icon}">
+                        <button class="icon-pick-btn" type="button" title="选择图标">
+                            <span class="icon-pick-view">
+                                {if $n.icon}{:icon($n.icon)}{else}<span class="icon-pick-none">无</span>{/if}
+                            </span>
+                            <span class="icon-pick-label">{if $n.icon}{$n.icon}{else}无图标{/if}</span>
+                            <span class="icon-pick-caret">▾</span>
+                        </button>
+                        <input type="hidden" class="icon-pick-input" name="icon" value="{$n.icon}">
+                        <div class="icon-pick-pop">
+                            <button type="button" class="icon-cell{if $n.icon == ''}is-on{/if}" data-ic="" title="无图标"><span class="icon-cell-none">无</span></button>
+                            {foreach $icons as $ic}
+                            {if $ic}
+                            <button type="button" class="icon-cell{if $n.icon == $ic}is-on{/if}" data-ic="{$ic}" title="{$ic}">{:icon($ic)}</button>
+                            {/if}
+                            {/foreach}
+                        </div>
+                    </div>
+                    <select class="input nav-role" name="role">
+                        {foreach $roles as $rk => $rl}
+                        <option value="{$rk}" {if $n.role == $rk}selected{/if}>{$rl}</option>
+                        {/foreach}
+                    </select>
+                    <select class="input nav-target" name="target">
+                        <option value="_self" {if $n.target != '_blank'}selected{/if}>当前窗口</option>
+                        <option value="_blank" {if $n.target == '_blank'}selected{/if}>新窗口</option>
+                    </select>
+                    <select class="input nav-status" name="status">
+                        <option value="1" {if $n.status}selected{/if}>显示</option>
+                        <option value="0" {if !$n.status}selected{/if}>隐藏</option>
+                    </select>
+                    <button class="btn btn-ghost" type="submit">保存</button>
+                </form>
+                <form action="/admin/nav/delete" method="post" data-confirm="删除「{$n.name}」？">
+                    {:csrf_field()}
+                    <input type="hidden" name="id" value="{$n.id}">
+                    <button class="btn btn-ghost is-danger" type="submit">删除</button>
+                </form>
+            </div>
+            {/volist}
+            {empty name="list"}<div style="color:#646970;">还没有导航项，点右上角「添加菜单项」</div>{/empty}
+        </div>
+    </div>
+</div>
+{/block}
+
+{block name="script"}
+<script>
+(function () {
+  // ---------- 图标选择器 ----------
+  document.querySelectorAll('.icon-pick').forEach(function (pick) {
+    var btn   = pick.querySelector('.icon-pick-btn');
+    var input = pick.querySelector('.icon-pick-input');
+    var pop   = pick.querySelector('.icon-pick-pop');
+    var view  = pick.querySelector('.icon-pick-view');
+    var label = pick.querySelector('.icon-pick-label');
+
+    btn.addEventListener('click', function (e) {
+      e.stopPropagation();
+      var open = pick.classList.contains('is-open');
+      document.querySelectorAll('.icon-pick.is-open').forEach(function (p) { p.classList.remove('is-open'); });
+      pick.classList.toggle('is-open', !open);
+    });
+
+    pop.querySelectorAll('.icon-cell').forEach(function (cell) {
+      cell.addEventListener('click', function (e) {
+        e.stopPropagation();
+        var ic = cell.dataset.ic || '';
+        input.value = ic;
+        view.innerHTML = ic ? cell.innerHTML : '<span class="icon-pick-none">无</span>';
+        label.textContent = ic || '无图标';
+        pop.querySelectorAll('.icon-cell').forEach(function (c) { c.classList.toggle('is-on', c === cell); });
+        pick.classList.remove('is-open');
+      });
+    });
+  });
+
+  document.addEventListener('click', function () {
+    document.querySelectorAll('.icon-pick.is-open').forEach(function (p) { p.classList.remove('is-open'); });
+  });
+
+  // ---------- 拖动排序 ----------
+  var box = document.getElementById('nav-manager');
+  if (!box) return;
+  var dragging = null;
+
+  function token() {
+    var t = document.querySelector('input[name="_token"]');
+    return t ? t.value : '';
+  }
+
+  function saveOrder() {
+    var ids = [];
+    box.querySelectorAll('.nav-row').forEach(function (r) { ids.push(r.dataset.id); });
+    var fd = new FormData();
+    fd.append('_token', token());
+    fd.append('ids', ids.join(','));
+    fetch('/admin/nav/move', { method: 'POST', body: fd, credentials: 'same-origin', headers: { 'X-Requested-With': 'XMLHttpRequest' } });
+  }
+
+  box.querySelectorAll('.nav-row').forEach(function (row) {
+    row.addEventListener('dragstart', function (e) {
+      if (e.target.closest('.icon-pick, input, select, button')) { e.preventDefault(); return; }
+      dragging = row;
+      row.classList.add('is-dragging');
+      e.dataTransfer.effectAllowed = 'move';
+      e.dataTransfer.setData('text/plain', row.dataset.id);
+    });
+    row.addEventListener('dragend', function () {
+      row.classList.remove('is-dragging');
+      dragging = null;
+      saveOrder();
+    });
+    row.addEventListener('dragover', function (e) {
+      if (!dragging || dragging === row) return;
+      e.preventDefault();
+      var r = row.getBoundingClientRect();
+      if (e.clientY < r.top + r.height / 2) {
+        row.parentNode.insertBefore(dragging, row);
+      } else {
+        row.parentNode.insertBefore(dragging, row.nextSibling);
+      }
+    });
+  });
+})();
+</script>
+{/block}

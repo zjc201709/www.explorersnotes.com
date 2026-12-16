@@ -1,0 +1,2172 @@
+<?php
+declare (strict_types = 1);
+
+namespace app\controller;
+
+use app\BaseController;
+use think\facade\Db;
+
+class Admin extends BaseController
+{
+    protected function initialize()
+    {
+        parent::initialize();
+        // 未登录 → 跳登录页并记住来源；已登录非管理员 → 回首页
+        if (!current_user()) {
+            $target = '/login?redirect=' . urlencode($this->request->url());
+            throw new \think\exception\HttpResponseException(redirect($target));
+        }
+        if (!is_admin()) {
+            throw new \think\exception\HttpResponseException(redirect('/'));
+        }
+    }
+
+    /** 仪表盘 */
+    public function index()
+    {
+        // clean=1 时过滤掉仿站水军号（@explorersnotes.com 邮箱用户）及其产生的内容
+        $clean = (int) $this->request->param('clean', 0) ? 1 : 0;
+
+        $spamIds = Db::name('users')
+            ->whereLike('email', '%@explorersnotes.com')
+            ->column('id');
+        $spamIds = array_map('intval', $spamIds ?: []);
+
+        $q = function ($table) use ($clean, $spamIds) {
+            $q = Db::name($table);
+            if ($clean && $spamIds) {
+                $q->whereNotIn('user_id', $spamIds);
+            }
+            return $q;
+        };
+
+        $stats = [
+            'articles' => $q('articles')->count(),
+            'views'    => $q('articles')->sum('views'),
+            'topics'   => $q('topics')->count(),
+            'replies'  => $q('replies')->count(),
+            'comments' => $q('comments')->count(),
+            'users'    => $clean && $spamIds
+                ? Db::name('users')->whereNotIn('id', $spamIds)->count()
+                : Db::name('users')->count(),
+            'spam_users'     => count($spamIds),
+            'spam_articles'  => $spamIds ? Db::name('articles')->whereIn('user_id', $spamIds)->count() : 0,
+            'spam_topics'    => $spamIds ? Db::name('topics')->whereIn('user_id', $spamIds)->count() : 0,
+            'spam_comments'  => $spamIds ? Db::name('comments')->whereIn('user_id', $spamIds)->count() : 0,
+            'spam_replies'   => $spamIds ? Db::name('replies')->whereIn('user_id', $spamIds)->count() : 0,
+        ];
+
+        $recentArticles = $q('articles')->order('id desc')->limit(6)->select()->toArray();
+        $recentTopics   = $q('topics')->order('id desc')->limit(6)->select()->toArray();
+        $recentUsers    = $clean && $spamIds
+            ? Db::name('users')->whereNotIn('id', $spamIds)->order('id desc')->limit(6)->select()->toArray()
+            : Db::name('users')->order('id desc')->limit(6)->select()->toArray();
+
+        return view('admin/index', [
+            'stats'          => $stats,
+            'recentArticles' => $recentArticles,
+            'recentTopics'   => $recentTopics,
+            'recentUsers'    => $recentUsers,
+            'clean'          => $clean,
+            'menu'           => 'dashboard',
+        ]);
+    }
+
+    /** 文章列表 */
+    public function articles()
+    {
+        $page = max(1, (int) $this->request->param('page', 1));
+        $per  = 20;
+        $kw   = trim((string) $this->request->param('kw', ''));
+
+        $orderby = (string) $this->request->param('orderby', 'date');
+        $order   = strtolower((string) $this->request->param('order', 'desc')) === 'asc' ? 'asc' : 'desc';
+        $sortField = $orderby === 'title' ? 'a.title' : 'a.id';
+
+        $query = Db::name('articles')->alias('a')
+            ->leftJoin('categories c', 'c.id = a.category_id')
+            ->leftJoin('users u', 'u.id = a.user_id')
+            ->field('a.*,c.name as category_name,u.nickname as author_name');
+        if ($kw !== '') {
+            $query->where('a.title', 'like', '%' . $kw . '%');
+        }
+        $total = (clone $query)->count();
+        $list  = $query->order($sortField, $order)->page($page, $per)->select()->toArray();
+
+        // 标签
+        $tagMap = [];
+        $ids = array_map('intval', array_column($list, 'id'));
+        if ($ids) {
+            $rows = Db::name('article_tags')->alias('at')
+                ->join('tags t', 't.id = at.tag_id')
+                ->whereIn('at.article_id', $ids)
+                ->field('at.article_id,t.name')
+                ->select()->toArray();
+            foreach ($rows as $r) {
+                $tagMap[(int) $r['article_id']][] = (string) $r['name'];
+            }
+        }
+        foreach ($list as &$a) {
+            $a['tag_list'] = $tagMap[(int) $a['id']] ?? [];
+            $ts = $a['created_at'] ? strtotime((string) $a['created_at']) : 0;
+            $a['date_label'] = $ts ? date('Y-m-d', $ts) : '—';
+            $a['time_label'] = $ts ? (date('H', $ts) < 12 ? '上午' : '下午') . date('g:i', $ts) : '';
+            $a['author_name'] = $a['author_name'] ?: '—';
+        }
+        unset($a);
+
+        $qs = $kw !== '' ? '?kw=' . urlencode($kw) : '';
+        $qs .= ($qs ? '&' : '?') . 'orderby=' . $orderby . '&order=' . $order;
+
+        return view('admin/articles', [
+            'list'    => $list,
+            'kw'      => $kw,
+            'orderby' => $orderby,
+            'order'   => $order,
+            'pager'   => pager($page, $total, $per, '/admin/articles' . $qs),
+            'menu'    => 'articles',
+        ]);
+    }
+
+    /** 文章编辑页 */
+    public function articleEdit($id = 0)
+    {
+        $article = $id ? Db::name('articles')->where('id', (int) $id)->find() : null;
+
+        // 已选标签
+        $tagNames = [];
+        if ($article) {
+            $tagNames = Db::name('article_tags')->alias('at')
+                ->join('tags t', 't.id = at.tag_id')
+                ->where('at.article_id', $article['id'])->column('t.name');
+        }
+
+        return view('admin/article_edit', [
+            'article'    => $article,
+            'nickname'   => current_user()['nickname'] ?? '管理员',
+            'tag_names'  => implode(',', $tagNames),
+            'tags'       => Db::name('tags')->order('id asc')->select()->toArray(),
+            'categories' => Db::name('categories')->order('sort asc,id asc')->select()->toArray(),
+            'identities' => identity_options(),
+            'menu'       => 'articles',
+        ]);
+    }
+
+    /** 保存文章 */
+    public function articleSave()
+    {
+        $me   = current_user();
+        $id   = (int) $this->request->post('id');
+        $data = [
+            'category_id' => (int) $this->request->post('category_id'),
+            'title'       => trim((string) $this->request->post('title')),
+            'cover'       => trim((string) $this->request->post('cover')),
+            'excerpt'     => trim((string) $this->request->post('excerpt')),
+            'content'     => render_content((string) $this->request->post('content')),
+            'status'      => (int) $this->request->post('status', 1),
+            'is_top'      => (int) $this->request->post('is_top', 0),
+            'need_login'  => (int) $this->request->post('need_login', 0) ? 1 : 0,
+            'seo_title'    => mb_substr(trim((string) $this->request->post('seo_title')), 0, 200),
+            'seo_desc'     => mb_substr(trim((string) $this->request->post('seo_desc')), 0, 300),
+            'seo_keywords' => mb_substr(trim((string) $this->request->post('seo_keywords')), 0, 255),
+            'seo_noindex'  => (int) $this->request->post('seo_noindex', 0) ? 1 : 0,
+            'hide_sidebar'        => (int) $this->request->post('hide_sidebar', 0) ? 1 : 0,
+            'comment_author_only' => (int) $this->request->post('comment_author_only', 0) ? 1 : 0,
+            'top_in_category'     => (int) $this->request->post('top_in_category', 0) ? 1 : 0,
+            'source_name'         => mb_substr(trim((string) $this->request->post('source_name')), 0, 120),
+            'source_url'          => mb_substr(trim((string) $this->request->post('source_url')), 0, 255),
+            'updated_at'  => date('Y-m-d H:i:s'),
+        ];
+
+        if ($data['title'] === '' || mb_strlen($data['title']) > 120) {
+            return redirect(back_url())->with('error', '标题不能为空且不超过 120 字');
+        }
+        if (!$data['category_id']) {
+            return redirect(back_url())->with('error', '请选择分类');
+        }
+        if ($data['excerpt'] === '') {
+            $data['excerpt'] = excerpt_of($data['content'], 110);
+        }
+
+        if ($id > 0) {
+            Db::name('articles')->where('id', $id)->update($data);
+        } else {
+            $as = resolve_identity($this->request->post('as_user_id', 0), $me);
+            $data['user_id']    = $as['id'];
+            $data['views']      = 0;
+            $data['comments']   = 0;
+            $data['created_at'] = date('Y-m-d H:i:s');
+            $id = Db::name('articles')->insertGetId($data);
+        }
+
+        $this->saveArticleTags($id, (string) $this->request->post('tags', ''));
+
+        return redirect('/admin/articles')->with('success', '已保存');
+    }
+
+    /** 同步文章标签（逗号分隔，缺失的标签自动创建） */
+    private function saveArticleTags(int $articleId, string $raw): void
+    {
+        if ($articleId <= 0) {
+            return;
+        }
+        $names = preg_split('/[,，、]+/u', $raw) ?: [];
+        $names = array_values(array_unique(array_filter(array_map('trim', $names), fn($v) => $v !== '')));
+
+        $tagIds = [];
+        foreach (array_slice($names, 0, 20) as $name) {
+            $name = mb_substr($name, 0, 50);
+            $row  = Db::name('tags')->where('name', $name)->find();
+            if ($row) {
+                $tagIds[] = (int) $row['id'];
+                continue;
+            }
+            $slug = 'atag' . substr(md5($name . microtime(true)), 0, 8);
+            $tagIds[] = (int) Db::name('tags')->insertGetId([
+                'name'       => $name,
+                'slug'       => $slug,
+                'created_at' => date('Y-m-d H:i:s'),
+            ]);
+        }
+
+        Db::name('article_tags')->where('article_id', $articleId)->delete();
+        foreach ($tagIds as $tid) {
+            Db::name('article_tags')->insert(['article_id' => $articleId, 'tag_id' => $tid]);
+        }
+    }
+
+    /** 删除文章 */
+    public function articleDelete()
+    {
+        $id = (int) $this->request->post('id');
+        Db::name('articles')->where('id', $id)->delete();
+        Db::name('comments')->where('article_id', $id)->delete();
+
+        return redirect('/admin/articles')->with('success', '已删除');
+    }
+
+    /** 分类管理 */
+    public function categories()
+    {
+        $list = Db::name('categories')->order('sort asc,id asc')->select()->toArray();
+        foreach ($list as &$c) {
+            $c['count'] = Db::name('articles')->where('category_id', $c['id'])->count();
+        }
+        unset($c);
+
+        return view('admin/categories', ['list' => $list, 'menu' => 'categories']);
+    }
+
+    public function categorySave()
+    {
+        $id   = (int) $this->request->post('id');
+        $name = trim((string) $this->request->post('name'));
+        $slug = trim((string) $this->request->post('slug'));
+        if ($name === '') {
+            return redirect(back_url())->with('error', '分类名不能为空');
+        }
+        if ($slug === '') {
+            $slug = 'c' . bin2hex(random_bytes(3));
+        }
+        $data = [
+            'name'        => $name,
+            'slug'        => $slug,
+            'description' => trim((string) $this->request->post('description')),
+            'sort'        => (int) $this->request->post('sort', 0),
+        ];
+        if ($id) {
+            Db::name('categories')->where('id', $id)->update($data);
+        } else {
+            $data['created_at'] = date('Y-m-d H:i:s');
+            Db::name('categories')->insert($data);
+        }
+
+        return redirect('/admin/categories')->with('success', '已保存');
+    }
+
+    public function categoryDelete()
+    {
+        $id = (int) $this->request->post('id');
+        if (Db::name('articles')->where('category_id', $id)->count() > 0) {
+            return redirect('/admin/categories')->with('error', '该分类下还有文章，无法删除');
+        }
+        Db::name('categories')->where('id', $id)->delete();
+
+        return redirect('/admin/categories')->with('success', '已删除');
+    }
+
+    /** 手动激活用户邮箱 */
+    public function userVerify()
+    {
+        $id = (int) $this->request->post('id');
+        Db::name('users')->where('id', $id)->update(['email_verified' => 1, 'verify_token' => '']);
+
+        return redirect(back_url('/admin/users'))->with('success', '已手动激活该用户邮箱');
+    }
+
+    /** 版块已并入标签：旧入口直接跳标签管理 */
+    public function boards()
+    {
+        return redirect('/admin/tags')->with('success', '版块已并入标签，请在这里管理标签');
+    }
+
+    public function boardSave()
+    {
+        $id   = (int) $this->request->post('id');
+        $name = trim((string) $this->request->post('name'));
+        $slug = trim((string) $this->request->post('slug'));
+        if ($name === '') {
+            return redirect(back_url())->with('error', '版块名不能为空');
+        }
+        if ($slug === '') {
+            $slug = 'b' . bin2hex(random_bytes(3));
+        }
+        $data = [
+            'name'        => $name,
+            'slug'        => $slug,
+            'description' => trim((string) $this->request->post('description')),
+            'color'       => trim((string) $this->request->post('color', '#d9251d')),
+            'sort'        => (int) $this->request->post('sort', 0),
+            'hide_home'   => $this->request->post('hide_home') ? 1 : 0,
+        ];
+        if ($id) {
+            Db::name('boards')->where('id', $id)->update($data);
+        } else {
+            $data['created_at'] = date('Y-m-d H:i:s');
+            Db::name('boards')->insert($data);
+        }
+
+        return redirect('/admin/boards')->with('success', '已保存');
+    }
+
+    public function boardDelete()
+    {
+        $id = (int) $this->request->post('id');
+        if (Db::name('topics')->where('board_id', $id)->count() > 0) {
+            return redirect('/admin/boards')->with('error', '该版块下还有主题，无法删除');
+        }
+        Db::name('boards')->where('id', $id)->delete();
+
+        return redirect('/admin/boards')->with('success', '已删除');
+    }
+
+    /** 标签管理（Flarum 式：主标签 / 次标签 / 数量限制） */
+    public function tags()
+    {
+        $kw = trim((string) $this->request->param('kw', ''));
+
+        $query = Db::name('tags');
+        if ($kw !== '') {
+            $query->whereLike('name', '%' . $kw . '%');
+        }
+        $all = $query->order('sort asc,id asc')->select()->toArray();
+
+        foreach ($all as &$t) {
+            $t['topics']   = Db::name('topic_tags')->where('tag_id', $t['id'])->count();
+            $t['articles'] = Db::name('article_tags')->where('tag_id', $t['id'])->count();
+            $t['icon']     = $t['icon'] ?: board_icon($t['slug']);
+            $t['color']    = $t['color'] ?: '#2f6fed';
+            $t['icon_svg'] = tag_icon((string) $t['icon']);
+        }
+        unset($t);
+
+        $primaries = [];
+        $byParent  = [];
+        foreach ($all as $t) {
+            if ((int) $t['parent_id'] === 0) {
+                $primaries[] = $t;
+            } else {
+                $byParent[(int) $t['parent_id']][] = $t;
+            }
+        }
+
+        $empty = 0;
+        foreach ($all as $t) {
+            if ($t['topics'] === 0 && $t['articles'] === 0) {
+                $empty++;
+            }
+        }
+
+        return view('admin/tags', [
+            'all'       => $all,
+            'primaries' => $primaries,
+            'byParent'  => $byParent,
+            'kw'        => $kw,
+            'total'     => count($all),
+            'empty'     => $empty,
+            'tagIcons'  => ['chat', 'flask', 'help', 'check', 'image', 'heart', 'shield', 'compass', 'tag', 'grid', 'camera', 'list', 'file', 'users', 'calendar', 'thumb'],
+            'iconOptions' => [
+                ['k' => 'fa-flask', 'n' => '实验'],
+                ['k' => 'fa-circle-question', 'n' => '提问'],
+                ['k' => 'fa-circle-check', 'n' => '完成'],
+                ['k' => 'fa-image', 'n' => '图片'],
+                ['k' => 'fa-comment', 'n' => '对话'],
+                ['k' => 'fa-heart', 'n' => '心情'],
+                ['k' => 'fa-shield-halved', 'n' => '安全'],
+                ['k' => 'fa-compass', 'n' => '探索'],
+                ['k' => 'fa-tag', 'n' => '标签'],
+                ['k' => 'fa-table-cells-large', 'n' => '分类'],
+                ['k' => 'fa-camera', 'n' => '摄影'],
+                ['k' => 'fa-list', 'n' => '清单'],
+                ['k' => 'fa-file-lines', 'n' => '文档'],
+                ['k' => 'fa-users', 'n' => '人群'],
+                ['k' => 'fa-calendar', 'n' => '日程'],
+                ['k' => 'fa-thumbs-up', 'n' => '推荐'],
+                ['k' => 'fa-fire', 'n' => '热门'],
+                ['k' => 'fa-star', 'n' => '收藏'],
+                ['k' => 'fa-bolt', 'n' => '动态'],
+                ['k' => 'fa-rocket', 'n' => '发布'],
+            ],
+            'limits'    => [
+                'pmin' => (int) setting('tag_primary_min', '1'),
+                'pmax' => (int) setting('tag_primary_max', '1'),
+                'smin' => (int) setting('tag_secondary_min', '0'),
+                'smax' => (int) setting('tag_secondary_max', '3'),
+            ],
+            'menu'      => 'tags',
+        ]);
+    }
+
+    /** 标签数量限制 */
+    public function tagSettings()
+    {
+        $pmin = max(0, (int) $this->request->post('tag_primary_min', 1));
+        $pmax = max($pmin, (int) $this->request->post('tag_primary_max', 1));
+        $smin = max(0, (int) $this->request->post('tag_secondary_min', 0));
+        $smax = max($smin, (int) $this->request->post('tag_secondary_max', 3));
+
+        foreach (['tag_primary_min' => $pmin, 'tag_primary_max' => $pmax, 'tag_secondary_min' => $smin, 'tag_secondary_max' => $smax] as $k => $v) {
+            $exists = Db::name('settings')->where('name', $k)->find();
+            if ($exists) {
+                Db::name('settings')->where('name', $k)->update(['value' => (string) $v]);
+            } else {
+                Db::name('settings')->insert(['name' => $k, 'value' => (string) $v]);
+            }
+        }
+
+        return redirect('/admin/tags')->with('success', '标签数量限制已保存');
+    }
+
+    public function tagSave()
+    {
+        $id   = (int) $this->request->post('id');
+        $name = trim((string) $this->request->post('name'));
+        $slug = trim((string) $this->request->post('slug'));
+
+        if ($name === '') {
+            return redirect(back_url('/admin/tags'))->with('error', '标签名不能为空');
+        }
+        if (mb_strlen($name) > 20) {
+            return redirect(back_url('/admin/tags'))->with('error', '标签名不超过 20 字');
+        }
+        $dup = Db::name('tags')->where('name', $name)->where('id', '<>', $id)->find();
+        if ($dup) {
+            return redirect(back_url('/admin/tags'))->with('error', '标签「' . $name . '」已存在');
+        }
+        if ($slug === '') {
+            $slug = 'tag' . bin2hex(random_bytes(3));
+        } else {
+            $slug = preg_replace('/[^A-Za-z0-9_\-]/', '', $slug) ?: ('tag' . bin2hex(random_bytes(3)));
+        }
+        if (Db::name('tags')->where('slug', $slug)->where('id', '<>', $id)->find()) {
+            return redirect(back_url('/admin/tags'))->with('error', '别名「' . $slug . '」已被占用');
+        }
+
+        $parentId = (int) $this->request->post('parent_id', 0);
+        if ($parentId === $id && $id > 0) {
+            $parentId = 0;
+        }
+        if ($parentId > 0) {
+            if (!Db::name('tags')->where('id', $parentId)->find()) {
+                return redirect(back_url('/admin/tags'))->with('error', '父标签不存在');
+            }
+            // 只能两级：父标签本身必须是一级标签
+            $p = Db::name('tags')->where('id', $parentId)->find();
+            if ((int) ($p['parent_id'] ?? 0) !== 0) {
+                return redirect(back_url('/admin/tags'))->with('error', '只支持两级标签，请选择一级标签作为父标签');
+            }
+            if ($id > 0 && Db::name('tags')->where('parent_id', $id)->count() > 0) {
+                return redirect(back_url('/admin/tags'))->with('error', '该标签下还有次标签，不能变成次标签');
+            }
+        }
+
+        $iconNames = ['flask', 'help', 'check', 'image', 'chat', 'heart', 'shield', 'compass', 'tag', 'grid', 'camera', 'list', 'file', 'users', 'user', 'calendar', 'thumb'];
+        $icon = trim((string) $this->request->post('icon', ''));
+        if ($icon !== '') {
+            // 只接受内置图标名或 FontAwesome class（如 fa-flask / fa-solid fa-flask）
+            $icon = trim(preg_replace('/\s+/', ' ', $icon));
+            if (preg_match('/^[a-zA-Z0-9\- ]{1,60}$/', $icon) !== 1) {
+                $icon = '';
+            } elseif (strpos($icon, 'fa-') !== false) {
+                if (!preg_match('/\bfa[srlbdt]?\b/', $icon)) {
+                    $icon = 'fa-solid ' . $icon;
+                }
+            } elseif (!in_array($icon, $iconNames, true)) {
+                $icon = '';
+            }
+        }
+
+        $data = [
+            'name'        => $name,
+            'slug'        => $slug,
+            'color'       => trim((string) $this->request->post('color', '')),
+            'sort'        => (int) $this->request->post('sort', 0),
+            'hide_home'   => $this->request->post('hide_home') ? 1 : 0,
+            'description' => trim((string) $this->request->post('description', '')),
+            'parent_id'   => $parentId,
+            'icon'        => $icon,
+        ];
+        if ($data['color'] !== '' && !preg_match('/^#[0-9a-fA-F]{3,8}$/', $data['color'])) {
+            return redirect(back_url('/admin/tags'))->with('error', '颜色请填 #RRGGBB 格式');
+        }
+        if (mb_strlen($data['description']) > 120) {
+            return redirect(back_url('/admin/tags'))->with('error', '描述不超过 120 字');
+        }
+        if ($id) {
+            Db::name('tags')->where('id', $id)->update($data);
+        } else {
+            $data['created_at'] = date('Y-m-d H:i:s');
+            Db::name('tags')->insert($data);
+        }
+
+        return redirect('/admin/tags')->with('success', '已保存');
+    }
+
+    public function tagDelete()
+    {
+        $id = (int) $this->request->post('id');
+
+        $topics   = Db::name('topic_tags')->where('tag_id', $id)->count();
+        $articles = Db::name('article_tags')->where('tag_id', $id)->count();
+        if ($topics > 0 || $articles > 0) {
+            $msg = '该标签下还有内容（帖子 ' . $topics . ' 篇 / 文章 ' . $articles . ' 篇），无法删除。请先把这些内容改到其他标签后再删除。';
+            return redirect('/admin/tags')->with('error', $msg);
+        }
+
+        Db::name('topic_tags')->where('tag_id', $id)->delete();
+        Db::name('article_tags')->where('tag_id', $id)->delete();
+        Db::name('tags')->where('id', $id)->delete();
+
+        return redirect('/admin/tags')->with('success', '已删除该标签');
+    }
+
+    /** 一键清理没有任何主题 / 文章的标签 */
+    public function tagClean()
+    {
+        $ids = Db::name('tags')->column('id');
+        $n = 0;
+        foreach ($ids as $id) {
+            $used = Db::name('topic_tags')->where('tag_id', $id)->count() + Db::name('article_tags')->where('tag_id', $id)->count();
+            if ($used === 0) {
+                Db::name('tags')->where('id', $id)->delete();
+                $n++;
+            }
+        }
+
+        return redirect('/admin/tags')->with('success', '已清理 ' . $n . ' 个空标签');
+    }
+
+    /** 帖子管理 */
+    public function topics()
+    {
+        $page = max(1, (int) $this->request->param('page', 1));
+        $per  = 20;
+        $kw   = trim((string) $this->request->param('kw', ''));
+
+        $query = Db::name('topics')->alias('t')
+            ->leftJoin('boards b', 'b.id = t.board_id')
+            ->leftJoin('users u', 'u.id = t.user_id')
+            ->field('t.*,b.name as board_name,u.nickname');
+        if ($kw !== '') {
+            $query->where('t.title', 'like', '%' . $kw . '%');
+        }
+        $total = (clone $query)->count();
+        $list  = $query->order('t.id desc')->page($page, $per)->select()->toArray();
+
+        return view('admin/topics', [
+            'list'  => $list,
+            'kw'    => $kw,
+            'pager' => pager($page, $total, $per, '/admin/topics' . ($kw ? '?kw=' . urlencode($kw) : '')),
+            'menu'  => 'topics',
+        ]);
+    }
+
+    public function topicToggle()
+    {
+        $id    = (int) $this->request->post('id');
+        $field = (string) $this->request->post('field');
+        if (!in_array($field, ['is_top', 'is_closed', 'status'], true)) {
+            return redirect(back_url())->with('error', '参数错误');
+        }
+        $row = Db::name('topics')->where('id', $id)->find();
+        if (!$row) {
+            return redirect(back_url())->with('error', '主题不存在');
+        }
+        Db::name('topics')->where('id', $id)->update([$field => (int) $row[$field] ? 0 : 1]);
+
+        return redirect(back_url())->with('success', '已更新');
+    }
+
+    public function topicDelete()
+    {
+        $id = (int) $this->request->post('id');
+        $topic = Db::name('topics')->field('id,user_id,title')->where('id', $id)->find();
+        Db::name('topics')->where('id', $id)->delete();
+        Db::name('replies')->where('topic_id', $id)->delete();
+        if ($topic) {
+            notification_add((int) $topic['user_id'], 0, 'deleted', [
+                'topic_id' => $id,
+                'excerpt'  => '你的主题《' . mb_substr((string) $topic['title'], 0, 40) . '》已被管理员删除',
+                'url'      => '/bbs',
+            ]);
+        }
+
+        return redirect('/admin/topics')->with('success', '已删除');
+    }
+
+    /** 举报处理 */
+    public function reports()
+    {
+        $page  = max(1, (int) $this->request->param('page', 1));
+        $per   = 20;
+        $state = (string) $this->request->param('state', 'pending');
+
+        $query = Db::name('reports')->alias('rp')
+            ->leftJoin('users u', 'u.id = rp.reporter_id');
+
+        if ($state === 'pending') {
+            $query->where('rp.status', 0);
+        } elseif ($state === 'done') {
+            $query->where('rp.status', 1);
+        } elseif ($state === 'ignored') {
+            $query->where('rp.status', 2);
+        }
+
+        $total = (clone $query)->count();
+        $list  = $query->field('rp.*,u.nickname as reporter_name,u.email as reporter_email')
+            ->order('rp.status asc,rp.id desc')->page($page, $per)->select()->toArray();
+
+        // 关联被举报内容
+        $tableMap = ['topic' => 'topics', 'reply' => 'replies', 'article' => 'articles', 'comment' => 'comments'];
+        $labelMap = ['topic' => '主题', 'reply' => '回复', 'article' => '文章', 'comment' => '评论'];
+        foreach ($list as &$row) {
+            $t     = (string) $row['target_type'];
+            $table = $tableMap[$t] ?? '';
+            $row['target_label'] = $labelMap[$t] ?? $t;
+            $row['target_title'] = '';
+            $row['target_text']  = '';
+            $row['target_url']   = '';
+            $row['target_author'] = '';
+            $row['target_alive'] = 0;
+            $row['target_hidden'] = 0;
+
+            if ($table === '') {
+                continue;
+            }
+            $c = Db::name($table)->alias('x')->leftJoin('users au', 'au.id = x.user_id')
+                ->field('x.*,au.nickname as au_name')->where('x.id', $row['target_id'])->find();
+            if (!$c) {
+                continue;
+            }
+            $row['target_alive']  = 1;
+            $row['target_author'] = (string) ($c['au_name'] ?? '');
+            $row['target_text']   = excerpt_of((string) ($c['content'] ?? ''), 120);
+
+            if ($t === 'topic') {
+                $row['target_title']  = (string) $c['title'];
+                $row['target_url']    = '/bbs/d/' . $c['id'];
+                $row['target_hidden'] = (int) $c['status'] === 0 ? 1 : 0;
+            } elseif ($t === 'reply') {
+                $tp = Db::name('topics')->where('id', $c['topic_id'])->find();
+                $row['target_title']  = $tp ? (string) $tp['title'] : '（帖子已删除）';
+                $row['target_url']    = '/bbs/d/' . (int) $c['topic_id'] . '#reply-' . $c['id'];
+                $row['target_hidden'] = (int) $c['status'] === 0 ? 1 : 0;
+                $row['topic_id']      = (int) $c['topic_id'];
+            } elseif ($t === 'article') {
+                $row['target_title']  = (string) $c['title'];
+                $row['target_url']    = '/archives/' . $c['id'];
+                $row['target_hidden'] = (int) ($c['status'] ?? 1) === 0 ? 1 : 0;
+            } else {
+                $ar = Db::name('articles')->where('id', $c['article_id'])->find();
+                $row['target_title']  = $ar ? (string) $ar['title'] : '（文章已删除）';
+                $row['target_url']    = '/archives/' . (int) $c['article_id'] . '#comments';
+                $row['target_hidden'] = 0;
+            }
+        }
+        unset($row);
+
+        $counts = [
+            'pending' => Db::name('reports')->where('status', 0)->count(),
+            'done'    => Db::name('reports')->where('status', 1)->count(),
+            'ignored' => Db::name('reports')->where('status', 2)->count(),
+        ];
+
+        return view('admin/reports', [
+            'list'   => $list,
+            'state'  => $state,
+            'counts' => $counts,
+            'pager'  => pager($page, $total, $per, '/admin/reports?state=' . $state),
+            'menu'   => 'reports',
+        ]);
+    }
+
+    /** 处理 / 忽略举报；可同时隐藏被举报内容 */
+    public function reportHandle()
+    {
+        $id    = (int) $this->request->post('id');
+        $act   = (string) $this->request->post('act', 'done');
+        $hide  = (int) $this->request->post('hide', 0);
+
+        $row = Db::name('reports')->where('id', $id)->find();
+        if (!$row) {
+            return redirect(back_url())->with('error', '举报记录不存在');
+        }
+
+        if ($hide) {
+            $this->hideReportedContent((string) $row['target_type'], (int) $row['target_id']);
+        }
+
+        Db::name('reports')->where('id', $id)->update([
+            'status'     => $act === 'ignore' ? 2 : 1,
+            'handler_id' => (int) (current_user()['id'] ?? 0),
+            'handled_at' => date('Y-m-d H:i:s'),
+        ]);
+
+        // 通知举报人处理结果
+        if ((int) $row['reporter_id'] > 0) {
+            $labels = ['topic' => '主题', 'reply' => '回复', 'article' => '文章', 'comment' => '评论'];
+            $label = $labels[(string) $row['target_type']] ?? '内容';
+            $result = $act === 'ignore'
+                ? '经核查未发现明显违规，暂不处理'
+                : ($hide ? '已核实并删除 / 隐藏该' . $label : '已核实并处理');
+            notification_add((int) $row['reporter_id'], 0, 'report', [
+                'excerpt' => '你举报的' . $label . '：' . $result,
+                'url'     => '/bbs',
+            ]);
+        }
+
+        return redirect(back_url())->with('success', $act === 'ignore' ? '已忽略该举报' : '举报已处理');
+    }
+
+    /** 隐藏被举报内容（软删除） */
+    private function hideReportedContent(string $type, int $id): void
+    {
+        if ($type === 'topic') {
+            $row = Db::name('topics')->field('user_id,title')->where('id', $id)->find();
+            Db::name('topics')->where('id', $id)->update(['status' => 0]);
+            if ($row) {
+                notification_add((int) $row['user_id'], 0, 'deleted', [
+                    'topic_id' => $id,
+                    'excerpt'  => '你的主题《' . mb_substr((string) $row['title'], 0, 40) . '》因违规已被隐藏',
+                    'url'      => '/bbs',
+                ]);
+            }
+        } elseif ($type === 'reply') {
+            $row = Db::name('replies')->where('id', $id)->find();
+            if ($row) {
+                Db::name('replies')->where('id', $id)->update(['status' => 0]);
+                $this->adminRecountTopic((int) $row['topic_id']);
+                notification_add((int) $row['user_id'], 0, 'deleted', [
+                    'topic_id' => (int) $row['topic_id'],
+                    'reply_id' => $id,
+                    'excerpt'  => '你在主题里的一条回复因违规已被隐藏',
+                    'url'      => '/bbs/d/' . (int) $row['topic_id'],
+                ]);
+            }
+        } elseif ($type === 'article') {
+            $row = Db::name('articles')->field('user_id,title')->where('id', $id)->find();
+            Db::name('articles')->where('id', $id)->where('status', '>', 0)->update(['status' => 0]);
+            if ($row) {
+                notification_add((int) $row['user_id'], 0, 'deleted', [
+                    'article_id' => $id,
+                    'excerpt'    => '你的文章《' . mb_substr((string) $row['title'], 0, 40) . '》因违规已被隐藏',
+                    'url'        => '/archives/' . $id,
+                ]);
+            }
+        } elseif ($type === 'comment') {
+            $row = Db::name('comments')->where('id', $id)->find();
+            if ($row) {
+                Db::name('comments')->where('id', $id)->delete();
+                Db::name('articles')->where('id', $row['article_id'])->where('comments', '>', 0)->dec('comments')->update();
+                notification_add((int) $row['user_id'], 0, 'deleted', [
+                    'article_id' => (int) $row['article_id'],
+                    'excerpt'    => '你在文章下的一条评论因违规已被删除',
+                    'url'        => '/archives/' . (int) $row['article_id'] . '#comments',
+                ]);
+            }
+        }
+    }
+
+    /** 回复管理 */
+    public function replies()
+    {
+        $page  = max(1, (int) $this->request->param('page', 1));
+        $per   = 20;
+        $kw    = trim((string) $this->request->param('kw', ''));
+        $clean = (int) $this->request->param('clean', 0) ? 1 : 0;
+        $only  = (string) $this->request->param('only', ''); // hidden = 只看已隐藏
+        $tid   = (int) $this->request->param('topic_id', 0);
+
+        $spamIds = Db::name('users')->whereLike('email', '%@explorersnotes.com')->column('id');
+        $spamIds = array_map('intval', $spamIds ?: []);
+
+        $build = function () use ($kw, $clean, $only, $tid, $spamIds) {
+            $q = Db::name('replies')->alias('r')
+                ->leftJoin('users u', 'u.id = r.user_id')
+                ->leftJoin('topics t', 't.id = r.topic_id')
+                ->leftJoin('boards b', 'b.id = t.board_id');
+            if ($clean && $spamIds) {
+                $q->whereNotIn('r.user_id', $spamIds);
+            }
+            if ($only === 'hidden') {
+                $q->where('r.status', 0);
+            }
+            if ($tid > 0) {
+                $q->where('r.topic_id', $tid);
+            }
+            if ($kw !== '') {
+                $q->where(function ($w) use ($kw) {
+                    $w->whereLike('r.content', '%' . $kw . '%')
+                        ->whereOr('t.title', 'like', '%' . $kw . '%')
+                        ->whereOr('u.nickname', 'like', '%' . $kw . '%');
+                });
+            }
+            return $q;
+        };
+
+        $total = $build()->count();
+        $list  = $build()
+            ->field('r.*,u.nickname,u.email,t.title as topic_title,t.status as topic_status,b.name as board_name')
+            ->order('r.id desc')->page($page, $per)->select()->toArray();
+
+        foreach ($list as &$row) {
+            $row['is_spam'] = $spamIds && in_array((int) $row['user_id'], $spamIds, true);
+        }
+        unset($row);
+
+        $spamCount  = $spamIds ? Db::name('replies')->whereIn('user_id', $spamIds)->count() : 0;
+        $hiddenCount = Db::name('replies')->where('status', 0)->count();
+
+        $qs = [];
+        if ($kw !== '') {
+            $qs[] = 'kw=' . urlencode($kw);
+        }
+        if ($clean) {
+            $qs[] = 'clean=1';
+        }
+        if ($only !== '') {
+            $qs[] = 'only=' . $only;
+        }
+        if ($tid > 0) {
+            $qs[] = 'topic_id=' . $tid;
+        }
+
+        return view('admin/replies', [
+            'list'        => $list,
+            'kw'          => $kw,
+            'clean'       => $clean,
+            'only'        => $only,
+            'topicId'     => $tid,
+            'topicRow'    => $tid > 0 ? Db::name('topics')->where('id', $tid)->find() : null,
+            'spamCount'   => $spamCount,
+            'hiddenCount' => $hiddenCount,
+            'pager'       => pager($page, $total, $per, '/admin/replies' . ($qs ? '?' . implode('&', $qs) : '')),
+            'menu'        => 'replies',
+        ]);
+    }
+
+    /** 隐藏 / 恢复回复 */
+    public function replyToggle()
+    {
+        $id  = (int) $this->request->post('id');
+        $row = Db::name('replies')->where('id', $id)->find();
+        if (!$row) {
+            return redirect(back_url())->with('error', '回复不存在');
+        }
+        $v = (int) $row['status'] ? 0 : 1;
+        Db::name('replies')->where('id', $id)->update(['status' => $v]);
+        $this->adminRecountTopic((int) $row['topic_id']);
+
+        return redirect(back_url())->with('success', $v ? '回复已恢复' : '回复已隐藏');
+    }
+
+    /** 删除回复 */
+    public function replyDelete()
+    {
+        $id  = (int) $this->request->post('id');
+        $row = Db::name('replies')->where('id', $id)->find();
+        if (!$row) {
+            return redirect(back_url())->with('error', '回复不存在');
+        }
+        Db::name('replies')->where('id', $id)->delete();
+        if ((int) $row['status']) {
+            Db::name('users')->where('id', $row['user_id'])->where('replies', '>', 0)->dec('replies')->update();
+        }
+        $this->adminRecountTopic((int) $row['topic_id']);
+
+        return redirect(back_url())->with('success', '回复已删除');
+    }
+
+    /** 重算主题的回复数与最后回复人 */
+    private function adminRecountTopic(int $topicId): void
+    {
+        $topic = Db::name('topics')->where('id', $topicId)->find();
+        if (!$topic) {
+            return;
+        }
+        $count = Db::name('replies')->where('topic_id', $topicId)->where('status', 1)->count();
+        $last  = Db::name('replies')->where('topic_id', $topicId)->where('status', 1)
+            ->order('id desc')->find();
+
+        Db::name('topics')->where('id', $topicId)->update([
+            'replies'        => $count,
+            'last_reply_at'  => $last ? $last['created_at'] : $topic['created_at'],
+            'last_reply_uid' => $last ? (int) $last['user_id'] : (int) $topic['user_id'],
+        ]);
+    }
+
+    /** 评论管理 */
+    public function comments()
+    {
+        $page  = max(1, (int) $this->request->param('page', 1));
+        $per   = 20;
+        $clean = (int) $this->request->param('clean', 0) ? 1 : 0;
+
+        $spamIds = Db::name('users')->whereLike('email', '%@explorersnotes.com')->column('id');
+        $spamIds = array_map('intval', $spamIds ?: []);
+
+        $build = function () use ($clean, $spamIds) {
+            $q = Db::name('comments')->alias('c')
+                ->leftJoin('users u', 'u.id = c.user_id')
+                ->leftJoin('articles a', 'a.id = c.article_id');
+            if ($clean && $spamIds) {
+                $q->whereNotIn('c.user_id', $spamIds);
+            }
+            return $q;
+        };
+
+        $total = $build()->count();
+        $list  = $build()
+            ->field('c.*,u.nickname,a.title as article_title')
+            ->order('c.id desc')->page($page, $per)->select()->toArray();
+
+        $spamCount = $spamIds ? Db::name('comments')->whereIn('user_id', $spamIds)->count() : 0;
+
+        return view('admin/comments', [
+            'list'      => $list,
+            'pager'     => pager($page, $total, $per, '/admin/comments' . ($clean ? '?clean=1' : '')),
+            'clean'     => $clean,
+            'spamCount' => $spamCount,
+            'menu'      => 'comments',
+        ]);
+    }
+
+    public function commentDelete()
+    {
+        $id = (int) $this->request->post('id');
+        $row = Db::name('comments')->where('id', $id)->find();
+        if ($row) {
+            Db::name('comments')->where('id', $id)->delete();
+            Db::name('articles')->where('id', $row['article_id'])->where('comments', '>', 0)->dec('comments')->update();
+        }
+
+        return redirect(back_url())->with('success', '已删除');
+    }
+
+    /** 用户管理 */
+    public function users()
+    {
+        $page = max(1, (int) $this->request->param('page', 1));
+        $per  = 20;
+        $kw   = trim((string) $this->request->param('kw', ''));
+        $roleId = (int) $this->request->param('role_id', 0);
+        $status = $this->request->param('status', '');
+        $status = ($status === '0' || $status === '1') ? (int) $status : null;
+
+        $build = function () use ($kw, $roleId, $status) {
+            $q = Db::name('users');
+            if ($kw !== '') {
+                $q->where(function ($w) use ($kw) {
+                    $w->whereLike('nickname', '%' . $kw . '%')
+                      ->whereOr('username', 'like', '%' . $kw . '%')
+                      ->whereOr('email', 'like', '%' . $kw . '%');
+                });
+            }
+            if ($roleId > 0) {
+                $q->where('role_id', $roleId);
+            }
+            if ($status !== null) {
+                $q->where('status', $status);
+            }
+            return $q;
+        };
+
+        $total = $build()->count();
+        $list  = $build()->order('id desc')->page($page, $per)->select()->toArray();
+
+        $roleMap = [];
+        $roles = Db::name('roles')->order('sort asc,id asc')->select()->toArray();
+        foreach ($roles as $r) {
+            $roleMap[$r['id']] = $r['name'];
+        }
+        foreach ($list as &$u) {
+            $u['role_name'] = $roleMap[$u['role_id']] ?? ($u['role'] === 'admin' ? '管理员' : '普通用户');
+            // 内容统计：博客（文章）/ 评论 / 帖子（主题）/ 回帖
+            $u['n_articles'] = (int) Db::name('articles')->where('user_id', $u['id'])->count();
+            $u['n_comments'] = (int) Db::name('comments')->where('user_id', $u['id'])->count();
+            $u['n_topics']   = (int) Db::name('topics')->where('user_id', $u['id'])->count();
+            $u['n_replies']  = (int) Db::name('replies')->where('user_id', $u['id'])->count();
+        }
+        unset($u);
+
+        $qs = http_build_query(array_filter(['kw' => $kw, 'role_id' => $roleId ?: '', 'status' => $status === null ? '' : $status], function ($v) {
+            return $v !== '' && $v !== null;
+        }));
+
+        return view('admin/users', [
+            'list'    => $list,
+            'roles'   => $roles,
+            'kw'      => $kw,
+            'roleId'  => $roleId,
+            'status'  => $status,
+            'total'   => $total,
+            'pager'   => pager($page, $total, $per, '/admin/users' . ($qs ? '?' . $qs : '')),
+            'menu'    => 'users',
+        ]);
+    }
+
+    /** 资料审核：用户提交的昵称 / 头像修改 */
+    public function audits()
+    {
+        $page  = max(1, (int) $this->request->param('page', 1));
+        $per   = 20;
+        $total = (int) Db::name('users')->where('pending_at', '<>', '')->count();
+        $list  = Db::name('users')->where('pending_at', '<>', '')
+            ->field('id,username,nickname,avatar,email,pending_nickname,pending_avatar,pending_at')
+            ->order('pending_at desc,id desc')->page($page, $per)->select()->toArray();
+
+        return view('admin/audits', [
+            'list'  => $list,
+            'total' => $total,
+            'pager' => pager($page, $total, $per, '/admin/audits'),
+            'menu'  => 'audits',
+        ]);
+    }
+
+    /** 通过 / 驳回资料审核 */
+    public function auditHandle()
+    {
+        $id   = (int) $this->request->post('id');
+        $act  = (string) $this->request->post('act', 'pass');
+        $note = trim((string) $this->request->post('note', ''));
+
+        $u = Db::name('users')->where('id', $id)->find();
+        if (!$u || (string) $u['pending_at'] === '') {
+            return redirect(back_url())->with('error', '该用户没有待审核的资料');
+        }
+
+        $newNick = (string) ($u['pending_nickname'] ?: $u['nickname']);
+        $newAv   = (string) ($u['pending_avatar'] ?: $u['avatar']);
+
+        if ($act === 'pass') {
+            if ($newNick !== (string) $u['nickname']) {
+                $dup = Db::name('users')->where('id', '<>', $id)->where('nickname', $newNick)->find();
+                if ($dup) {
+                    return redirect(back_url())->with('error', '昵称「' . $newNick . '」已被其他人使用，请驳回后让用户换一个');
+                }
+                if (Db::name('users')->where('id', '<>', $id)->where('username', $newNick)->find()) {
+                    return redirect(back_url())->with('error', '昵称「' . $newNick . '」与已有用户名重复，请驳回后让用户换一个');
+                }
+            }
+            Db::name('users')->where('id', $id)->update([
+                'nickname'         => $newNick,
+                'avatar'           => $newAv,
+                'pending_nickname' => '',
+                'pending_avatar'   => '',
+                'pending_at'       => '',
+            ]);
+            notification_add($id, 0, 'audit', [
+                'url'     => '/user',
+                'excerpt' => '昵称 / 头像修改已通过审核，已更新为最新资料。' . ($note !== '' ? '管理员备注：' . $note : ''),
+            ]);
+            return redirect(back_url())->with('success', '已通过，用户资料已更新为「' . $newNick . '」');
+        }
+
+        Db::name('users')->where('id', $id)->update([
+            'pending_nickname' => '',
+            'pending_avatar'   => '',
+            'pending_at'       => '',
+        ]);
+        notification_add($id, 0, 'audit', [
+            'url'     => '/user',
+            'excerpt' => '昵称 / 头像修改未通过审核。' . ($note !== '' ? '原因：' . $note : '可以修改后重新提交。'),
+        ]);
+        return redirect(back_url())->with('success', '已驳回');
+    }
+
+    public function userSave()
+    {
+        $me   = current_user();
+        $id   = (int) $this->request->post('id');
+        $user = Db::name('users')->where('id', $id)->find();
+        if (!$user) {
+            return redirect(back_url())->with('error', '用户不存在');
+        }
+        if ($id === (int) $me['id'] && (int) $this->request->post('status') === 0) {
+            return redirect(back_url())->with('error', '不能禁用当前登录账号');
+        }
+
+        $role   = (string) $this->request->post('role', 'user');
+        $status = (int) $this->request->post('status', 1);
+        $pwd    = (string) $this->request->post('password');
+        $roleId = (int) $this->request->post('role_id', 0);
+
+        $data = [
+            'role'    => $role === 'admin' ? 'admin' : 'user',
+            'role_id' => $roleId > 0 ? $roleId : 3,
+            'status'  => $status ? 1 : 0,
+        ];
+
+        // 昵称 / 用户名 / 邮箱：允许后台直接改，需保持唯一
+        $nickname = trim((string) $this->request->post('nickname', ''));
+        if ($nickname !== '') {
+            if (mb_strlen($nickname) > 20) {
+                return redirect(back_url())->with('error', '昵称不超过 20 字');
+            }
+            if (Db::name('users')->where('nickname', $nickname)->where('id', '<>', $id)->find()) {
+                return redirect(back_url())->with('error', '昵称「' . $nickname . '」已被其他用户使用');
+            }
+            if (Db::name('users')->where('username', $nickname)->where('id', '<>', $id)->find()) {
+                return redirect(back_url())->with('error', '昵称不能与已有用户名重复');
+            }
+            $data['nickname'] = $nickname;
+        }
+
+        $username = trim((string) $this->request->post('username', ''));
+        if ($username !== '' && can('user.edit_account')) {
+            if (!preg_match('/^[A-Za-z0-9_.-]{2,20}$/', $username)) {
+                return redirect(back_url())->with('error', '用户名只能用字母、数字、下划线、点或短横，2-20 位');
+            }
+            if (Db::name('users')->where('username', $username)->where('id', '<>', $id)->find()) {
+                return redirect(back_url())->with('error', '用户名「' . $username . '」已被占用');
+            }
+            if (Db::name('users')->where('nickname', $username)->where('id', '<>', $id)->find()) {
+                return redirect(back_url())->with('error', '用户名不能与已有昵称重复');
+            }
+            $data['username'] = $username;
+        }
+
+        $email = trim((string) $this->request->post('email', ''));
+        if ($email !== '' && can('user.edit_account')) {
+            if (!filter_var($email, FILTER_VALIDATE_EMAIL)) {
+                return redirect(back_url())->with('error', '邮箱格式不正确');
+            }
+            if (Db::name('users')->where('email', $email)->where('id', '<>', $id)->find()) {
+                return redirect(back_url())->with('error', '邮箱「' . $email . '」已被其他账号使用');
+            }
+            $data['email'] = $email;
+        }
+        if ($roleId > 0) {
+            $data['role'] = $roleId === 1 ? 'admin' : 'user';
+        }
+        if ($pwd !== '') {
+            if (strlen($pwd) < 6) {
+                return redirect(back_url())->with('error', '密码至少 6 位');
+            }
+            $data['password'] = password_hash($pwd, PASSWORD_DEFAULT);
+        }
+
+        Db::name('users')->where('id', $id)->update($data);
+
+        return redirect('/admin/users')->with('success', '已更新');
+    }
+
+    /** 站点设置 */
+    public function settings()
+    {
+        $settings = Db::name('settings')->select()->toArray();
+        $map = [];
+        foreach ($settings as $s) {
+            $map[$s['name']] = $s['value'];
+        }
+
+        return view('admin/settings', [
+            'settings' => $map,
+            'runtime'  => [
+                'think'  => \think\facade\App::version(),
+                'php'    => PHP_VERSION,
+                'driver' => config('database.default'),
+                'tz'     => config('app.default_timezone'),
+            ],
+            'menu'     => 'settings',
+        ]);
+    }
+
+    public function settingsSave()
+    {
+        $fields = ['site_name', 'site_slogan', 'forum_name', 'site_notice', 'site_icp',
+                   'notice_modal_body',
+                   'list_mode_blog', 'list_mode_forum', 'forum_sort_style', 'reply_depth_max'];
+        foreach ($fields as $f) {
+            $value = trim((string) $this->request->post($f, ''));
+            $exists = Db::name('settings')->where('name', $f)->find();
+            if ($exists) {
+                Db::name('settings')->where('name', $f)->update(['value' => $value]);
+            } else {
+                Db::name('settings')->insert(['name' => $f, 'value' => $value]);
+            }
+        }
+
+        // 首页顶部公告：开关 + 重新显示频率
+        $noticeEnable   = $this->request->post('notice_modal_enable') ? '1' : '0';
+        $freq           = (string) $this->request->post('notice_modal_freq', 'day');
+        $freq           = in_array($freq, ['day', 'month', 'year', 'once'], true) ? $freq : 'day';
+        foreach (['notice_modal_enable' => $noticeEnable, 'notice_modal_freq' => $freq] as $f => $value) {
+            $exists = Db::name('settings')->where('name', $f)->find();
+            if ($exists) {
+                Db::name('settings')->where('name', $f)->update(['value' => $value]);
+            } else {
+                Db::name('settings')->insert(['name' => $f, 'value' => $value]);
+            }
+        }
+
+        // 邮件服务
+        $mailEnable = $this->request->post('mail_enable') ? '1' : '0';
+        $mailPort   = max(1, min(65535, (int) $this->request->post('mail_port', 465)));
+        $mailSecure = (string) $this->request->post('mail_secure', 'ssl');
+        $mailSecure = in_array($mailSecure, ['ssl', 'tls', 'none'], true) ? $mailSecure : 'ssl';
+        $mailPass   = (string) $this->request->post('mail_pass', '');
+        $mailFields = [
+            'mail_enable'    => $mailEnable,
+            'mail_host'      => trim((string) $this->request->post('mail_host', '')),
+            'mail_port'      => (string) $mailPort,
+            'mail_secure'    => $mailSecure,
+            'mail_user'      => trim((string) $this->request->post('mail_user', '')),
+            'mail_from'      => trim((string) $this->request->post('mail_from', '')),
+            'mail_from_name' => trim((string) $this->request->post('mail_from_name', '')),
+        ];
+        // 密码留空表示不修改
+        if ($mailPass !== '') {
+            $mailFields['mail_pass'] = $mailPass;
+        }
+        foreach ($mailFields as $f => $value) {
+            $exists = Db::name('settings')->where('name', $f)->find();
+            if ($exists) {
+                Db::name('settings')->where('name', $f)->update(['value' => $value]);
+            } else {
+                Db::name('settings')->insert(['name' => $f, 'value' => $value]);
+            }
+        }
+
+        // 登录失败次数限制
+        $enable  = $this->request->post('login_limit_enable') ? '1' : '0';
+        $times   = max(1, min(50, (int) $this->request->post('login_limit_times', 5)));
+        $minutes = max(1, min(1440, (int) $this->request->post('login_limit_minutes', 5)));
+        foreach (['login_limit_enable' => $enable, 'login_limit_times' => (string) $times, 'login_limit_minutes' => (string) $minutes] as $f => $value) {
+            $exists = Db::name('settings')->where('name', $f)->find();
+            if ($exists) {
+                Db::name('settings')->where('name', $f)->update(['value' => $value]);
+            } else {
+                Db::name('settings')->insert(['name' => $f, 'value' => $value]);
+            }
+        }
+
+        return redirect('/admin/settings')->with('success', '设置已保存');
+    }
+
+    /** 邮件设置（系统 → 邮件设置：只放 SMTP 与找回密码有效期） */
+    public function mail()
+    {
+        $rows = Db::name('settings')->select()->toArray();
+        $map = [];
+        foreach ($rows as $s) {
+            $map[$s['name']] = $s['value'];
+        }
+
+        // 补齐默认键，避免视图首次进入时报未定义
+        $defaults = [
+            'mail_enable' => '0', 'mail_host' => '', 'mail_port' => '465',
+            'mail_secure' => 'ssl', 'mail_user' => '', 'mail_pass' => '',
+            'mail_from' => '', 'mail_from_name' => '', 'mail_reset_ttl' => '30',
+        ];
+        foreach ($defaults as $k => $v) {
+            $map[$k] = $map[$k] ?? $v;
+        }
+
+        return view('admin/mail', [
+            'settings' => $map,
+            'mailOn'   => mail_enabled(),
+            'menu'     => 'mail',
+        ]);
+    }
+
+    /** 邮件发送（系统 → 邮件发送：选模板 + 预览 + 批量发） */
+    public function mailSend()
+    {
+        $base = Db::name('users')->where('status', 1)->where('email', '<>', '');
+        $stats = [
+            'all'        => (int) (clone $base)->count(),
+            'verified'   => (int) (clone $base)->where('email_verified', 1)->count(),
+            'unverified' => (int) (clone $base)->where('email_verified', 0)->count(),
+        ];
+
+        $roles = [];
+        try {
+            $roles = Db::name('roles')->field('id,name')->order('id asc')->select()->toArray();
+        } catch (\Throwable $e) {
+            $roles = [];
+        }
+
+        $templates = mail_templates();
+        $curId = (int) $this->request->param('tpl', $templates[0]['id'] ?? 0);
+        $cur = mail_template($curId) ?: ($templates[0] ?? null);
+
+        $sceneKeys = array_keys(mail_scenes());
+        $sceneVars = [];
+        foreach ($sceneKeys as $k) {
+            $sceneVars[$k] = mail_scene_vars($k);
+        }
+
+        return view('admin/mail_send', [
+            'templates' => $templates,
+            'cur'       => $cur,
+            'scenes'    => mail_scenes(),
+            'stats'     => $stats,
+            'roles'     => $roles,
+            'preview'   => $cur ? $this->mailPreviewHtml($cur) : '',
+            'mailOn'    => mail_enabled(),
+            'tplJson'   => json_encode([
+                'templates' => $templates,
+                'scenes'    => mail_scenes(),
+                'sceneVars' => $sceneVars,
+                'preview'   => $cur ? $this->mailPreviewHtml($cur) : '',
+            ], JSON_UNESCAPED_UNICODE | JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT),
+            'ttlDefault' => (int) setting('mail_reset_ttl', '30'),
+            'menu'      => 'mail_send',
+        ]);
+    }
+
+    /** 渲染一封示例邮件（预览用） */
+    private function mailPreviewHtml(array $t): string
+    {
+        $u = current_user() ?: ['username' => 'demo', 'nickname' => '示例用户', 'email' => 'demo@example.com'];
+        $scene = (string) ($t['scene'] ?? 'notice');
+        $demo = '0123456789abcdef0123456789abcdef01234567';
+        $link = match ($scene) {
+            'reset'    => site_base() . '/reset/' . $demo,
+            'activate' => site_base() . '/verify/' . $demo,
+            'login'    => site_base() . '/user',
+            default    => site_base() . '/bbs',
+        };
+        $site = (string) setting('site_name', '探索者笔记');
+        $vars = [
+            'site'     => $site,
+            'nickname' => (string) (($u['nickname'] ?? '') ?: ($u['username'] ?? '示例用户')),
+            'username' => (string) ($u['username'] ?? 'demo'),
+            'email'    => (string) ($u['email'] ?? 'demo@example.com'),
+            'link'     => $link,
+            'expires'  => date('Y-m-d H:i', time() + max(5, (int) ($t['ttl'] ?? 30)) * 60),
+            'date'     => date('Y-m-d H:i:s'),
+            'title'    => (string) ($t['name'] ?? ''),
+            'actor'    => '林晚星',
+            'excerpt'  => '这是一段示例内容，真实发送时会替换成对方回复的原文摘要，最多显示两行左右。',
+            'ip'       => '203.0.113.42',
+            'device'   => 'Windows · Chrome',
+            'location' => '广东 · 珠海',
+        ];
+        return mail_compose($t, $vars, ['link' => $link])['html'];
+    }
+
+    /** 预览接口：返回整封邮件的 HTML */
+    public function mailPreview()
+    {
+        $t = mail_template((int) $this->request->post('id', 0));
+        if (!$t) {
+            return json(['code' => 1, 'msg' => '模板不存在']);
+        }
+        return json(['code' => 0, 'html' => $this->mailPreviewHtml($t)]);
+    }
+
+    /** 新建 / 编辑模板（弹窗提交） */
+    public function mailTplSave()
+    {
+        mail_template_seed();
+        $id      = (int) $this->request->post('id', 0);
+        $name    = trim((string) $this->request->post('name', ''));
+        $scene   = (string) $this->request->post('scene', 'notice');
+        $subject = trim((string) $this->request->post('subject', ''));
+        $body    = (string) $this->request->post('body', '');
+        $ttl     = max(5, min(1440, (int) $this->request->post('ttl', 30)));
+        $btnText = trim((string) $this->request->post('btn_text', ''));
+
+        if ($name === '') {
+            return json(['code' => 1, 'msg' => '请填写模板名称']);
+        }
+        if (!isset(mail_scenes()[$scene])) {
+            $scene = 'notice';
+        }
+        if (trim($subject) === '') {
+            return json(['code' => 1, 'msg' => '请填写邮件主题']);
+        }
+        if (trim(strip_tags($body)) === '' && trim($body) === '') {
+            return json(['code' => 1, 'msg' => '请填写邮件正文']);
+        }
+
+        $now = date('Y-m-d H:i:s');
+        // 富文本编辑器保存的是 HTML 片段
+        $format = str_contains($body, '<') ? 'html' : 'text';
+        $data = [
+            'name' => $name, 'scene' => $scene, 'subject' => $subject,
+            'body' => $body, 'format' => $format, 'btn_text' => mb_substr($btnText, 0, 50),
+            'ttl' => $ttl, 'updated_at' => $now,
+        ];
+        if ($id > 0) {
+            Db::name('mail_templates')->where('id', $id)->update($data);
+        } else {
+            $data['created_at'] = $now;
+            $id = (int) Db::name('mail_templates')->insertGetId($data);
+        }
+
+        return json(['code' => 0, 'msg' => '模板已保存', 'id' => $id]);
+    }
+
+    /** 删除模板 */
+    public function mailTplDelete()
+    {
+        $id = (int) $this->request->post('id', 0);
+        if ($id <= 0) {
+            return json(['code' => 1, 'msg' => '参数不正确']);
+        }
+        if (count(mail_templates()) <= 1) {
+            return json(['code' => 1, 'msg' => '至少保留一个模板']);
+        }
+        Db::name('mail_templates')->where('id', $id)->delete();
+        return json(['code' => 0, 'msg' => '已删除']);
+    }
+
+    /** 保存 SMTP 配置 */
+    public function mailSave()
+    {
+        $pass = (string) $this->request->post('mail_pass', '');
+        $secure = (string) $this->request->post('mail_secure', 'ssl');
+        $map = [
+            'mail_enable'    => $this->request->post('mail_enable') ? '1' : '0',
+            'mail_host'      => trim((string) $this->request->post('mail_host', '')),
+            'mail_port'      => (string) max(1, min(65535, (int) $this->request->post('mail_port', 465))),
+            'mail_secure'    => in_array($secure, ['ssl', 'tls', 'none'], true) ? $secure : 'ssl',
+            'mail_user'      => trim((string) $this->request->post('mail_user', '')),
+            'mail_from'      => trim((string) $this->request->post('mail_from', '')),
+            'mail_from_name' => trim((string) $this->request->post('mail_from_name', '')),
+            'mail_reset_ttl' => (string) max(5, min(1440, (int) $this->request->post('mail_reset_ttl', 30))),
+        ];
+        if ($pass !== '') {
+            $map['mail_pass'] = $pass;
+        }
+        $this->saveSettings($map);
+
+        return redirect('/admin/mail')->with('success', '邮件配置已保存');
+    }
+
+    /** 批量发信（前端分批发，一次一批） */
+    public function mailBatch()
+    {
+        if (!mail_enabled()) {
+            return json(['code' => 1, 'msg' => '邮件功能未开启，或 SMTP 配置不完整']);
+        }
+
+        $tpl = mail_template((int) $this->request->post('template_id', 0));
+        if (!$tpl) {
+            return json(['code' => 1, 'msg' => '请先选择邮件模板']);
+        }
+        $scene = (string) ($tpl['scene'] ?? 'notice');
+        if (!isset(mail_scenes()[$scene])) {
+            $scene = 'notice';
+        }
+
+        $offset   = max(0, (int) $this->request->post('offset', 0));
+        $limit    = max(1, min(30, (int) $this->request->post('limit', 10)));
+        $roleId   = (int) $this->request->post('role_id', 0);
+        $verified = (string) $this->request->post('verified', 'all');
+        $ttl      = max(5, min(1440, (int) $this->request->post('ttl', (int) ($tpl['ttl'] ?? 30))));
+        $siteName = (string) setting('site_name', '探索者笔记');
+
+        $build = function () use ($roleId, $verified) {
+            $q = Db::name('users')->where('status', 1)->where('email', '<>', '');
+            if ($roleId > 0) {
+                $q->where('role_id', $roleId);
+            }
+            if ($verified === 'verified') {
+                $q->where('email_verified', 1);
+            } elseif ($verified === 'unverified') {
+                $q->where('email_verified', 0);
+            }
+            return $q;
+        };
+
+        $total = (int) $build()->count();
+        $users = $build()->field('id,username,nickname,email,email_verified,verify_token')
+            ->order('id asc')->limit($offset, $limit)->select()->toArray();
+
+        $sent = 0;
+        $failed = 0;
+        $errors = [];
+
+        foreach ($users as $u) {
+            $nick = (string) ($u['nickname'] ?: $u['username']);
+            $link = '';
+            $expiresText = '';
+
+            if ($scene === 'reset') {
+                [$token, $exp] = issue_reset_token((int) $u['id'], $ttl);
+                $link = reset_link($token);
+                $expiresText = date('Y-m-d H:i', strtotime($exp));
+            } elseif ($scene === 'activate') {
+                $token = (string) ($u['verify_token'] ?? '');
+                if ($token === '') {
+                    $token = bin2hex(random_bytes(20));
+                    Db::name('users')->where('id', $u['id'])->update([
+                        'verify_token'   => $token,
+                        'verify_sent_at' => date('Y-m-d H:i:s'),
+                    ]);
+                }
+                $link = site_base() . '/verify/' . $token;
+                $expiresText = '长期有效，点击即完成激活';
+            }
+
+            $vars = [
+                'site'     => $siteName,
+                'nickname' => $nick,
+                'username' => (string) $u['username'],
+                'email'    => (string) $u['email'],
+                'link'     => $link,
+                'expires'  => $expiresText,
+                'date'     => date('Y-m-d H:i:s'),
+                'title'    => (string) ($tpl['name'] ?? ''),
+                'actor'    => $siteName,
+                'excerpt'  => '',
+            ];
+
+            $mail = mail_compose($tpl, $vars, ['link' => $link]);
+
+            if (send_mail((string) $u['email'], $mail['subject'], $mail['html'])) {
+                $sent++;
+            } else {
+                $failed++;
+                if (count($errors) < 6) {
+                    $errors[] = (string) $u['email'];
+                }
+            }
+        }
+
+        $done = $offset + count($users);
+
+        return json([
+            'code'   => 0,
+            'total'  => $total,
+            'done'   => $done,
+            'sent'   => $sent,
+            'failed' => $failed,
+            'errors' => $errors,
+            'end'    => $done >= $total || count($users) === 0,
+        ]);
+    }
+
+    /** 保存一组 settings（写入或更新） */
+    private function saveSettings(array $map): void
+    {
+        foreach ($map as $name => $value) {
+            $exists = Db::name('settings')->where('name', $name)->find();
+            if ($exists) {
+                Db::name('settings')->where('name', $name)->update(['value' => $value]);
+            } else {
+                Db::name('settings')->insert(['name' => $name, 'value' => $value]);
+            }
+        }
+    }
+
+    /** 发送测试邮件 */
+    public function mailTest()
+    {
+        $to = trim((string) $this->request->post('to', ''));
+        [$ok, $msg] = mail_test($to);
+        return json(['code' => $ok ? 0 : 1, 'msg' => $msg]);
+    }
+
+    /** 小工具（WordPress 风格拖拽布局：侧栏 / 页脚） */
+    public function widgets()
+    {
+        $types = widget_types();
+        $rows  = Db::name('widgets')->order('area asc,sort asc,id asc')->select()->toArray();
+        $areas = [];
+        foreach ($rows as $r) {
+            $r['config']     = json_decode((string) $r['config'], true) ?: [];
+            $r['type_label'] = $types[$r['type']] ?? $r['type'];
+            $r['limit']      = isset($r['config']['limit']) ? (int) $r['config']['limit'] : 6;
+            if ($r['limit'] < 1) {
+                $r['limit'] = 6;
+            }
+            $r['text']       = isset($r['config']['text']) ? (string) $r['config']['text'] : '';
+            $r['has_title']  = trim((string) $r['title']) !== '';
+            $r['hide_mobile'] = !empty($r['config']['hide_mobile']);
+            $fields = widget_fields($r['type']);
+            foreach ($fields as $fkey => $f) {
+                $f['value'] = widget_cfg($r['config'], $f);
+                if (!isset($f['min']))  { $f['min']  = 1; }
+                if (!isset($f['max']))  { $f['max']  = 60; }
+                if (!isset($f['rows'])) { $f['rows'] = 4; }
+                if (!isset($f['hint'])) { $f['hint'] = ''; }
+                $fields[$fkey] = $f;
+            }
+            $r['fields'] = $fields;
+            $r['summary'] = $this->widgetSummary($r['type'], $r['config']);
+            $areas[$r['area']][] = $r;
+        }
+
+        $areaMeta = [
+            'sidebar'        => ['name' => '首页 - 侧栏',    'preview' => '/'],
+            'single-sidebar' => ['name' => '文章页 - 侧栏',  'preview' => '/'],
+            'author-sidebar' => ['name' => '作者页 - 侧栏',  'preview' => '/'],
+            'search-sidebar' => ['name' => '搜索页 - 侧栏',  'preview' => '/search?q=a'],
+            'forum-sidebar'  => ['name' => '论坛 - 左侧栏',  'preview' => '/bbs'],
+        ];
+
+        // 预览地址：用真实页面看效果
+        $aid = (int) Db::name('articles')->where('status', 1)->order('id desc')->value('id');
+        if ($aid) {
+            $areaMeta['single-sidebar']['preview'] = '/archives/' . $aid;
+        }
+        $uname = (string) Db::name('articles')->alias('a')
+            ->join('users u', 'u.id = a.user_id')
+            ->where('u.username', '<>', '')->order('a.id desc')->value('u.username');
+        if ($uname !== '') {
+            $areaMeta['author-sidebar']['preview'] = '/archives/author/' . $uname;
+        }
+
+        $curArea = (string) $this->request->param('area', '');
+        if ($curArea !== '' && !isset($areaMeta[$curArea])) {
+            $curArea = '';
+        }
+
+        $sections = [];
+        foreach ($areaMeta as $key => $meta) {
+            $items = $areas[$key] ?? [];
+            $sections[] = [
+                'key'     => $key,
+                'name'    => $meta['name'],
+                'preview' => $meta['preview'],
+                'count'   => count($items),
+                'items'   => $items,
+            ];
+        }
+
+        // 位置下拉：选中某个位置时只显示这一个区域
+        $shown      = $sections;
+        $previewUrl = '/';
+        if ($curArea !== '') {
+            foreach ($sections as $s) {
+                if ($s['key'] === $curArea) {
+                    $shown      = [$s];
+                    $previewUrl = $s['preview'];
+                }
+            }
+        } else {
+            $previewUrl = $areaMeta['sidebar']['preview'];
+        }
+
+        return view('admin/widgets', [
+            'areas'      => $areas,
+            'sections'   => $shown,
+            'allAreas'   => $sections,
+            'curArea'    => $curArea,
+            'previewUrl' => $previewUrl,
+            'types'      => $types,
+            'areaMeta'   => $areaMeta,
+            'menu'       => 'widgets',
+        ]);
+    }
+
+    /** 列表行里显示的配置摘要 */
+    private function widgetSummary(string $type, array $cfg): string
+    {
+        $limit = max(1, (int) ($cfg['limit'] ?? 6));
+
+        switch ($type) {
+            case 'search':
+                return ($cfg['target'] ?? 'post') === 'forum' ? '搜索论坛主题' : '搜索站内文章';
+
+            case 'hot':
+                $order = ['views' => '阅读量最多', 'comments' => '评论最多', 'id' => '发布时间最新'][$cfg['orderby'] ?? 'views'] ?? '阅读量最多';
+                $cats  = widget_cat_options();
+                $cat   = $cats[(string) ($cfg['category_id'] ?? '0')] ?? '全部分类';
+                return $limit . ' 条 · ' . $order . ' · ' . $cat;
+
+            case 'latest':
+                $cats = widget_cat_options();
+                $cat  = $cats[(string) ($cfg['category_id'] ?? '0')] ?? '全部分类';
+                return $limit . ' 条 · ' . $cat;
+
+            case 'comments':
+                return $limit . ' 条 · ' . ((int) ($cfg['show_article'] ?? 1) === 1 ? '带文章名' : '仅评论');
+
+            case 'category':
+                return '最多 ' . $limit . ' 个分类' . ((int) ($cfg['only_active'] ?? 0) === 1 ? ' · 仅非空' : '');
+
+            case 'tags':
+                $order = ['id' => '创建顺序', 'count' => '使用最多', 'rand' => '随机'][$cfg['orderby'] ?? 'id'] ?? '创建顺序';
+                return $limit . ' 个 · ' . $order;
+
+            case 'forum':
+                $boards = widget_board_options();
+                $board  = $boards[(string) ($cfg['board_id'] ?? '0')] ?? '全部版块';
+                return $limit . ' 条 · ' . $board;
+
+            case 'links':
+                $lines = array_filter(array_map('trim', preg_split('/\r\n|\r|\n/', (string) ($cfg['text'] ?? ''))));
+                return count($lines) . ' 个链接';
+
+            case 'text':
+            default:
+                $txt = trim(preg_replace('/\s+/u', ' ', (string) ($cfg['text'] ?? '')));
+                return $txt === '' ? '空内容' : mb_substr($txt, 0, 24) . (mb_strlen($txt) > 24 ? '…' : '');
+        }
+    }
+
+    public function widgetSave()
+    {
+        $id         = (int) $this->request->post('id');
+        $widgetType = (string) $this->request->post('type', 'text');
+        if (!isset(widget_types()[$widgetType])) {
+            return redirect(back_url())->with('error', '未知的小工具类型');
+        }
+
+        $cfg = [];
+        $post = (array) $this->request->post('config', []);
+        $cfg['hide_mobile'] = isset($post['hide_mobile']) ? 1 : 0;
+        foreach (widget_fields($widgetType) as $f) {
+            $k     = $f['key'];
+            $ftype = $f['type'];
+            if ($ftype === 'checkbox') {
+                $cfg[$k] = isset($post[$k]) ? 1 : 0;
+                continue;
+            }
+            $val = isset($post[$k]) ? (string) $post[$k] : (string) ($f['default'] ?? '');
+            if ($ftype === 'number') {
+                $val = (int) $val;
+                $val = max((int) ($f['min'] ?? 1), min((int) ($f['max'] ?? 50), $val));
+            } elseif ($ftype === 'text') {
+                $val = mb_substr(trim($val), 0, (int) ($f['max'] ?? 60));
+            } elseif ($ftype === 'textarea') {
+                $val = mb_substr(trim($val), 0, 2000);
+            } elseif ($ftype === 'select') {
+                $opts = array_map('strval', array_keys((array) ($f['options'] ?? [])));
+                if (!in_array($val, $opts, true)) {
+                    $val = (string) ($f['default'] ?? '');
+                }
+            }
+            $cfg[$k] = $val;
+        }
+
+        $data = [
+            'area'   => $this->request->post('area') === 'footer' ? 'footer' : 'sidebar',
+            'type'   => $widgetType,
+            'title'  => trim((string) $this->request->post('title', '')),
+            'config' => json_encode($cfg, JSON_UNESCAPED_UNICODE),
+            'status' => (int) $this->request->post('status', 1) ? 1 : 0,
+        ];
+
+        if ($id > 0) {
+            Db::name('widgets')->where('id', $id)->update($data);
+        } else {
+            $data['created_at'] = date('Y-m-d H:i:s');
+            Db::name('widgets')->insert($data);
+        }
+
+        return redirect('/admin/widgets')->with('success', '小工具已保存');
+    }
+
+    public function widgetToggle()
+    {
+        $id  = (int) $this->request->post('id');
+        $row = Db::name('widgets')->where('id', $id)->find();
+        if ($row) {
+            Db::name('widgets')->where('id', $id)->update(['status' => $row['status'] ? 0 : 1]);
+        }
+
+        return redirect('/admin/widgets')->with('success', '状态已切换');
+    }
+
+    public function widgetDelete()
+    {
+        Db::name('widgets')->where('id', (int) $this->request->post('id'))->delete();
+
+        return redirect('/admin/widgets')->with('success', '已删除');
+    }
+
+    /** 拖拽新增：把左侧的小工具拖进某个区域 */
+    public function widgetAdd()
+    {
+        $area = (string) $this->request->post('area', 'sidebar');
+        $area = in_array($area, ['sidebar', 'single-sidebar', 'author-sidebar', 'search-sidebar', 'forum-sidebar', 'footer'], true) ? $area : 'sidebar';
+        $type = (string) $this->request->post('type');
+        $types = widget_types();
+        if (!isset($types[$type])) {
+            return json(['code' => 1, 'msg' => '未知的小工具类型']);
+        }
+
+        $max = (int) Db::name('widgets')->where('area', $area)->max('sort');
+        $cfg = [];
+        $cfg['hide_mobile'] = 0;
+        foreach (widget_fields($type) as $f) {
+            $cfg[$f['key']] = $f['default'] ?? '';
+        }
+        $id  = Db::name('widgets')->insertGetId([
+            'area'       => $area,
+            'type'       => $type,
+            'title'      => $types[$type],
+            'config'     => json_encode($cfg, JSON_UNESCAPED_UNICODE),
+            'sort'       => $max + 1,
+            'status'     => 1,
+            'created_at' => date('Y-m-d H:i:s'),
+        ]);
+
+        return json(['code' => 0, 'id' => $id]);
+    }
+
+    /** 拖拽排序 / 跨区域移动：提交各区域的小工具 id 顺序 */
+    public function widgetMove()
+    {
+        $areas = (array) $this->request->post('areas', []);
+        foreach (['sidebar', 'single-sidebar', 'author-sidebar', 'search-sidebar', 'forum-sidebar', 'footer'] as $area) {
+            $list = (string) ($areas[$area] ?? '');
+            $ids  = array_filter(array_map('intval', explode(',', $list)));
+            $i    = 0;
+            foreach ($ids as $id) {
+                $i++;
+                Db::name('widgets')->where('id', $id)->update(['area' => $area, 'sort' => $i]);
+            }
+        }
+
+        return json(['code' => 0]);
+    }
+
+    // ---------------- 角色 ----------------
+
+    /** 权限清单（分组用于后台展示） */
+    private function permCatalog(): array
+    {
+        return [
+            '后台'   => ['admin.access' => '进入管理后台'],
+            '论坛主题' => [
+                'forum.topic.pin'    => '置顶 / 取消置顶',
+                'forum.topic.lock'   => '锁定 / 解锁',
+                'forum.topic.rename' => '重命名、编辑标签',
+                'forum.topic.move'   => '移动版块',
+                'forum.topic.delete' => '删除任意主题',
+                'forum.topic.tag'    => '发帖时可自定义标签',
+            ],
+            '论坛回复' => [
+                'forum.reply.edit'   => '编辑任意回复',
+                'forum.reply.hide'   => '隐藏 / 恢复回复',
+                'forum.reply.delete' => '删除任意回复',
+            ],
+            '博客'   => [
+                'article.edit_any'   => '编辑任意文章',
+                'article.delete_any' => '删除任意文章',
+                'comment.delete'     => '删除评论',
+            ],
+            '用户'   => [
+                'user.manage'       => '管理用户',
+                'user.edit_account' => '修改用户的用户名 / 邮箱',
+            ],
+            '发布身份' => [
+                'post.as_other' => '以绑定的账号发帖 / 回帖 / 发文',
+            ],
+            '附件库' => [
+                'media.view_all' => '查看全部管理员附件库',
+            ],
+        ];
+    }
+
+    public function roles()
+    {
+        $list = Db::name('roles')->order('sort asc,id asc')->select()->toArray();
+        foreach ($list as &$r) {
+            $r['perms'] = json_decode((string) $r['perms'], true) ?: [];
+            $r['count'] = Db::name('users')->where('role_id', $r['id'])->count();
+        }
+        unset($r);
+
+        return view('admin/roles', [
+            'list'    => $list,
+            'catalog' => $this->permCatalog(),
+            'menu'    => 'roles',
+        ]);
+    }
+
+    public function roleSave()
+    {
+        $id = (int) $this->request->post('id');
+        if (!Db::name('roles')->where('id', $id)->find()) {
+            return redirect(back_url())->with('error', '角色不存在');
+        }
+        if ($id === 1) {
+            return redirect(back_url())->with('error', '管理员角色拥有全部权限，不可修改');
+        }
+
+        $name  = trim((string) $this->request->post('name', ''));
+        $perms = (array) $this->request->post('perms', []);
+        $all   = [];
+        foreach ($this->permCatalog() as $group) {
+            foreach ($group as $key => $label) {
+                $all[] = $key;
+            }
+        }
+        $perms = array_values(array_intersect($perms, $all));
+
+        Db::name('roles')->where('id', $id)->update([
+            'name'     => $name !== '' ? mb_substr($name, 0, 20) : '未命名角色',
+            'perms'    => json_encode($perms, JSON_UNESCAPED_UNICODE),
+            'is_admin' => in_array('admin.access', $perms, true) ? 1 : 0,
+        ]);
+
+        return redirect(back_url())->with('success', '角色已保存');
+    }
+
+    public function roleAdd()
+    {
+        $name = trim((string) $this->request->post('name', ''));
+        if ($name === '') {
+            return redirect(back_url())->with('error', '角色名不能为空');
+        }
+        $slug = 'role' . bin2hex(random_bytes(3));
+        Db::name('roles')->insert([
+            'name'       => mb_substr($name, 0, 20),
+            'slug'       => $slug,
+            'is_admin'   => 0,
+            'perms'      => '[]',
+            'sort'       => (int) Db::name('roles')->max('sort') + 1,
+            'created_at' => date('Y-m-d H:i:s'),
+        ]);
+
+        return redirect(back_url())->with('success', '角色已添加');
+    }
+
+    public function roleDelete()
+    {
+        $id = (int) $this->request->post('id');
+        if ($id <= 3) {
+            return redirect(back_url())->with('error', '内置角色不可删除');
+        }
+        Db::name('roles')->where('id', $id)->delete();
+        Db::name('users')->where('role_id', $id)->update(['role_id' => 3, 'role' => 'user']);
+
+        return redirect(back_url())->with('success', '角色已删除，原用户转为普通用户');
+    }
+
+    // ---------------- 发布身份（马甲绑定） ----------------
+
+    /** 可配置的主账号（具备后台权限的角色下的用户） */
+    private function identityOwners(): array
+    {
+        $roleIds = Db::name('roles')->where('is_admin', 1)->column('id');
+        if (!$roleIds) {
+            $roleIds = [1];
+        }
+
+        return Db::name('users')->whereIn('role_id', $roleIds)
+            ->field('id,nickname,username,role_id')
+            ->order('id asc')->select()->toArray();
+    }
+
+    public function identities()
+    {
+        $me     = current_user();
+        $isRoot = (int) $me['role_id'] === 1;
+        $owners = $this->identityOwners();
+
+        $ownerId = (int) $this->request->param('owner', 0);
+        if (!$isRoot) {
+            $ownerId = (int) $me['id'];
+        }
+        if (!$ownerId) {
+            $ownerId = (int) ($owners[0]['id'] ?? $me['id']);
+        }
+
+        $list = Db::name('post_identities')->alias('pi')
+            ->join('users u', 'u.id = pi.user_id')
+            ->where('pi.owner_id', $ownerId)
+            ->field('pi.id,pi.created_at,u.id as user_id,u.nickname,u.username,u.email,u.role_id')
+            ->order('pi.id asc')->select()->toArray();
+
+        $owner = Db::name('users')->where('id', $ownerId)->find();
+
+        return view('admin/identities', [
+            'owners'  => $owners,
+            'ownerId' => $ownerId,
+            'owner'   => $owner,
+            'isRoot'  => $isRoot,
+            'list'    => $list,
+            'menu'    => 'identities',
+        ]);
+    }
+
+    public function identityAdd()
+    {
+        $me     = current_user();
+        $isRoot = (int) $me['role_id'] === 1;
+
+        $ownerId = (int) $this->request->post('owner_id', 0);
+        if (!$isRoot) {
+            $ownerId = (int) $me['id'];
+        }
+        if (!$ownerId || !Db::name('users')->where('id', $ownerId)->find()) {
+            return redirect(back_url('/admin/identities'))->with('error', '主账号不存在');
+        }
+
+        $kw = trim((string) $this->request->post('account', ''));
+        if ($kw === '') {
+            return redirect(back_url('/admin/identities'))->with('error', '请输入要绑定的账号');
+        }
+        $target = Db::name('users')
+            ->where('username', $kw)->whereOr('nickname', $kw)
+            ->find();
+        if (!$target) {
+            $target = Db::name('users')->whereLike('username', $kw . '%')->find();
+        }
+        if (!$target) {
+            return redirect(back_url('/admin/identities'))->with('error', '没有找到这个账号');
+        }
+        if ((int) $target['id'] === $ownerId) {
+            return redirect(back_url('/admin/identities'))->with('error', '不能绑定主账号自己');
+        }
+        $exists = Db::name('post_identities')->where('owner_id', $ownerId)->where('user_id', $target['id'])->find();
+        if ($exists) {
+            return redirect(back_url('/admin/identities'))->with('error', '该账号已绑定');
+        }
+
+        // 必须用被绑定账号自己的登录密码验证，密码不对不绑定
+        $pwd = (string) $this->request->post('password', '');
+        if ($pwd === '') {
+            return redirect(back_url('/admin/identities'))->with('error', '请输入「' . $target['nickname'] . '」的登录密码');
+        }
+        if (!password_verify($pwd, (string) $target['password'])) {
+            return redirect(back_url('/admin/identities'))->with('error', '密码不正确，无法绑定「' . $target['nickname'] . '」');
+        }
+
+        Db::name('post_identities')->insert([
+            'owner_id'   => $ownerId,
+            'user_id'    => (int) $target['id'],
+            'created_at' => date('Y-m-d H:i:s'),
+        ]);
+
+        return redirect('/admin/identities?owner=' . $ownerId)->with('success', '已绑定「' . $target['nickname'] . '」');
+    }
+
+    public function identityDelete()
+    {
+        $me     = current_user();
+        $isRoot = (int) $me['role_id'] === 1;
+
+        $id  = (int) $this->request->post('id');
+        $row = Db::name('post_identities')->where('id', $id)->find();
+        if (!$row) {
+            return redirect(back_url('/admin/identities'))->with('error', '绑定不存在');
+        }
+        if (!$isRoot && (int) $row['owner_id'] !== (int) $me['id']) {
+            return redirect(back_url('/admin/identities'))->with('error', '只能解除自己名下的绑定');
+        }
+        Db::name('post_identities')->where('id', $id)->delete();
+
+        return redirect('/admin/identities?owner=' . $row['owner_id'])->with('success', '已解除绑定');
+    }
+
+    // ---------------- 顶部导航菜单 ----------------
+
+    /** 导航菜单管理 */
+    public function navs()
+    {
+        $list = Db::name('navs')->order('sort asc,id asc')->select()->toArray();
+
+        return view('admin/navs', [
+            'list'  => $list,
+            'icons' => ['', 'home', 'user', 'users', 'search', 'chat', 'heart', 'shield', 'compass', 'tag', 'grid', 'edit', 'login', 'settings', 'image', 'flask', 'camera', 'list', 'file', 'calendar', 'thumb', 'share'],
+            'roles' => ['all' => '所有人', 'guest' => '仅游客', 'user' => '仅登录用户', 'admin' => '仅管理员'],
+            'menu'  => 'navs',
+        ]);
+    }
+
+    public function navSave()
+    {
+        $id   = (int) $this->request->post('id');
+        $name = trim((string) $this->request->post('name'));
+        $url  = trim((string) $this->request->post('url'));
+        if ($id <= 0 || $name === '' || $url === '') {
+            return redirect(back_url())->with('error', '名称和链接不能为空');
+        }
+        if (!preg_match('#^(https?://|/)#i', $url)) {
+            $url = '/' . ltrim($url, '/');
+        }
+        $role = (string) $this->request->post('role', 'all');
+        $role = in_array($role, ['all', 'guest', 'user', 'admin'], true) ? $role : 'all';
+
+        Db::name('navs')->where('id', $id)->update([
+            'name'   => mb_substr($name, 0, 30),
+            'url'    => $url,
+            'icon'   => (string) $this->request->post('icon', ''),
+            'target' => $this->request->post('target') === '_blank' ? '_blank' : '_self',
+            'role'   => $role,
+            'status' => (int) $this->request->post('status', 1) ? 1 : 0,
+        ]);
+
+        return redirect(back_url())->with('success', '导航已保存');
+    }
+
+    public function navAdd()
+    {
+        $max = (int) Db::name('navs')->max('sort');
+        Db::name('navs')->insert([
+            'name'       => '新菜单项',
+            'url'        => '/',
+            'icon'       => '',
+            'target'     => '_self',
+            'role'       => 'all',
+            'sort'       => $max + 1,
+            'status'     => 1,
+            'created_at' => date('Y-m-d H:i:s'),
+        ]);
+
+        return redirect(back_url())->with('success', '已添加导航项');
+    }
+
+    public function navDelete()
+    {
+        $id = (int) $this->request->post('id');
+        Db::name('navs')->where('id', $id)->delete();
+
+        return redirect(back_url())->with('success', '已删除');
+    }
+
+    public function navToggle()
+    {
+        $id  = (int) $this->request->post('id');
+        $row = Db::name('navs')->where('id', $id)->find();
+        if ($row) {
+            Db::name('navs')->where('id', $id)->update(['status' => $row['status'] ? 0 : 1]);
+        }
+
+        return json(['code' => 0]);
+    }
+
+    /** 导航排序（拖拽/上下移提交 id 顺序） */
+    public function navMove()
+    {
+        $ids = array_filter(array_map('intval', explode(',', (string) $this->request->post('ids', ''))));
+        $i   = 0;
+        foreach ($ids as $id) {
+            $i++;
+            Db::name('navs')->where('id', $id)->update(['sort' => $i]);
+        }
+
+        return json(['code' => 0]);
+    }
+}

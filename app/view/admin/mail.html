@@ -1,0 +1,110 @@
+{extend name="admin/layout" /}
+
+{block name="title"}邮件设置{/block}
+
+{block name="content"}
+<div class="admin-head">
+    <h1>邮件设置</h1>
+    <p>SMTP 发信配置与找回密码链接有效期；模板与批量发信在「邮件发送」里</p>
+</div>
+
+{if $mailOn}
+<div class="flash">邮件功能已开启，找回密码、注册激活、订阅提醒都会真实发出</div>
+{else}
+<div class="flash is-error">邮件功能未开启或 SMTP 配置不完整，找回密码、激活邮件和提醒邮件都不会真正发出</div>
+{/if}
+
+<div class="panel">
+    <div class="panel-head">SMTP 发信配置</div>
+    <div class="panel-body">
+        <form action="/admin/mail/save" method="post">
+            {:csrf_field()}
+            <label class="switch-row">
+                <input type="checkbox" name="mail_enable" value="1" {if $settings.mail_enable == '1'}checked{/if}>
+                <span>开启邮件功能 <em>开启后：注册需邮箱激活、可用邮箱找回密码、按用户订阅发送提醒邮件</em></span>
+            </label>
+            <div class="two-col">
+                <div class="form-row">
+                    <label>SMTP 服务器</label>
+                    <input class="input" type="text" name="mail_host" value="{$settings.mail_host|default=''}" placeholder="smtp.qq.com">
+                </div>
+                <div class="form-row">
+                    <label>端口 / 加密方式</label>
+                    <div style="display:flex;gap:8px;">
+                        <input class="input" type="number" name="mail_port" value="{$settings.mail_port|default='465'}" min="1" max="65535" style="flex:1;">
+                        <select class="input" name="mail_secure" style="width:146px;">
+                            <option value="ssl" {if $settings.mail_secure == 'ssl' || !$settings.mail_secure}selected{/if}>SSL（465）</option>
+                            <option value="tls" {if $settings.mail_secure == 'tls'}selected{/if}>STARTTLS（587）</option>
+                            <option value="none" {if $settings.mail_secure == 'none'}selected{/if}>不加密（25）</option>
+                        </select>
+                    </div>
+                </div>
+            </div>
+            <div class="two-col">
+                <div class="form-row">
+                    <label>SMTP 账号</label>
+                    <input class="input" type="text" name="mail_user" value="{$settings.mail_user|default=''}" placeholder="通常是完整邮箱地址" autocomplete="off">
+                </div>
+                <div class="form-row">
+                    <label>SMTP 密码 / 授权码 <span class="tip">留空表示不修改已保存的密码</span></label>
+                    <input class="input" type="password" name="mail_pass" value="" placeholder="{if $settings.mail_pass}已设置，留空不修改{else}邮箱授权码（不是登录密码）{/if}" autocomplete="new-password">
+                </div>
+            </div>
+            <div class="two-col">
+                <div class="form-row">
+                    <label>发件邮箱 <span class="tip">一般与 SMTP 账号一致</span></label>
+                    <input class="input" type="text" name="mail_from" value="{$settings.mail_from|default=''}" placeholder="no-reply@example.com">
+                </div>
+                <div class="form-row">
+                    <label>发件人名称</label>
+                    <input class="input" type="text" name="mail_from_name" value="{$settings.mail_from_name|default=''}" placeholder="探索者笔记">
+                </div>
+            </div>
+            <div class="form-row">
+                <label>找回密码链接有效期 <span class="tip">用户点「忘记密码」时，重置链接多久后失效（分钟）</span></label>
+                <input class="input" type="number" name="mail_reset_ttl" min="5" max="1440" value="{$settings.mail_reset_ttl|default='30'}" style="max-width:180px;">
+            </div>
+            <div class="form-row">
+                <label>发送测试邮件 <span class="tip">先确认能发出去，再开启上面的开关</span></label>
+                <div style="display:flex;gap:8px;">
+                    <input class="input" type="email" id="mail-test-to" placeholder="收件邮箱，例如你的 QQ 邮箱" style="flex:1;">
+                    <button class="btn btn-ghost" type="button" id="mail-test-btn" style="flex:none;">发送测试</button>
+                </div>
+                <p class="tip" id="mail-test-msg" style="margin:8px 0 0;"></p>
+            </div>
+            <div class="form-actions">
+                <button class="btn btn-primary" type="submit">保存邮件配置</button>
+            </div>
+        </form>
+    </div>
+</div>
+{/block}
+
+{block name="script"}
+<script>
+(function () {
+    var tokenEl = document.querySelector('input[name="_token"]');
+    var testBtn = document.getElementById('mail-test-btn');
+    if (!testBtn) return;
+    testBtn.addEventListener('click', function () {
+        var to = (document.getElementById('mail-test-to').value || '').trim();
+        var msg = document.getElementById('mail-test-msg');
+        if (!to) { msg.style.color = '#d63638'; msg.textContent = '请先填写收件邮箱'; return; }
+        testBtn.disabled = true;
+        msg.style.color = '#646970';
+        msg.textContent = '正在发送…';
+        var fd = new FormData();
+        fd.append('to', to);
+        if (tokenEl) fd.append('_token', tokenEl.value);
+        fetch('/admin/mail/test', { method: 'POST', body: fd, credentials: 'same-origin' })
+            .then(function (r) { return r.json(); })
+            .then(function (res) {
+                msg.style.color = res.code === 0 ? '#00a32a' : '#d63638';
+                msg.textContent = res.msg || '未知结果';
+            })
+            .catch(function () { msg.style.color = '#d63638'; msg.textContent = '请求失败，请重试'; })
+            .finally(function () { testBtn.disabled = false; });
+    });
+})();
+</script>
+{/block}

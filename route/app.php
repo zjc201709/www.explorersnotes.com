@@ -1,0 +1,143 @@
+<?php
+// +----------------------------------------------------------------------
+// | 路由定义：博客（WordPress 风格 permalink）+ 论坛（Flarum 风格短链）
+// +----------------------------------------------------------------------
+use think\facade\Route;
+
+// ------------------ 博客 ------------------
+Route::get('/', 'Index/index');
+Route::get('page/:page', 'Index/index');
+Route::get('search', 'Index/search');
+Route::get('archives/category/:slug', 'Index/category');
+Route::get('archives/author/:username', 'Profile/byName')->pattern(['username' => '[\w\.\-]+']);
+Route::get('archives/:id', 'Article/detail')->pattern(['id' => '\d+']);
+Route::post('archives/:id/comment', 'Article/comment');
+
+// ------------------ 账号 ------------------
+Route::get('login', 'Auth/login');
+Route::post('login', 'Auth/doLogin');
+Route::get('register', 'Auth/register');
+Route::get('register/check', 'Auth/checkUnique');
+Route::post('register', 'Auth/doRegister');
+Route::get('forgot', 'Auth/forgot');
+Route::post('forgot', 'Auth/doForgot');
+Route::get('reset/:token', 'Auth/reset')->pattern(['token' => '[a-f0-9]{20,64}']);
+Route::post('reset', 'Auth/doReset');
+Route::get('verify/pending', 'Auth/verifyPending');
+Route::post('verify/resend', 'Auth/verifyResend');
+Route::get('verify/:token', 'Auth/verify')->pattern(['token' => '[A-Za-z0-9]+']);
+Route::post('logout', 'Auth/logout');
+Route::get('logout', 'Auth/logout');
+
+// ------------------ 个人中心 ------------------
+Route::get('user', 'User/index');
+Route::post('user/profile', 'User/update');
+Route::post('user/password', 'User/password');
+Route::post('user/notify', 'User/notify');
+
+// ------------------ 附件库 ------------------
+Route::get('media/list', 'Media/index');
+
+// ------------------ 论坛 ------------------
+Route::get('bbs', 'Forum/index');
+Route::get('bbs/search', 'Forum/index');
+Route::get('bbs/tags', 'Forum/tags');
+Route::get('bbs/tag/:tag', 'Forum/index');
+Route::get('bbs/new', 'Forum/create');
+Route::post('bbs/new', 'Forum/save');
+Route::get('bbs/my', 'Forum/my');
+Route::get('bbs/following', 'Forum/index');
+Route::get('bbs/t/:board', 'Forum/index');
+Route::get('bbs/d/:id', 'Forum/topic')->pattern(['id' => '\d+']);
+Route::post('bbs/d/:id/action', 'Forum/action');
+Route::get('bbs/d/:id/raw', 'Forum/raw')->pattern(['id' => '\d+']);
+Route::get('bbs/r/:id/raw', 'Forum/replyRaw')->pattern(['id' => '\d+']);
+Route::post('bbs/r/action', 'Forum/replyAction');
+Route::post('bbs/d/:id/reply', 'Forum/reply');
+Route::get('bbs/u/:id', 'Profile/show')->pattern(['id' => '\d+']);
+Route::get('bbs/mention/search', 'Forum/mentionSearch');
+Route::get('bbs/notify', 'Forum/notify');
+Route::post('bbs/notify/read-all', 'Forum/notifyReadAll');
+Route::post('bbs/read-all', 'Forum/readAll');
+Route::post('bbs/notify/read/:id', 'Forum/notifyRead')->pattern(['id' => '\d+']);
+
+// ------------------ 上传 ------------------
+Route::post('upload/image', 'Upload/image');
+
+// ------------------ 举报 ------------------
+Route::post('report', 'Report/submit');
+
+// ------------------ 后台 ------------------
+Route::group('admin', function () {
+    Route::get('/', 'Admin/index');
+    Route::get('articles', 'Admin/articles');
+    Route::get('article/edit/:id?', 'Admin/articleEdit');
+    Route::post('article/save', 'Admin/articleSave');
+    Route::post('article/delete', 'Admin/articleDelete');
+
+    Route::get('categories', 'Admin/categories');
+    Route::post('category/save', 'Admin/categorySave');
+    Route::post('category/delete', 'Admin/categoryDelete');
+
+    // 版块已并入标签，旧后台入口下线（数据表保留兼容）
+    Route::get('tags', 'Admin/tags');
+    Route::post('tag/save', 'Admin/tagSave');
+    Route::post('tag/delete', 'Admin/tagDelete');
+    Route::post('tag/settings', 'Admin/tagSettings');
+    Route::post('tag/clean', 'Admin/tagClean');
+
+    Route::get('topics', 'Admin/topics');
+    Route::post('topic/toggle', 'Admin/topicToggle');
+    Route::post('topic/delete', 'Admin/topicDelete');
+
+    Route::get('replies', 'Admin/replies');
+    Route::post('reply/toggle', 'Admin/replyToggle');
+    Route::post('reply/delete', 'Admin/replyDelete');
+
+    Route::get('reports', 'Admin/reports');
+    Route::post('report/handle', 'Admin/reportHandle');
+
+    Route::get('comments', 'Admin/comments');
+    Route::post('comment/delete', 'Admin/commentDelete');
+
+    Route::get('users', 'Admin/users');
+    Route::post('user/save', 'Admin/userSave');
+    Route::post('user/verify', 'Admin/userVerify');
+
+    Route::get('audits', 'Admin/audits');
+    Route::post('audit/handle', 'Admin/auditHandle');
+
+    Route::get('settings', 'Admin/settings');
+    Route::post('settings/save', 'Admin/settingsSave');
+Route::post('mail/test', 'Admin/mailTest');
+    Route::get('mail', 'Admin/mail');
+    Route::post('mail/save', 'Admin/mailSave');
+    Route::get('mail/send', 'Admin/mailSend');
+    Route::post('mail/preview', 'Admin/mailPreview');
+    Route::post('mail/tpl', 'Admin/mailTplSave');
+    Route::post('mail/tpl/delete', 'Admin/mailTplDelete');
+    Route::post('mail/batch', 'Admin/mailBatch');
+
+    Route::get('widgets', 'Admin/widgets');
+    Route::post('widget/save', 'Admin/widgetSave');
+    Route::post('widget/toggle', 'Admin/widgetToggle');
+    Route::post('widget/delete', 'Admin/widgetDelete');
+    Route::post('widget/add', 'Admin/widgetAdd');
+    Route::post('widget/move', 'Admin/widgetMove');
+
+    Route::get('roles', 'Admin/roles');
+    Route::post('role/save', 'Admin/roleSave');
+    Route::post('role/add', 'Admin/roleAdd');
+    Route::post('role/delete', 'Admin/roleDelete');
+
+    Route::get('navs', 'Admin/navs');
+    Route::post('nav/save', 'Admin/navSave');
+    Route::post('nav/add', 'Admin/navAdd');
+    Route::post('nav/delete', 'Admin/navDelete');
+    Route::post('nav/toggle', 'Admin/navToggle');
+    Route::post('nav/move', 'Admin/navMove');
+
+    Route::get('identities', 'Admin/identities');
+    Route::post('identity/add', 'Admin/identityAdd');
+    Route::post('identity/delete', 'Admin/identityDelete');
+});

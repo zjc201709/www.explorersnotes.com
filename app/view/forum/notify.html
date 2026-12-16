@@ -1,0 +1,131 @@
+{extend name="layout/base" /}
+
+{block name="title"}消息通知 · {$site.forum}{/block}
+
+{block name="content"}
+<div class="wrap forum-wrap">
+    <div class="forum-crumb"><a href="/bbs">探索论坛</a> <span>/</span> 消息通知</div>
+
+    <section class="card" style="padding:0;background:none;border:0;">
+        <div class="notify-head">
+            <h2 class="card-title" style="margin:0;"><span>消息通知</span>{if $unreadTotal > 0}<em class="notify-badge">{$unreadTotal}</em>{/if}</h2>
+            <div class="notify-acts">
+                <button type="button" class="n-act" id="n-refresh" title="刷新">{:icon('refresh')}<span>刷新</span></button>
+                <button type="button" class="n-act is-on" id="n-readall" title="全部已读">{:icon('check')}<span>全部已读</span></button>
+            </div>
+        </div>
+
+        {empty name="rows"}
+        <div class="empty">还没有收到通知。有人 @ 你 或回复你时，会出现在这里。</div>
+        {else /}
+        <div class="notify-list" id="notify-list">
+            {volist name="rows" id="n"}
+            <div class="notify-item{if !$n.is_read} is-unread{/if}" data-id="{$n.id}" data-url="{$n.url|default=''}">
+                {if in_array($n.type, ['deleted','report','security','login'])}
+                <span class="notify-sys">{:icon('bell')}</span>
+                {else /}
+                <a href="{:author_url($n.username, $n.actor_id)}">{:avatar_html($n['avatar'] ?? '', $n['nickname'] ?? '', $n['username'] ?? '', 'notify-av')}</a>
+                {/if}
+                <div class="notify-body">
+                    {if in_array($n.type, ['deleted','report','security','login'])}
+                    <b>系统通知</b>
+                    {else /}
+                    <a href="{:author_url($n.username, $n.actor_id)}">{$n.nickname|default='某位用户'}</a>
+                    {/if}
+                    {switch name="n.type"}
+                    {case value="mention"} 在帖子里提到了你{/case}
+                    {case value="reply"} 回复了你的主题{/case}
+                    {case value="replyed"} 回复了你的跟帖{/case}
+                    {case value="comment"} 评论了你的文章{/case}
+                    {case value="deleted"} 你的内容被删除或隐藏{/case}
+                    {case value="report"} 你举报的内容已处理{/case}
+                    {case value="security"} 你的账号有安全变动{/case}
+                    {case value="login"} 你的账号在新设备上登录{/case}
+                    {default /} 给你发了条消息
+                    {/switch}
+                    {if $n.excerpt}<div class="notify-excerpt">{$n.excerpt}</div>{/if}
+                    <div class="notify-meta">
+                        {if $n.board_name}<span class="n-board" style="background:{$n.board_color|default='#3b5bdb'};">{$n.board_name}</span>{/if}
+                        <span class="n-count{if $n.is_read} is-read{/if}" title="{if $n.is_read}已读{else}未读{/if} · {if $n.unread > 0}该帖还有 {$n.unread} 条回帖没看{else}该帖回帖都看过了{/if}">
+                            {:icon('chat')}<b>{$n.unread}</b>
+                        </span>
+                    </div>
+                </div>
+                <div class="notify-time">{$n.created_at|time_ago}</div>
+            </div>
+            {/volist}
+        </div>
+        {$pager|raw}
+        {/empty}
+    </section>
+</div>
+
+<script>
+(function () {
+    var list = document.getElementById('notify-list');
+    var badge = document.querySelector('.notify-badge');
+    var btnRefresh = document.getElementById('n-refresh');
+    var btnAll = document.getElementById('n-readall');
+    var csrf = document.querySelector('meta[name=csrf-token]');
+    var token = csrf ? csrf.getAttribute('content') : '';
+
+    function post(url) {
+        return fetch(url, {
+            method: 'POST',
+            headers: { 'X-Requested-With': 'XMLHttpRequest', 'X-CSRF-TOKEN': token },
+            credentials: 'same-origin'
+        }).then(function (r) { return r.json(); });
+    }
+
+    function setReadAll() {
+        if (list) {
+            list.querySelectorAll('.notify-item.is-unread').forEach(function (it) { it.classList.remove('is-unread'); });
+            list.querySelectorAll('.n-count').forEach(function (c) { c.classList.add('is-read'); });
+        }
+        if (badge) badge.remove();
+        var bell = document.querySelector('.f-bell .dot');
+        if (bell) bell.remove();
+    }
+
+    // 一键刷新：不跳页，直接把列表重新拉下来
+    if (btnRefresh) btnRefresh.addEventListener('click', function () {
+        btnRefresh.classList.add('is-busy');
+        fetch(location.pathname + location.search, { credentials: 'same-origin' })
+            .then(function (r) { return r.text(); })
+            .then(function (html) {
+                var doc = new DOMParser().parseFromString(html, 'text/html');
+                var fresh = doc.getElementById('notify-list');
+                if (fresh && list) { list.innerHTML = fresh.innerHTML; }
+                var nb = doc.querySelector('.notify-badge');
+                var cur = document.querySelector('.notify-badge');
+                if (nb && cur) { cur.textContent = nb.textContent; }
+                else if (nb && !cur) {
+                    var h = document.querySelector('.notify-head .card-title');
+                    if (h) h.insertAdjacentHTML('beforeend', nb.outerHTML);
+                } else if (!nb && cur) { cur.remove(); }
+            })
+            .finally(function () { btnRefresh.classList.remove('is-busy'); });
+    });
+
+    // 一键全部已读：整页变灰，角标清零
+    if (btnAll) btnAll.addEventListener('click', function () {
+        post('/bbs/notify/read-all').then(setReadAll);
+    });
+
+    // 点某一条：先标已读再跳
+    if (list) list.addEventListener('click', function (e) {
+        var item = e.target.closest('.notify-item');
+        if (!item || item.classList.contains('is-read-once')) return;
+        if (e.target.closest('a[href^="/archives/author/"]') && !e.target.closest('.notify-body')) return;
+        post('/bbs/notify/read/' + item.getAttribute('data-id'));
+        item.classList.remove('is-unread');
+        item.classList.add('is-read-once');
+        var c = item.querySelector('.n-count');
+        if (c) c.classList.add('is-read');
+        var left = list.querySelectorAll('.notify-item.is-unread').length;
+        if (badge) { if (left > 0) badge.textContent = left; else badge.remove(); }
+    });
+})();
+</script>
+{/block}
+

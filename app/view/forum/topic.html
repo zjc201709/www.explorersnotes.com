@@ -1,0 +1,205 @@
+{extend name="layout/base" /}
+
+{block name="title"}{$topic.title} · {$site.forum}{/block}
+{block name="desc"}{$topic.content|excerpt_of=80}{/block}
+
+{block name="content"}
+<div class="wrap topic-wrap">
+    <div class="breadcrumb">
+        <a href="/bbs">{$site.forum}</a> <span>/</span>
+        <a href="/bbs/t/{$topic.board_slug}">{$topic.board_name}</a> <span>/</span>
+        <span>{$topic.title|excerpt_of=22}</span>
+    </div>
+
+    <div class="topic-head">
+        <span class="tag-board" style="--tag-bg:{$topic.board_color};background:{$topic.board_color};">{$topic.board_name}</span>
+        {if $topic.is_top}<span class="pin">置顶</span>{/if}
+        {if $topic.is_closed}<span class="pin">已关闭</span>{/if}
+        <h1>{$topic.title}</h1>
+        <div class="meta">
+            <span class="who">
+                {:avatar_html($topic['avatar'] ?? '', $topic['nickname'] ?? '', $topic['username'] ?? '', 'avatar avatar-sm')}
+                <a href="{:author_url($topic.username, $topic.user_id)}">{$topic.nickname}</a>
+                {if $topic.role == 'admin'}<span class="badge-admin">站长</span>{/if}
+            </span>
+            <span>{:icon('clock')} 发布：{$topic.created_at}</span>
+            <span>{:icon('eye')} 阅读：{$topic.views|fmt_num} 次</span>
+            <span>{:icon('chat')} {$topic.replies} 条回复</span>
+            <span>{:icon('file')} 共计 {$topic.chars} 个字符，阅读完成需要 {$topic.read_min} 分钟。</span>
+            {if $me}
+            <button class="head-report" type="button" data-report data-type="topic" data-id="{$topic.id}">{:icon('shield')} 举报</button>
+            {else /}
+            <button class="head-report" type="button" data-login-open>{:icon('shield')} 举报</button>
+            {/if}
+            {if $me}
+            <div class="topic-more">
+                <button class="more-btn" type="button" data-more title="更多操作">⋮</button>
+                <div class="more-menu">
+                    <button type="button" data-act="follow" data-id="{$topic.id}">{:icon('heart')} 关注</button>
+                    {if $topic.user_id == $me.id || can('forum.topic.rename')}
+                    <button type="button" data-act="edit" data-id="{$topic.id}">{:icon('edit')} 编辑内容</button>
+                    <button type="button" data-act="rename" data-id="{$topic.id}" data-cur="{$topic.title}">{:icon('edit')} 重命名</button>
+                    <button type="button" data-act="tags" data-id="{$topic.id}">{:icon('tag')} 编辑标签</button>
+                    {/if}
+                    {if can('forum.topic.lock')}
+                    <button type="button" data-act="lock" data-id="{$topic.id}">{:icon('shield')} {if $topic.is_closed}解锁主题{else}锁定主题{/if}</button>
+                    {/if}
+                    {if can('forum.topic.pin')}
+                    <button type="button" data-act="pin" data-id="{$topic.id}">{:icon('arrow-up')} {if $topic.is_top}取消置顶{else}置顶主题{/if}</button>
+                    {/if}
+                    {if can('forum.topic.move')}
+                    <button type="button" data-act="move" data-id="{$topic.id}">{:icon('list')} 移动标签</button>
+                    {/if}
+                    {if $topic.user_id == $me.id || can('forum.topic.delete')}
+                    <button type="button" class="is-danger" data-act="delete" data-id="{$topic.id}">{:icon('file')} 删除</button>
+                    {/if}
+                </div>
+            </div>
+            {/if}
+        </div>
+    </div>
+
+    <div class="topic-main">
+        <div class="topic-content">
+            {if $topic.need_login && (!$me || !email_ok($me))}
+            <div class="login-gate">
+                <h3>本主题正文仅登录用户可见</h3>
+                <p>{if $me}激活邮箱后即可查看完整内容，并参与回帖讨论。{else}登录后即可查看完整内容，并参与回帖讨论。{/if}</p>
+                {if $me}
+                <a class="btn btn-primary" href="/verify/pending">去激活邮箱</a>
+                {else}
+                <button type="button" class="btn btn-primary" data-login-open>登录后查看</button>
+                {/if}
+            </div>
+            {else /}
+            {:render_content($topic['content'])}
+            {/if}
+        </div>
+
+        <div class="reply-list">
+            {volist name="replies" id="r" key="k"}
+            <div class="reply{if $r.depth > 0} is-child depth-{$r.depth}{/if}" id="reply-{$r.id}"{if $r.depth > 0} style="margin-left:{:intval($r['depth']) * 34}px"{/if}>
+                <a href="{:author_url($r.username, $r.user_id)}">
+                    {:avatar_html($r['avatar'] ?? '', $r['nickname'] ?? '', $r['username'] ?? '', 'avatar')}
+                </a>
+                <div>
+                    {if $r.parent_nick && !$r.has_mention}
+                    <div class="r-replyto"><a href="#reply-{$r.parent_id}">@{:htmlspecialchars($r['parent_nick'])}</a></div>
+                    {/if}
+                    <div class="r-head">
+                        <div class="r-who">
+                            <a href="{:author_url($r.username, $r.user_id)}"><strong>{$r.nickname}</strong></a>
+                            {if $r.role == 'admin'}<span class="badge-admin">站长</span>{/if}
+                            <span class="floor">#{$floorBase + $k}</span>
+                        </div>
+                        <div class="r-right">
+                            <span class="r-time">{$r.created_at|time_ago}</span>
+                            {if $me}
+                            <div class="topic-more r-more">
+                                <button class="more-btn" type="button" data-more title="管理这条回复">⋮</button>
+                                <div class="more-menu">
+                                    <button type="button" class="js-quote" data-id="{$r.id}" data-name="{$r.nickname}" data-floor="{$floorBase + $k}">{:icon('reply')} 回复</button>
+                                    {if $r.user_id == $me.id || can('forum.reply.edit')}
+                                    <button type="button" data-r-act="edit" data-id="{$r.id}">{:icon('edit')} 编辑内容</button>
+                                    {/if}
+                                    {if can('forum.reply.hide')}
+                                    <button type="button" data-r-act="hide" data-id="{$r.id}">{:icon('eye')} 隐藏回复</button>
+                                    {/if}
+                                    {if $r.user_id == $me.id || can('forum.reply.delete')}
+                                    <button type="button" class="is-danger" data-r-act="delete" data-id="{$r.id}">{:icon('file')} 删除回复</button>
+                                    {/if}
+                                </div>
+                            </div>
+                            {/if}
+                        </div>
+                    </div>
+                    {if $r.quote_text}
+                    <div class="r-quote">
+                        <span class="r-quote-who">@{$r.quote_nick}</span>
+                        <span class="r-quote-text">{$r.quote_text}</span>
+                    </div>
+                    {/if}
+                    <div class="r-body">{:render_content($r['content'])}</div>
+                    <div class="r-actions">
+                        {if $me}
+                        <button class="reply-btn js-quote" type="button" data-id="{$r.id}" data-name="{$r.nickname}" data-floor="{$floorBase + $k}">{:icon('reply')} 回复</button>
+                        <button class="reply-btn js-report" type="button" data-report data-type="reply" data-id="{$r.id}">{:icon('shield')} 举报</button>
+                        {else /}
+                        <button class="reply-btn" type="button" data-login-open">{:icon('reply')} 回复</button>
+                        <button class="reply-btn" type="button" data-login-open>{:icon('shield')} 举报</button>
+                        {/if}
+                    </div>
+                </div>
+            </div>
+            {/volist}
+
+            {empty name="replies"}
+            <div class="reply"><div></div><div class="r-body" style="color:#9aa8bb;">还没有人回复，来抢个沙发。</div></div>
+            {/empty}
+        </div>
+
+        {$pager|raw}
+
+        {if $topic.is_closed}
+        <div class="empty" style="margin-top:20px;">该主题已关闭回复。</div>
+        {elseif $me}
+        <form class="reply-editor" action="/bbs/d/{$topic.id}/reply" method="post" id="reply-form">
+            {:csrf_field()}
+            <input type="hidden" name="topic_id" value="{$topic.id}">
+            <input type="hidden" name="quote_id" id="quote_id" value="0">
+            <input type="hidden" name="parent_id" id="parent_id" value="0">
+            <div class="editor-head">
+                <span>以 <b id="as-name">{$me.nickname}</b> 的身份回复</span>
+                {if !empty($identities)}
+                <select class="select as-select" name="as_user_id" id="as-user-id" data-self="{$me.nickname|default=''}">
+                    <option value="0">本人 · {$me.nickname}</option>
+                    {volist name="identities" id="it"}
+                    <option value="{$it.id}" data-name="{$it.nickname}">{$it.nickname}{if $it.username} · @{$it.username}{/if}</option>
+                    {/volist}
+                </select>
+                {/if}
+                <span id="quote-hint"></span>
+            </div>
+            <textarea class="form-textarea" id="reply-content" name="content" data-rte
+                      placeholder="写下你的看法…"></textarea>
+            <div class="editor-tools">
+                <span class="hint-text">可直接粘贴图片或从上方「图片」按钮调用附件库</span>
+                <button class="btn btn-primary" type="submit" style="margin-left:auto;background:#4d698e;border-color:#4d698e;">发表回复</button>
+            </div>
+            <div class="img-preview"></div>
+        </form>
+        {else /}
+        <div class="empty" style="margin-top:20px;">
+            登录后即可回复 · <a href="/login?redirect={:urlencode('/bbs/d/' . $topic['id'])}" style="color:#426799;">立即登录</a>
+        </div>
+        {/if}
+    </div>
+
+    {notempty name="related"}
+    <section class="card" style="margin-top:22px;">
+        <h3 class="card-title"><span>同标签的其他主题</span></h3>
+        {volist name="related" id="rt"}
+        <div class="mini-post">
+            <a href="/bbs/d/{$rt.id}">
+                <span class="t">{$rt.title}</span>
+                <span class="m">{$rt.replies} 回复 · {$rt.last_reply_at|time_ago}</span>
+            </a>
+        </div>
+        {/volist}
+    </section>
+    {/notempty}
+</div>
+<script>
+(function () {
+    var sel = document.getElementById('as-user-id');
+    var name = document.getElementById('as-name');
+    if (!sel || !name) { return; }
+    sel.addEventListener('change', function () {
+        var o = sel.options[sel.selectedIndex];
+        name.textContent = sel.value === '0' ? (sel.getAttribute('data-self') || '') : (o.getAttribute('data-name') || o.textContent.split(' · ')[0]);
+    });
+})();
+</script>
+{/block}
+
+

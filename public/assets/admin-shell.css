@@ -1,0 +1,178 @@
+/* ========== 后台外壳（FreeAdmin side_top 布局） ========== */
+
+.admin-shell { display: block; min-height: 100vh; background: #f0f0f1; }
+
+/* 顶部栏 */
+.fa-top {
+    position: sticky; top: 0; z-index: 80;
+    display: flex; align-items: center; gap: 6px;
+    height: 46px; padding: 0 12px;
+    background: #1d2327; color: #f0f0f1;
+    box-shadow: 0 1px 0 rgba(0,0,0,.2);
+}
+.fa-logo {
+    display: flex; align-items: baseline; gap: 6px;
+    color: #fff; font-size: 14px; font-weight: 600;
+    padding: 0 12px 0 4px; white-space: nowrap; text-decoration: none;
+}
+.fa-logo small { font-size: 10px; font-weight: 400; color: #8c8f94; letter-spacing: 1px; }
+.fa-topnav { display: flex; align-items: stretch; gap: 1px; flex: 1 1 auto; min-width: 0; overflow: hidden; }
+.fa-topnav a, .fa-topnav button {
+    position: relative; display: inline-flex; align-items: center;
+    height: 46px; padding: 0 14px; margin: 0;
+    background: none; border: 0; color: #c3c4c7;
+    font-family: inherit; font-size: 13px; cursor: pointer; white-space: nowrap;
+    text-decoration: none;
+}
+.fa-topnav a:hover, .fa-topnav button:hover { color: #fff; background: #2c3338; }
+.fa-topnav a.is-active, .fa-topnav button.is-active { color: #fff; background: #2271b1; }
+.fa-top-right { display: flex; align-items: center; gap: 8px; flex: 0 0 auto; }
+.fa-top-link { color: #c3c4c7; font-size: 13px; text-decoration: none; padding: 4px 8px; border-radius: 3px; }
+.fa-top-link:hover { color: #fff; background: #2c3338; }
+.fa-user { color: #c3c4c7; font-size: 13px; padding-left: 2px; }
+.fa-icon-btn {
+    width: 30px; height: 30px; padding: 0;
+    background: transparent; border: 1px solid rgba(255,255,255,.16); border-radius: 3px;
+    color: #c3c4c7; font-size: 14px; line-height: 1; cursor: pointer;
+}
+.fa-icon-btn:hover { color: #fff; border-color: rgba(255,255,255,.4); background: #2c3338; }
+
+/* 主体：左二级菜单 + 内容 */
+.fa-body { display: grid; grid-template-columns: 186px minmax(0, 1fr); align-items: start; }
+
+.admin-side {
+    position: sticky; top: 46px;
+    height: calc(100vh - 46px);
+    overflow-y: auto; overflow-x: hidden;
+    background: #1d2327; color: #f0f0f1;
+    padding: 8px 0 28px;
+    scrollbar-width: thin;
+}
+.admin-side::-webkit-scrollbar { width: 6px; }
+.admin-side::-webkit-scrollbar-thumb { background: #3c434a; border-radius: 3px; }
+.fa-side-group { padding: 4px 0; }
+.fa-side-group[hidden] { display: none; }
+.fa-side-title {
+    padding: 12px 16px 6px; font-size: 11px; letter-spacing: .6px;
+    color: #8c8f94; text-transform: uppercase;
+}
+.admin-side a {
+    display: flex; align-items: center; gap: 8px;
+    padding: 9px 16px; color: #f0f0f1; font-size: 13.5px;
+    border-left: 4px solid transparent; text-decoration: none;
+}
+.admin-side a:hover { background: #2c3338; color: #72aee6; }
+.admin-side a.is-active { background: #2271b1; color: #fff; border-left-color: #72aee6; }
+.fa-side-foot { margin-top: 10px; border-top: 1px solid rgba(255,255,255,.07); padding-top: 8px; }
+.fa-side-foot a { color: #9aa3b2; font-size: 13px; }
+
+/* 侧栏收起 */
+html.shell-collapsed .fa-body { grid-template-columns: 0 minmax(0, 1fr); }
+html.shell-collapsed .admin-side { display: none; }
+
+.admin-main { padding: 18px 26px 60px; min-width: 0; }
+
+/* 后台的提示条走文档流，别用前台的居中浮层盖住页面标题 */
+.page-admin .flash {
+    position: static; left: auto; top: auto; transform: none;
+    display: block; margin: 0 0 16px;
+    padding: 10px 16px; border-radius: 6px; font-size: 13px;
+}
+
+/* 标签栏贴到顶栏下方 */
+.admin-tabs { top: 46px; }
+.admin-tabs-act {
+    height: 26px; padding: 0 9px;
+    background: #fff; border: 1px solid #c3c4c7; border-radius: 3px;
+    color: #50575e; font-size: 12px; cursor: pointer; white-space: nowrap;
+}
+.admin-tabs-act:hover { border-color: #8c8f94; color: #2271b1; }
+.admin-tab.is-fixed a { padding-right: 0; }
+.admin-tab.is-fixed { background: #f6f7f7; }
+.admin-tab.is-fixed.is-active { background: #fff; }
+
+/* 溢出菜单项：标题 + 关闭 */
+.admin-tabs-mi { display: flex; align-items: center; }
+.admin-tabs-mi-open {
+    flex: 1 1 auto; text-align: left; min-width: 0;
+    border: 0; background: none; padding: 8px 10px;
+    font-family: inherit; font-size: 13px; color: #2c3338; cursor: pointer;
+    white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+.admin-tabs-mi-x {
+    flex: 0 0 auto; width: 22px; height: 22px; margin-right: 4px; padding: 0;
+    border: 0; background: none; border-radius: 50%;
+    color: #8c8f94; font-size: 14px; line-height: 1; cursor: pointer;
+}
+.admin-tabs-mi-x:hover { background: #dcdcde; color: #1d2327; }
+.admin-tabs-mi:hover { background: #f0f6fc; }
+
+/* iframe 高度适配新顶栏 */
+.admin-frames iframe { height: calc(100vh - 46px - 40px); }
+
+/* iframe 内：不显示顶栏与侧栏 */
+.is-embed .fa-top { display: none !important; }
+.is-embed .fa-body { display: block !important; }
+.is-embed .admin-side { display: none !important; }
+.is-embed .admin-main { padding: 16px 22px 40px; }
+
+/* ========== 夜间主题 ========== */
+html[data-theme="dark"] .admin-shell { background: #14181c; }
+html[data-theme="dark"] .fa-top { background: #0f1316; }
+html[data-theme="dark"] .admin-side { background: #0f1316; }
+html[data-theme="dark"] .admin-main { color: #c9d1d9; }
+html[data-theme="dark"] .admin-head h1,
+html[data-theme="dark"] .panel-head,
+html[data-theme="dark"] .wp-box-head,
+html[data-theme="dark"] .wp-panel-head,
+html[data-theme="dark"] .setting-group-head,
+html[data-theme="dark"] .stat-grid .stat b,
+html[data-theme="dark"] .admin-head p { color: #e6edf3; }
+html[data-theme="dark"] .panel,
+html[data-theme="dark"] .wp-box,
+html[data-theme="dark"] .wp-panel,
+html[data-theme="dark"] .stat-grid .stat,
+html[data-theme="dark"] .admin-form,
+html[data-theme="dark"] .wp-list,
+html[data-theme="dark"] .card {
+    background: #1b2127; border-color: #2b333b;
+}
+html[data-theme="dark"] .wp-box-head,
+html[data-theme="dark"] .wp-panel-head,
+html[data-theme="dark"] .wp-stat,
+html[data-theme="dark"] .panel-head { background: #20272e; border-color: #2b333b; }
+html[data-theme="dark"] .admin-tabs { background: #14181c; border-color: #2b333b; }
+html[data-theme="dark"] .admin-tab { background: #1b2127; border-color: #2b333b; color: #c9d1d9; }
+html[data-theme="dark"] .admin-tab:hover { background: #232b33; }
+html[data-theme="dark"] .admin-tab.is-active { background: #2271b1; border-color: #2271b1; color: #fff; }
+html[data-theme="dark"] .admin-tab-x { color: #9aa3b2; }
+html[data-theme="dark"] .admin-tab-x:hover { background: #39434d; color: #fff; }
+html[data-theme="dark"] .admin-tabs-act,
+html[data-theme="dark"] .admin-tabs-more,
+html[data-theme="dark"] .admin-tabs-cfg { background: #1b2127; border-color: #2b333b; color: #c9d1d9; }
+html[data-theme="dark"] .wp-list thead th { background: #20272e; color: #c9d1d9; border-color: #2b333b; }
+html[data-theme="dark"] .wp-list tbody td { color: #c9d1d9; border-color: #262e36; }
+html[data-theme="dark"] .wp-list tbody tr:hover { background: #232b33; }
+html[data-theme="dark"] .wp-list .tag-chip { background: #2b333b; color: #c9d1d9; }
+html[data-theme="dark"] .admin-main input,
+html[data-theme="dark"] .admin-main select,
+html[data-theme="dark"] .admin-main textarea { background: #1b2127; border-color: #2b333b; color: #e6edf3; }
+html[data-theme="dark"] .wp-row,
+html[data-theme="dark"] .setting-group { border-color: #262e36; }
+html[data-theme="dark"] .wp-row-label,
+html[data-theme="dark"] .wp-pub-row > span,
+html[data-theme="dark"] .wp-check { color: #c9d1d9; }
+html[data-theme="dark"] .admin-frames iframe { background: #14181c; }
+html[data-theme="dark"] .admin-tabs-menu { background: #1b2127; border-color: #2b333b; }
+html[data-theme="dark"] .admin-tabs-mi-open { color: #c9d1d9; }
+html[data-theme="dark"] .admin-tabs-mi:hover { background: #232b33; }
+html[data-theme="dark"] .flash { background: #12301f; color: #7ee2a8; border-color: #1e4d33; }
+
+@media (max-width: 900px) {
+    .fa-topnav { overflow-x: auto; }
+    .fa-body { grid-template-columns: 0 minmax(0, 1fr); }
+    .admin-side { display: none; }
+    html:not(.shell-collapsed) .admin-side {
+        display: block; position: fixed; left: 0; top: 46px; width: 186px; z-index: 70;
+    }
+}

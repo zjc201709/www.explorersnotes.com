@@ -1,0 +1,108 @@
+{extend name="admin/layout" /}
+
+{block name="title"}文章管理{/block}
+
+{block name="content"}
+<div class="admin-head">
+    <div>
+        <h1>文章管理</h1>
+        <p>共 {if $list}{:count($list)}{else}0{/if} 条（当前页）</p>
+    </div>
+    <div style="display:flex;gap:10px;">
+        <form action="/admin/articles" method="get" style="display:flex;gap:8px;">
+            <input class="input" style="width:200px;background:#fff;" type="search" name="kw" value="{$kw}" placeholder="搜标题">
+            <button class="btn btn-ghost" type="submit">搜索</button>
+        </form>
+        <a class="btn btn-primary" href="/admin/article/edit/0">写新文章</a>
+    </div>
+</div>
+
+<div class="wp-list">
+    <table>
+        <colgroup>
+            <col style="width:36%">
+            <col style="width:12%">
+            <col style="width:12%">
+            <col style="width:14%">
+            <col style="width:8%">
+            <col style="width:18%">
+        </colgroup>
+        <thead>
+        <tr>
+            <th>
+                <a href="/admin/articles?orderby=title&order={if $orderby == 'title' && $order == 'asc'}desc{else}asc{/if}{if $kw}&kw={$kw}{/if}">
+                    标题 <span class="sort-ico{if $orderby == 'title'} is-on{/if}">{if $orderby == 'title' && $order == 'asc'}▲{else}▼{/if}</span>
+                </a>
+            </th>
+            <th>作者</th>
+            <th>分类目录</th>
+            <th>标签</th>
+            <th title="评论数">💬</th>
+            <th>
+                <a href="/admin/articles?orderby=date&order={if $orderby == 'date' && $order == 'desc'}asc{else}desc{/if}{if $kw}&kw={$kw}{/if}">
+                    日期 <span class="sort-ico{if $orderby == 'date'} is-on{/if}">{if $orderby == 'date' && $order == 'asc'}▲{else}▼{/if}</span>
+                </a>
+            </th>
+        </tr>
+        </thead>
+        <tbody>
+        {volist name="list" id="a"}
+        <tr>
+            <td class="col-title">
+                <div class="t-title">
+                    <a href="/admin/article/edit/{$a.id}">{$a.title}</a>
+                    {if $a.is_top}<span class="badge red">置顶</span>{/if}
+                </div>
+                <div class="row-actions">
+                    <a href="/admin/article/edit/{$a.id}">编辑</a> |
+                    <a href="/archives/{$a.id}" target="_blank">查看</a> |
+                    <a class="del" href="#" data-del="确定删除《{$a.title}》及其评论？" data-id="{$a.id}">移至回收站</a>
+                </div>
+            </td>
+            <td>{$a.author_name}</td>
+            <td>{$a.category_name|default='—'}</td>
+            <td>
+                {if $a.tag_list}
+                {volist name="a.tag_list" id="tg"}<span class="tag-chip">{$tg}</span>{/volist}
+                {else}—{/if}
+            </td>
+            <td>
+                {if $a.comments > 0}
+                <a class="cmt-bubble" href="/archives/{$a.id}#comments" target="_blank" title="{$a.comments} 条评论">{$a.comments}</a>
+                {else}
+                <span class="cmt-bubble is-zero" title="暂无评论">0</span>
+                {/if}
+            </td>
+            <td class="col-date">
+                <div>{if $a.status}已发布{else}草稿{/if}</div>
+                <div class="date-l">{$a.date_label} {$a.time_label}</div>
+            </td>
+        </tr>
+        {/volist}
+        {empty name="list"}<tr><td colspan="6" style="color:#646970;">暂无文章</td></tr>{/empty}
+        </tbody>
+    </table>
+</div>
+
+<form id="del-form" action="/admin/article/delete" method="post" style="display:none;">
+    {:csrf_field()}
+    <input type="hidden" name="id" id="del-id" value="">
+</form>
+
+{$pager|raw}
+{/block}
+
+{block name="script"}
+<script>
+(function () {
+  document.querySelectorAll('[data-del]').forEach(function (a) {
+    a.addEventListener('click', function (e) {
+      e.preventDefault();
+      if (!confirm(a.dataset.del)) return;
+      document.getElementById('del-id').value = a.dataset.id;
+      document.getElementById('del-form').submit();
+    });
+  });
+})();
+</script>
+{/block}

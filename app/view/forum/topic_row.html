@@ -1,0 +1,51 @@
+<div class="topic-row{if $t.is_top} is-pinned{/if}">
+    <a href="{:author_url($t.username, $t.user_id)}">
+        {:avatar_html($t['avatar'] ?? '', $t['nickname'] ?? '', $t['username'] ?? '', 'avatar')}
+    </a>
+    <div>
+        <a class="title" href="/bbs/d/{$t.id}">
+            {if $t.is_top}<span class="pin">置顶</span>{/if}{if $t.is_closed}<span class="pin">已关闭</span>{/if}{$t.title}
+        </a>
+        <div class="sub">
+            {if $t.last_reply_name}
+            {:icon('reply')}<span class="sub-who">{$t.last_reply_name} 回复于 {$t.last_reply_at|time_ago}</span>
+            {else /}
+            {:icon('reply')}<span class="sub-who">{$t.nickname} 发布于 {$t.created_at|time_ago}</span>
+            {/if}
+        </div>
+    </div>
+    <div class="topic-side">
+        <span class="tag-board" style="--tag-bg:{$t.board_color};">{$t.board_name}</span>
+        {if isset($t['unread']) && $t['unread'] > 0}
+        <span class="reply-count is-new" title="这个主题还有 {$t.unread} 条回帖你没看">{:icon('chat')} {$t.unread}</span>
+        {else /}
+        <span class="reply-count{if $t.replies > 20} hot{/if}" title="共 {$t.replies} 条回帖">{:icon('chat')} {$t.replies}</span>
+        {/if}
+        {if $me}
+        <div class="topic-more">
+            <button class="more-btn" type="button" data-more title="更多操作">⋮</button>
+            <div class="more-menu">
+                <button type="button" data-act="follow" data-id="{$t.id}">{:icon('heart')} 关注</button>
+                {if $t.user_id == $me.id || can('forum.topic.rename')}
+                <button type="button" data-act="edit" data-id="{$t.id}">{:icon('edit')} 编辑内容</button>
+                <button type="button" data-act="rename" data-id="{$t.id}" data-cur="{$t.title}">{:icon('edit')} 重命名</button>
+                <button type="button" data-act="tags" data-id="{$t.id}">{:icon('tag')} 编辑标签</button>
+                {/if}
+                {if can('forum.topic.lock')}
+                <button type="button" data-act="lock" data-id="{$t.id}">{:icon('shield')} {if $t.is_closed}解锁主题{else}锁定主题{/if}</button>
+                {/if}
+                {if can('forum.topic.pin')}
+                <button type="button" data-act="pin" data-id="{$t.id}">{:icon('arrow-up')} {if $t.is_top}取消置顶{else}置顶主题{/if}</button>
+                {/if}
+                {if can('forum.topic.move')}
+                <button type="button" data-act="move" data-id="{$t.id}">{:icon('list')} 移动标签</button>
+                {/if}
+                {if $t.user_id == $me.id || can('forum.topic.delete')}
+                <button type="button" class="is-danger" data-act="delete" data-id="{$t.id}">{:icon('file')} 删除</button>
+                {/if}
+                <button type="button" class="is-danger" data-report data-type="topic" data-id="{$t.id}">{:icon('shield')} 举报</button>
+            </div>
+        </div>
+        {/if}
+    </div>
+</div>

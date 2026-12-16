@@ -1,0 +1,99 @@
+{extend name="layout/base" /}
+
+{block name="title"}注册 · {$site.name}{/block}
+
+{block name="content"}
+<div class="auth-page">
+    <div class="auth-card">
+        <h1>加入我们</h1>
+        <p class="sub">注册后即可在论坛发帖、回复和评论。</p>
+
+        <form action="/register" method="post" id="reg-form">
+            {:csrf_field()}
+            <div class="form-row">
+                <label>用户名 <span class="tip">3–20 位字母、数字或下划线，登录用</span></label>
+                <input class="input" type="text" name="username" maxlength="20" autocomplete="username" required data-check="username">
+                <p class="field-msg" data-for="username"></p>
+            </div>
+            <div class="form-row">
+                <label>昵称 <span class="tip">展示给其他人看</span></label>
+                <input class="input" type="text" name="nickname" maxlength="20" required data-check="nickname">
+                <p class="field-msg" data-for="nickname"></p>
+            </div>
+            <div class="form-row">
+                <label>邮箱 <span class="tip">必填，注册后需点邮件里的链接激活</span></label>
+                <input class="input" type="email" name="email" maxlength="120" required data-check="email">
+                <p class="field-msg" data-for="email"></p>
+            </div>
+            <div class="form-row">
+                <label>密码 <span class="tip">至少 6 位</span></label>
+                <input class="input" type="password" name="password" minlength="6" autocomplete="new-password" required>
+            </div>
+            <div class="form-row">
+                <label>确认密码</label>
+                <input class="input" type="password" name="password_confirm" minlength="6" autocomplete="new-password" required>
+            </div>
+            <button class="btn btn-primary btn-block" type="submit">注册</button>
+        </form>
+
+        <div class="foot">已有账号？<a href="/login">直接登录</a></div>
+    </div>
+</div>
+
+<script>
+(function () {
+    var form = document.getElementById('reg-form');
+    if (!form) return;
+    var bad = {};
+
+    function msgFor(name) {
+        return form.querySelector('.field-msg[data-for="' + name + '"]');
+    }
+
+    function paint(name, ok, text) {
+        var el = msgFor(name);
+        if (!el) return;
+        el.textContent = text || '';
+        el.className = 'field-msg' + (text ? (ok ? ' is-ok' : ' is-bad') : '');
+    }
+
+    function check(input) {
+        var name = input.getAttribute('data-check');
+        var value = (input.value || '').trim();
+        if (!value) { paint(name, true, ''); delete bad[name]; return; }
+        fetch('/register/check?field=' + encodeURIComponent(name) + '&value=' + encodeURIComponent(value), {
+            credentials: 'same-origin'
+        }).then(function (r) { return r.json(); }).then(function (res) {
+            if (res.code !== 0) { paint(name, false, res.msg || '校验失败'); bad[name] = true; return; }
+            paint(name, res.ok, res.msg);
+            if (res.ok) { delete bad[name]; } else { bad[name] = true; }
+        }).catch(function () {});
+    }
+
+    form.querySelectorAll('input[data-check]').forEach(function (input) {
+        var t = null;
+        input.addEventListener('input', function () {
+            clearTimeout(t);
+            t = setTimeout(function () { check(input); }, 300);
+        });
+        input.addEventListener('blur', function () {
+            clearTimeout(t);
+            check(input);
+        });
+    });
+
+    form.addEventListener('submit', function (e) {
+        var first = null;
+        Object.keys(bad).forEach(function (k) {
+            if (bad[k] && !first) {
+                first = form.querySelector('input[data-check="' + k + '"]');
+            }
+        });
+        if (first) {
+            e.preventDefault();
+            first.focus();
+        }
+    });
+})();
+</script>
+{/block}

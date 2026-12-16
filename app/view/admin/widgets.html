@@ -1,0 +1,313 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>小工具 · {$site.name}</title>
+    <link rel="icon" href="/assets/img/avatar.svg">
+    <link rel="stylesheet" href="/assets/app.css">
+</head>
+<body class="page-customizer">
+
+<div class="cz">
+    <aside class="cz-panel">
+        <div class="cz-head">
+            <a class="cz-close" href="/admin" title="关闭">×</a>
+            <div class="cz-heads">
+                <span class="cz-kicker">您正在自定义</span>
+                <span class="cz-title">小工具</span>
+            </div>
+            <span class="cz-status">已发布</span>
+        </div>
+
+        <div class="cz-body">
+            <div class="cz-area-pick">
+                <label>位置
+                    <select data-area-nav>
+                        <option value="">全部位置（{$allAreas|count}）</option>
+                        {foreach $allAreas as $s}
+                        <option value="{$s.key}" {if $curArea == $s.key}selected{/if}>{$s.name}（{$s.count}）</option>
+                        {/foreach}
+                    </select>
+                </label>
+                <p class="cz-note">选择位置后只编辑该区域的小工具。拖动左侧条目排序，保存后右侧预览立即刷新。</p>
+            </div>
+
+            {foreach $sections as $sec}
+            <section class="cz-section" data-area="{$sec.key}">
+                <button class="cz-section-head" type="button">
+                    <span>{$sec.name}<em class="cz-count">{$sec.count}</em></span><i>›</i>
+                </button>
+                <div class="cz-section-body">
+                    <div class="wg-drop" data-area="{$sec.key}">
+                        {foreach $sec['items'] as $w}
+                        <details class="wg-item" data-id="{$w.id}" data-type="{$w.type}">
+                            <summary class="wg-item-head">
+                                <span class="wg-handle" draggable="true" title="拖动排序">⋮⋮</span>
+                                <span class="wg-title-line">
+                                    <span class="wg-title">{if $w.has_title}{$w.title}{else}（无标题）{/if}</span>
+                                    <span class="wg-sub">{$w.summary}</span>
+                                </span>
+                                {if $w.title != $w.type_label}<span class="wg-type">{$w.type_label}</span>{/if}
+                                <button class="wg-eye {if !$w.status}is-off{/if}" type="button" data-toggle="{$w.id}" title="{if $w.status}点击隐藏{else}点击显示{/if}">{if $w.status}显示{else}隐藏{/if}</button>
+                            </summary>
+                            <form class="wg-item-body" action="/admin/widget/save" method="post">
+                                {:csrf_field()}
+                                <input type="hidden" name="id" value="{$w.id}">
+                                <input type="hidden" name="area" value="{$sec.key}">
+                                <input type="hidden" name="type" value="{$w.type}">
+
+                                <div class="wg-row">
+                                    <label>标题<input type="text" name="title" value="{$w.title}" maxlength="40" placeholder="留空不显示标题"></label>
+                                    <label>显示状态
+                                        <select name="status">
+                                            <option value="1" {if $w.status}selected{/if}>显示</option>
+                                            <option value="0" {if !$w.status}selected{/if}>隐藏</option>
+                                        </select>
+                                    </label>
+                                </div>
+
+                                {foreach $w.fields as $f}
+                                    {if $f.type == 'checkbox'}
+                                    <label class="wg-check">
+                                        <input type="checkbox" name="config[{$f.key}]" value="1" {if $f.value}checked{/if}>
+                                        <span>{$f.label}</span>
+                                    </label>
+                                    {elseif $f.type == 'select'}
+                                    <label>{$f.label}
+                                        <select name="config[{$f.key}]">
+                                            {foreach $f.options as $ov => $ol}
+                                            <option value="{$ov}" {if $f.value == $ov}selected{/if}>{$ol}</option>
+                                            {/foreach}
+                                        </select>
+                                    </label>
+                                    {elseif $f.type == 'textarea'}
+                                    <label>{$f.label}<textarea name="config[{$f.key}]" rows="{$f.rows}">{$f.value}</textarea></label>
+                                    {if $f.hint}<p class="wg-hint">{$f.hint}</p>{/if}
+                                    {elseif $f.type == 'number'}
+                                    <label>{$f.label}<input type="number" name="config[{$f.key}]" value="{$f.value}" min="{$f.min}" max="{$f.max}"></label>
+                                    {else}
+                                    <label>{$f.label}<input type="text" name="config[{$f.key}]" value="{$f.value}" maxlength="{$f.max}"></label>
+                                    {/if}
+                                {/foreach}
+
+                                <label class="wg-check">
+                                    <input type="checkbox" name="config[hide_mobile]" value="1" {if $w.hide_mobile}checked{/if}>
+                                    <span>手机端隐藏（只在桌面显示）</span>
+                                </label>
+
+                                <div class="wg-actions">
+                                    <button class="btn btn-primary" type="submit">保存</button>
+                                    <button class="btn btn-ghost" type="button" data-up title="上移">↑</button>
+                                    <button class="btn btn-ghost" type="button" data-down title="下移">↓</button>
+                                    <button class="btn btn-ghost is-danger" type="submit" formaction="/admin/widget/delete" formnovalidate onclick="return confirm('移除这个小工具？')">移除</button>
+                                </div>
+                            </form>
+                        </details>
+                        {/foreach}
+                        <div class="wg-empty">还没有小工具，从下面添加</div>
+                    </div>
+
+                    <div class="cz-add">
+                        <select class="cz-add-type">
+                            {foreach $types as $tkey => $label}
+                            <option value="{$tkey}">{$label}</option>
+                            {/foreach}
+                        </select>
+                        <button class="btn btn-primary" type="button" data-add>添加</button>
+                    </div>
+                </div>
+            </section>
+            {/foreach}
+        </div>
+
+        <div class="cz-foot">
+            <button class="cz-hide" type="button" data-hide>隐藏控制区</button>
+            <div class="cz-devices">
+                <button class="is-active" type="button" data-w="100%" title="桌面">桌面</button>
+                <button type="button" data-w="768" title="平板">平板</button>
+                <button type="button" data-w="390" title="手机">手机</button>
+            </div>
+        </div>
+    <button class="cz-collapse" type="button" data-hide title="收起面板">‹</button>
+    </aside>
+
+    <main class="cz-preview">
+        <div class="cz-frame-wrap" id="cz-frame-wrap">
+            <iframe id="cz-frame" src="{$previewUrl}" data-preview="{$previewUrl}" title="站点预览"></iframe>
+        </div>
+    </main>
+</div>
+
+<script>
+(function () {
+  var root = document.querySelector('.cz');
+  var frame = document.getElementById('cz-frame');
+  var wrap = document.getElementById('cz-frame-wrap');
+  var dragging = null;
+
+  function post(url, body) {
+    var fd = new FormData();
+    Object.keys(body).forEach(function (k) { fd.append(k, body[k]); });
+    var t = document.querySelector('input[name="_token"]');
+    if (t) fd.append('_token', t.value);
+    return fetch(url, {
+      method: 'POST',
+      body: fd,
+      headers: { 'X-Requested-With': 'XMLHttpRequest', 'X-CSRF-Token': t ? t.value : '' },
+      credentials: 'same-origin'
+    }).then(function (r) { return r.json().catch(function () { return { code: 1 }; }); });
+  }
+
+  function reloadPreview() {
+    if (frame) frame.src = (frame.dataset.preview || '/').split('#')[0] + '?_t=' + Date.now();
+  }
+
+  // 位置下拉切换
+  var areaNav = document.querySelector('[data-area-nav]');
+  if (areaNav) {
+    areaNav.addEventListener('change', function () {
+      location.href = '/admin/widgets' + (areaNav.value ? '?area=' + encodeURIComponent(areaNav.value) : '');
+    });
+  }
+
+  function refreshEmpty() {
+    document.querySelectorAll('.wg-drop').forEach(function (drop) {
+      var empty = drop.querySelector('.wg-empty');
+      if (empty) empty.style.display = drop.querySelector('.wg-item') ? 'none' : '';
+    });
+  }
+
+  function saveOrder() {
+    var payload = {};
+    document.querySelectorAll('.wg-drop').forEach(function (drop) {
+      var ids = [];
+      drop.querySelectorAll('.wg-item').forEach(function (it) { ids.push(it.dataset.id); });
+      payload['areas[' + drop.dataset.area + ']'] = ids.join(',');
+    });
+    return post('/admin/widget/move', payload).then(reloadPreview);
+  }
+
+  // 行内快速显示 / 隐藏
+  document.querySelectorAll('[data-toggle]').forEach(function (btn) {
+    btn.addEventListener('click', function (e) {
+      e.preventDefault();
+      e.stopPropagation();
+      var fd = new FormData();
+      var t = document.querySelector('input[name="_token"]');
+      if (t) fd.append('_token', t.value);
+      fd.append('id', btn.dataset.toggle);
+      fetch('/admin/widget/toggle', { method: 'POST', body: fd, credentials: 'same-origin' })
+        .then(function () { location.reload(); });
+    });
+  });
+
+  // 折叠分区
+  document.querySelectorAll('.cz-section-head').forEach(function (head) {
+    head.addEventListener('click', function () {
+      head.closest('.cz-section').classList.toggle('is-open');
+    });
+  });
+  var first = document.querySelector('.cz-section');
+  if (first) first.classList.add('is-open');
+
+  // 添加
+  document.querySelectorAll('[data-add]').forEach(function (btn) {
+    btn.addEventListener('click', function () {
+      var section = btn.closest('.cz-section');
+      var type = section.querySelector('.cz-add-type').value;
+      btn.disabled = true;
+      post('/admin/widget/add', { area: section.dataset.area, type: type }).then(function (res) {
+        if (res.code === 0) location.reload();
+        else { btn.disabled = false; alert(res.msg || '添加失败'); }
+      });
+    });
+  });
+
+  // 上移 / 下移
+  document.querySelectorAll('[data-up], [data-down]').forEach(function (btn) {
+    btn.addEventListener('click', function (e) {
+      e.preventDefault();
+      var item = btn.closest('.wg-item');
+      if (!item) return;
+      if (btn.hasAttribute('data-up')) {
+        var prev = item.previousElementSibling;
+        if (prev && prev.classList.contains('wg-item')) {
+          item.parentNode.insertBefore(item, prev);
+          saveOrder();
+        }
+      } else {
+        var next = item.nextElementSibling;
+        if (next && next.classList.contains('wg-item')) {
+          item.parentNode.insertBefore(next, item);
+          saveOrder();
+        }
+      }
+    });
+  });
+
+  // 拖拽排序
+  document.querySelectorAll('.wg-handle').forEach(function (handle) {
+    handle.addEventListener('dragstart', function (e) {
+      dragging = handle.closest('.wg-item');
+      dragging.classList.add('is-dragging');
+      e.dataTransfer.effectAllowed = 'move';
+      e.dataTransfer.setData('text/plain', dragging.dataset.id);
+    });
+    handle.addEventListener('dragend', function () {
+      if (dragging) dragging.classList.remove('is-dragging');
+      dragging = null;
+    });
+  });
+
+  document.querySelectorAll('.wg-drop').forEach(function (drop) {
+    drop.addEventListener('dragover', function (e) {
+      if (!dragging) return;
+      e.preventDefault();
+      drop.classList.add('is-over');
+      var after = null;
+      var items = [].slice.call(drop.querySelectorAll('.wg-item:not(.is-dragging)'));
+      for (var i = 0; i < items.length; i++) {
+        var box = items[i].getBoundingClientRect();
+        if (e.clientY < box.top + box.height / 2) { after = items[i]; break; }
+      }
+      var empty = drop.querySelector('.wg-empty');
+      if (after) drop.insertBefore(dragging, after);
+      else if (empty) drop.insertBefore(dragging, empty);
+      else drop.appendChild(dragging);
+    });
+    drop.addEventListener('dragleave', function (e) {
+      if (!drop.contains(e.relatedTarget)) drop.classList.remove('is-over');
+    });
+    drop.addEventListener('drop', function (e) {
+      e.preventDefault();
+      drop.classList.remove('is-over');
+      if (dragging) { saveOrder(); refreshEmpty(); }
+    });
+  });
+
+  // 设备预览宽度
+  document.querySelectorAll('.cz-devices button').forEach(function (btn) {
+    btn.addEventListener('click', function () {
+      document.querySelectorAll('.cz-devices button').forEach(function (b) { b.classList.toggle('is-active', b === btn); });
+      wrap.style.maxWidth = btn.dataset.w === '100%' ? '100%' : btn.dataset.w + 'px';
+    });
+  });
+
+  // 隐藏面板
+  var hideBtn = document.querySelector('[data-hide]');
+  var collapseBtn = document.querySelector('.cz-collapse');
+  function togglePanel() {
+    var hidden = root.classList.toggle('is-collapsed');
+    if (hideBtn) hideBtn.textContent = hidden ? '显示控制区' : '隐藏控制区';
+    if (collapseBtn) collapseBtn.textContent = hidden ? '›' : '‹';
+  }
+  document.querySelectorAll('[data-hide]').forEach(function (btn) {
+    btn.addEventListener('click', togglePanel);
+  });
+
+  refreshEmpty();
+})();
+</script>
+</body>
+</html>

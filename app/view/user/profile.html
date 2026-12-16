@@ -1,0 +1,174 @@
+{extend name="layout/base" /}
+
+{block name="title"}{$author.display} 的主页 · {$site.name}{/block}
+
+{block name="content"}
+<div class="wrap author-page">
+
+    <div class="breadcrumb"><a href="/">首页</a> <span>/</span> <a href="/archives">博客</a> <span>/</span> <span>{$author.display}</span></div>
+
+    <section class="author-hero">
+        <div class="author-hero-bg"></div>
+        <div class="author-hero-main">
+            {:avatar_html($author['avatar'] ?? '', $author['display'] ?? '', $author['username'] ?? '', 'author-hero-avatar')}
+            <div class="author-hero-info">
+                <h1 class="author-hero-name">{$author.display}
+                    {if $author.role == 'admin'}<span class="author-badge">站长</span>{/if}
+                </h1>
+                <div class="author-hero-handle">@{$author.username}</div>
+                <p class="author-hero-bio">{$author.bio|default='这个人很安静，还没有写简介。'}</p>
+                <div class="author-hero-meta">
+                    <span>{:icon('calendar')} 加入于 {$author.created_at|substr=0,10}</span>
+                    {if $author.last_active_at}<span>{:icon('clock')} 最近活跃 {$author.last_active_at|time_ago}</span>{/if}
+                </div>
+            </div>
+            <div class="author-hero-stats">
+                <div><b>{$stats.articles}</b><span>文章</span></div>
+                <div><b>{$stats.views|fmt_num}</b><span>阅读</span></div>
+                <div><b>{$stats.topics}</b><span>论坛主题</span></div>
+                <div><b>{$stats.replies}</b><span>论坛回复</span></div>
+                <div><b>{$stats.comments}</b><span>评论</span></div>
+            </div>
+        </div>
+    </section>
+
+    <div class="layout author-body">
+        <div class="main-col">
+
+            <div class="profile-tabs">
+                <a href="{:author_url($author, 0, 'articles')}" class="{if $tab == 'articles'}is-active{/if}">文章 <em>{$stats.articles}</em></a>
+                <a href="{:author_url($author, 0, 'topics')}" class="{if $tab == 'topics'}is-active{/if}">论坛主题 <em>{$stats.topics}</em></a>
+                <a href="{:author_url($author, 0, 'replies')}" class="{if $tab == 'replies'}is-active{/if}">论坛回复 <em>{$stats.replies}</em></a>
+                <a href="{:author_url($author, 0, 'comments')}" class="{if $tab == 'comments'}is-active{/if}">文章评论 <em>{$stats.comments}</em></a>
+            </div>
+
+            {if $tab == 'articles'}
+            <div class="post-list">
+                {volist name="articles" id="post"}
+                <article class="post-card">
+                    <a class="thumb" href="/archives/{$post.id}">
+                        {if $post.cover}
+                        <img src="{$post.cover}" alt="{$post.title}" loading="lazy">
+                        {else /}
+                        <span class="ph">{$post.category_name}</span>
+                        {/if}
+                    </a>
+                    <div class="body">
+                        <h3 class="post-title">
+                            <a class="cat-link" data-slug="{$post.category_slug}" href="/archives/category/{$post.category_slug}">{$post.category_name}</a>
+                            <a href="/archives/{$post.id}">{$post.title}</a>
+                        </h3>
+                        <p class="post-excerpt">{$post.excerpt}</p>
+                        <div class="post-meta">
+                            <span class="stat">{:icon('eye')} {$post.views|fmt_num}次阅读</span>
+                            <span class="stat">{:icon('chat')} {$post.comments}个评论</span>
+                            <span class="time">{:icon('clock')} {$post.created_at|substr=0,16}</span>
+                        </div>
+                    </div>
+                </article>
+                {/volist}
+                {empty name="articles"}
+                <div class="empty">这位用户还没有发布文章。</div>
+                {/empty}
+            </div>
+            {/if}
+
+            {if $tab == 'topics'}
+            <div class="simple-list">
+                {volist name="topics" id="t"}
+                <div class="simple-row">
+                    <span class="tag-board" style="color:{$t.board_color};background:rgba(20,20,20,.05);">{$t.board_name}</span>
+                    <div class="grow">
+                        <a href="/bbs/d/{$t.id}">{$t.title}</a>
+                        <div style="font-size:12px;color:#9a9a9a;">{$t.replies} 回复 · {$t.views|fmt_num} 阅读 · {$t.created_at|substr=0,16}</div>
+                    </div>
+                    <span class="time">{$t.last_reply_at|time_ago}</span>
+                </div>
+                {/volist}
+                {empty name="topics"}<div class="simple-row"><span class="empty-line">还没有发过主题</span></div>{/empty}
+            </div>
+            {/if}
+
+            {if $tab == 'replies'}
+            <div class="simple-list">
+                {volist name="replies" id="r"}
+                <div class="simple-row">
+                    <div class="grow">
+                        <a href="/bbs/d/{$r.topic_id}#reply-{$r.id}">{$r.content|excerpt_of=46}</a>
+                        <div style="font-size:12px;color:#9a9a9a;">回复于《{$r.topic_title|excerpt_of=24}》</div>
+                    </div>
+                    <span class="time">{$r.created_at|time_ago}</span>
+                </div>
+                {/volist}
+                {empty name="replies"}<div class="simple-row"><span class="empty-line">还没有回复过</span></div>{/empty}
+            </div>
+            {/if}
+
+            {if $tab == 'comments'}
+            <div class="simple-list">
+                {volist name="comments" id="c"}
+                <div class="simple-row">
+                    <div class="grow">
+                        <a href="/archives/{$c.article_id}#comments">{$c.content|excerpt_of=46}</a>
+                        <div style="font-size:12px;color:#9a9a9a;">评论于《{$c.article_title|excerpt_of=24}》</div>
+                    </div>
+                    <span class="time">{$c.created_at|time_ago}</span>
+                </div>
+                {/volist}
+                {empty name="comments"}<div class="simple-row"><span class="empty-line">还没有评论过文章</span></div>{/empty}
+            </div>
+            {/if}
+
+            {$pager|raw}
+        </div>
+
+        <aside class="sidebar">
+            <div class="card author-side-card">
+                <h3 class="card-title"><span>关于 TA</span></h3>
+                <div class="author-side-row"><span>用户名</span><b>@{$author.username}</b></div>
+                <div class="author-side-row"><span>加入时间</span><b>{$author.created_at|substr=0,10}</b></div>
+                <div class="author-side-row"><span>文章 / 论坛主题</span><b>{$stats.articles} / {$stats.topics}</b></div>
+                <div class="author-side-row"><span>论坛回复 / 评论</span><b>{$stats.replies} / {$stats.comments}</b></div>
+                <div class="author-side-row"><span>文章收到的评论</span><b>{$stats.received}</b></div>
+                <div class="author-side-row"><span>文章总阅读</span><b>{$stats.views|fmt_num}</b></div>
+            </div>
+
+            {if count($catDist)}
+            <div class="card">
+                <h3 class="card-title"><span>常写分类</span></h3>
+                <ul class="cat-list">
+                    {volist name="catDist" id="cd"}
+                    <li><a href="/archives/category/{$cd.slug}">{$cd.name}</a><small>{$cd.cnt} 篇</small></li>
+                    {/volist}
+                </ul>
+            </div>
+            {/if}
+
+            {if count($hotArticles)}
+            <div class="card">
+                <h3 class="card-title"><span>TA 的热门文章</span></h3>
+                <ul class="widget-links">
+                    {volist name="hotArticles" id="h"}
+                    <li><a href="/archives/{$h.id}">{$h.title}</a><span>{$h.views|fmt_num}</span></li>
+                    {/volist}
+                </ul>
+            </div>
+            {/if}
+
+            {if count($hotTopics)}
+            <div class="card">
+                <h3 class="card-title"><span>TA 的论坛热帖</span></h3>
+                {volist name="hotTopics" id="t"}
+                <div class="mini-post"><a href="/bbs/d/{$t.id}">
+                    <span class="t">{$t.title}</span>
+                    <span class="m"><em class="dot" style="background:{$t.board_color}"></em>{$t.board_name} · {$t.replies} 回复</span>
+                </a></div>
+                {/volist}
+            </div>
+            {/if}
+        </aside>
+    </div>
+</div>
+{/block}
+
+

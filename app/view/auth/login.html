@@ -1,0 +1,28 @@
+{extend name="layout/base" /}
+
+{block name="title"}登录 · {$site.name}{/block}
+
+{block name="content"}
+<div class="auth-page">
+    <div class="auth-card">
+        <h1>欢迎回来</h1>
+        <p class="sub">登录后可以发帖、评论与收藏内容。</p>
+
+        <form action="/login" method="post">
+            {:csrf_field()}
+            <input type="hidden" name="redirect" value="{$redirect|default='/'}">
+            <div class="form-row">
+                <label>用户名 / 邮箱</label>
+                <input class="input" type="text" name="account" autocomplete="username" required autofocus>
+            </div>
+            <div class="form-row">
+                <label>密码</label>
+                <input class="input" type="password" name="password" autocomplete="current-password" required>
+            </div>
+            <button class="btn btn-primary btn-block" type="submit">登录</button>
+        </form>
+
+        <div class="foot"><a href="/forgot" style="float:left;">忘记密码？</a>还没有账号？<a href="/register">立即注册</a></div>
+    </div>
+</div>
+{/block}

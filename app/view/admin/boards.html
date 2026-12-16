@@ -1,0 +1,53 @@
+{extend name="admin/layout" /}
+
+{block name="title"}版块管理{/block}
+
+{block name="content"}
+<div class="admin-head">
+    <div><h1>版块管理</h1><p>论坛版块，slug 用于 /bbs/t/{slug}；勾选「不在首页显示」的版块，其帖子只在版块页出现</p></div>
+</div>
+
+<div class="panel">
+    <div class="panel-head">新增版块</div>
+    <div class="panel-body">
+        <form action="/admin/board/save" method="post" style="display:flex;flex-wrap:wrap;gap:8px;align-items:center;">
+            {:csrf_field()}
+            <input type="hidden" name="id" value="0">
+            <input class="input" type="text" name="name" placeholder="版块名" required style="flex:1 1 140px;">
+            <input class="input" type="text" name="slug" placeholder="slug（英文）" style="flex:1 1 120px;">
+            <input class="input" type="text" name="description" placeholder="一句话描述" style="flex:2 1 200px;">
+            <input type="color" name="color" value="#d9251d" style="width:52px;height:32px;border:1px solid #8c8f94;border-radius:3px;background:#fff;padding:3px;">
+            <input class="input" type="number" name="sort" placeholder="排序" value="0" style="width:74px;">
+            <label style="display:flex;align-items:center;gap:4px;font-size:12px;color:#50575e;white-space:nowrap;"><input type="checkbox" name="hide_home" value="1"> 不在首页显示</label>
+            <button class="btn btn-primary" type="submit">添加</button>
+        </form>
+    </div>
+</div>
+
+<div class="panel">
+    <div class="panel-head">已有版块</div>
+    <div class="panel-body" style="display:flex;flex-direction:column;gap:12px;">
+        {volist name="list" id="b"}
+        <div style="display:flex;flex-wrap:wrap;gap:8px;align-items:center;padding-bottom:12px;border-bottom:1px solid #f0f0f1;">
+            <form action="/admin/board/save" method="post" style="flex:1 1 auto;display:flex;flex-wrap:wrap;gap:8px;align-items:center;">
+                {:csrf_field()}
+                <input type="hidden" name="id" value="{$b.id}">
+                <input class="input" type="text" name="name" value="{$b.name}" style="flex:1 1 130px;">
+                <input class="input" type="text" name="slug" value="{$b.slug}" style="flex:1 1 110px;">
+                <input class="input" type="text" name="description" value="{$b.description}" style="flex:2 1 180px;">
+                <input type="color" name="color" value="{$b.color}" style="width:52px;height:32px;border:1px solid #8c8f94;border-radius:3px;background:#fff;padding:3px;">
+                <input class="input" type="number" name="sort" value="{$b.sort}" style="width:70px;">
+                <label style="display:flex;align-items:center;gap:4px;font-size:12px;color:#50575e;white-space:nowrap;"><input type="checkbox" name="hide_home" value="1" {if $b.hide_home}checked{/if}> 不在首页显示</label>
+                <button class="btn btn-ghost" type="submit">保存</button>
+            </form>
+            <form action="/admin/board/delete" method="post" data-confirm="确定删除版块「{$b.name}」？">
+                {:csrf_field()}
+                <input type="hidden" name="id" value="{$b.id}">
+                <button class="btn btn-ghost" type="submit" style="color:#b32d2e;border-color:#c3c4c7;">删除（{$b.count}）</button>
+            </form>
+        </div>
+        {/volist}
+        {empty name="list"}<div style="color:#646970;">还没有版块</div>{/empty}
+    </div>
+</div>
+{/block}

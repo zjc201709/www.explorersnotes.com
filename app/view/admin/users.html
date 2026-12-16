@@ -1,0 +1,263 @@
+{extend name="admin/layout" /}
+
+{block name="title"}用户管理{/block}
+
+{block name="content"}
+<style>
+.usr-filter { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin-bottom: 14px; }
+.usr-filter .input, .usr-filter .select { height: 32px; font-size: 13px; }
+.usr-cell { display: flex; align-items: center; gap: 10px; }
+.usr-cell .avatar { width: 34px; height: 34px; border-radius: 50%; object-fit: cover; background: #f0f0f1; }
+.usr-name { font-size: 13.5px; font-weight: 600; color: #2271b1; text-decoration: none; }
+.usr-name:hover { color: #135e96; text-decoration: underline; }
+.usr-sub { font-size: 12px; color: #8c8f94; margin-top: 2px; }
+.usr-chip { display: inline-block; padding: 1px 8px; border-radius: 10px; font-size: 11.5px; line-height: 18px; white-space: nowrap; }
+.usr-chip.ok { background: #edfaef; color: #1a7f37; }
+.usr-chip.off { background: #fdecec; color: #b32d2e; }
+.usr-chip.role { background: #eef4fb; color: #2271b1; }
+.usr-chip.warn { background: #fdf3e7; color: #b25c00; }
+.usr-empty { padding: 34px 0; text-align: center; color: #8c8f94; font-size: 13px; }
+
+.u-edit { position: fixed; inset: 0; z-index: 900; display: flex; align-items: center; justify-content: center; padding: 20px; }
+.u-edit[hidden] { display: none; }
+.u-edit-mask { position: absolute; inset: 0; background: rgba(15,23,42,.45); }
+.u-edit-card { position: relative; width: 560px; max-width: 100%; max-height: 92vh; overflow-y: auto; background: #fff; border-radius: 10px; box-shadow: 0 24px 60px rgba(15,23,42,.26); }
+.u-edit-head { display: flex; align-items: center; gap: 10px; padding: 14px 20px; border-bottom: 1px solid #e8eaed; position: sticky; top: 0; background: #fff; border-radius: 10px 10px 0 0; }
+.u-edit-head img { width: 34px; height: 34px; border-radius: 50%; object-fit: cover; background: #f0f0f1; }
+.u-edit-head b { font-size: 14.5px; color: #1d2327; }
+.u-edit-head span { font-size: 12px; color: #8c8f94; }
+.u-edit-x { margin-left: auto; border: 0; background: none; font-size: 20px; line-height: 1; color: #8c8f94; cursor: pointer; }
+.u-edit-x:hover { color: #1d2327; }
+.u-edit-body { padding: 16px 20px 2px; display: grid; grid-template-columns: 1fr 1fr; gap: 12px 14px; }
+.u-edit-body > div.full { grid-column: 1 / -1; }
+.u-edit-body label { display: block; font-size: 12px; color: #646970; margin-bottom: 5px; }
+.u-edit-body .input, .u-edit-body .select { width: 100%; box-sizing: border-box; }
+.u-edit-body .hint { font-size: 11.5px; color: #a7aaad; margin-top: 4px; }
+.u-edit-foot { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 14px 20px; border-top: 1px solid #e8eaed; margin-top: 14px; }
+.usr-num { font-size: 13px; font-variant-numeric: tabular-nums; color: #3c434a; text-align: center; }
+.usr-num.is-zero { color: #c3c4c7; }
+.usr-mail-t { display: block; font-size: 13px; color: #2c3338; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.usr-mail .usr-chip { margin-top: 4px; }
+.wp-list td:has(> .usr-chip.role), .wp-list td > .usr-chip.role { white-space: nowrap; }
+</style>
+
+<div class="admin-head">
+    <div>
+        <h1>用户管理</h1>
+        <p>共 <b>{$total}</b> 位用户 · 可编辑昵称、角色与状态{if can('user.edit_account')}，以及用户名与邮箱{/if}</p>
+    </div>
+</div>
+
+<form class="usr-filter" action="/admin/users" method="get">
+    <input class="input" style="width:210px;" type="search" name="kw" value="{$kw}" placeholder="搜昵称 / 用户名 / 邮箱">
+    <select class="select" name="role_id" style="width:130px;">
+        <option value="0">全部角色</option>
+        {foreach $roles as $role}
+        <option value="{$role.id}" {if $roleId == $role.id}selected{/if}>{$role.name}</option>
+        {/foreach}
+    </select>
+    <select class="select" name="status" style="width:110px;">
+        <option value="">全部状态</option>
+        <option value="1" {if $status === 1}selected{/if}>正常</option>
+        <option value="0" {if $status === 0}selected{/if}>禁用</option>
+    </select>
+    <button class="btn btn-primary" type="submit">筛选</button>
+    {if $kw || $roleId || $status !== null}<a class="btn btn-ghost" href="/admin/users">重置</a>{/if}
+</form>
+
+<div class="wp-list">
+    <table>
+        <colgroup>
+            <col style="width:20%">
+            <col style="width:22%">
+            <col style="width:8%">
+            <col style="width:7%">
+            <col style="width:6%">
+            <col style="width:6%">
+            <col style="width:6%">
+            <col style="width:6%">
+            <col style="width:19%">
+        </colgroup>
+        <thead>
+        <tr>
+            <th>用户</th>
+            <th>邮箱</th>
+            <th>角色</th>
+            <th>状态</th>
+            <th title="博客文章数">博客</th>
+            <th title="文章评论数">评论</th>
+            <th title="论坛主题数">帖子</th>
+            <th title="论坛回帖数">回帖</th>
+            <th>注册时间 / 操作</th>
+        </tr>
+        </thead>
+        <tbody>
+        {volist name="list" id="u"}
+        <tr>
+            <td>
+                <div class="usr-cell">
+                    <img class="avatar" src="{$u.avatar|default='/assets/img/avatar.svg'}" alt="">
+                    <div>
+                        <a class="usr-name" href="{:author_url($u)}" target="_blank">{$u.nickname}</a>
+                        <div class="usr-sub">@{$u.username} · ID {$u.id}</div>
+                    </div>
+                </div>
+            </td>
+            <td class="usr-mail" title="{$u.email}">
+                <span class="usr-mail-t">{$u.email|default='—'}</span>
+                {if $u.email && !$u.email_verified}<span class="usr-chip warn">未激活</span>{/if}
+            </td>
+            <td><span class="usr-chip role">{$u.role_name}</span></td>
+            <td>
+                {if $u.status == 1}<span class="usr-chip ok">正常</span>{else}<span class="usr-chip off">禁用</span>{/if}
+            </td>
+            <td class="usr-num{if $u.n_articles == 0} is-zero{/if}">{$u.n_articles}</td>
+            <td class="usr-num{if $u.n_comments == 0} is-zero{/if}">{$u.n_comments}</td>
+            <td class="usr-num{if $u.n_topics == 0} is-zero{/if}">{$u.n_topics}</td>
+            <td class="usr-num{if $u.n_replies == 0} is-zero{/if}">{$u.n_replies}</td>
+            <td>
+                <div style="font-size:12.5px;color:#646970;">{$u.created_at|substr=0,10}</div>
+                <div class="row-actions">
+                    <a href="#" class="u-open"
+                        data-id="{$u.id}" data-avatar="{$u.avatar|default='/assets/img/avatar.svg'}"
+                        data-nickname="{$u.nickname}" data-username="{$u.username}"
+                        data-email="{$u.email}" data-role="{$u.role_id}" data-status="{$u.status}"
+                        data-verified="{$u.email_verified}">编辑</a>
+                    {if !$u.email_verified}
+                    <form action="/admin/user/verify" method="post" style="display:inline;margin:0;">
+                        {:csrf_field()}
+                        <input type="hidden" name="id" value="{$u.id}">
+                        <button type="submit" class="linklike">激活邮箱</button>
+                    </form>
+                    {/if}
+                </div>
+            </td>
+        </tr>
+        {/volist}
+        {empty name="list"}<tr><td colspan="6"><div class="usr-empty">没有匹配的用户</div></td></tr>{/empty}
+        </tbody>
+    </table>
+</div>
+
+{$pager|raw}
+
+<div class="u-edit" id="u-edit" hidden>
+    <div class="u-edit-mask" data-u-close></div>
+    <div class="u-edit-card">
+        <div class="u-edit-head">
+            <img src="/assets/img/avatar.svg" id="u-avatar" alt="">
+            <div>
+                <b id="u-head-name">编辑用户</b>
+                <span id="u-head-sub" style="display:block;"></span>
+            </div>
+            <button type="button" class="u-edit-x" data-u-close>×</button>
+        </div>
+        <form action="/admin/user/save" method="post" id="u-form">
+            {:csrf_field()}
+            <input type="hidden" name="id" id="u-id">
+            <div class="u-edit-body">
+                <div class="full">
+                    <label>昵称</label>
+                    <input class="input" type="text" name="nickname" id="u-nickname" maxlength="20">
+                    <div class="hint">前台显示的名字，不能与其他人的昵称或用户名重复。</div>
+                </div>
+
+                {if can('user.edit_account')}
+                <div>
+                    <label>用户名</label>
+                    <input class="input" type="text" name="username" id="u-username">
+                </div>
+                <div>
+                    <label>邮箱</label>
+                    <input class="input" type="email" name="email" id="u-email">
+                </div>
+                {else /}
+                <div>
+                    <label>用户名</label>
+                    <input class="input" type="text" id="u-username" readonly style="background:#f6f7f9;color:#8c8f94;cursor:not-allowed;">
+                </div>
+                <div>
+                    <label>邮箱</label>
+                    <input class="input" type="text" id="u-email" readonly style="background:#f6f7f9;color:#8c8f94;cursor:not-allowed;">
+                </div>
+                <div class="full hint" style="margin-top:-4px;">你没有「修改用户的用户名 / 邮箱」权限，这两项只读。</div>
+                {/if}
+
+                <div>
+                    <label>角色</label>
+                    <select class="select" name="role_id" id="u-role">
+                        {foreach $roles as $role}
+                        <option value="{$role.id}">{$role.name}</option>
+                        {/foreach}
+                    </select>
+                </div>
+                <div>
+                    <label>状态</label>
+                    <select class="select" name="status" id="u-status">
+                        <option value="1">正常</option>
+                        <option value="0">禁用</option>
+                    </select>
+                </div>
+                <div class="full">
+                    <label>重置密码</label>
+                    <input class="input" type="text" name="password" id="u-password" placeholder="留空则不修改，至少 6 位" autocomplete="new-password">
+                </div>
+            </div>
+            <div class="u-edit-foot">
+                <div style="margin-left:auto;display:flex;gap:10px;">
+                    <button type="button" class="btn btn-ghost" data-u-close>取消</button>
+                    <button type="submit" class="btn btn-primary">保存</button>
+                </div>
+            </div>
+        </form>
+        <form action="/admin/user/verify" method="post" id="u-verify" style="display:none;margin:0;padding:0 20px 14px;">
+            {:csrf_field()}
+            <input type="hidden" name="id" id="u-verify-id">
+            <button class="btn btn-ghost" type="submit" style="padding:6px 12px;font-size:12.5px;">手动激活该用户邮箱</button>
+        </form>
+    </div>
+</div>
+{/block}
+
+{block name="script"}
+<style>
+.linklike { border: 0; background: none; padding: 0; color: #2271b1; font-size: 12.5px; cursor: pointer; font-family: inherit; }
+.linklike:hover { color: #135e96; text-decoration: underline; }
+</style>
+<script>
+(function () {
+  var box = document.getElementById('u-edit');
+  var verify = document.getElementById('u-verify');
+  function $(id) { return document.getElementById(id); }
+
+  document.addEventListener('click', function (e) {
+    var open = e.target.closest('.u-open');
+    if (open && open.tagName === 'A') {
+      e.preventDefault();
+      var d = open.dataset;
+      $('u-id').value = d.id;
+      $('u-nickname').value = d.nickname || '';
+      var un = $('u-username'), em = $('u-email');
+      if (un) un.value = d.username || '';
+      if (em) em.value = d.email || '';
+      $('u-role').value = d.role;
+      $('u-status').value = d.status;
+      $('u-password').value = '';
+      $('u-avatar').src = d.avatar || '/assets/img/avatar.svg';
+      $('u-head-name').textContent = d.nickname || '编辑用户';
+      $('u-head-sub').textContent = '@' + (d.username || '') + ' · ID ' + d.id;
+      if (d.verified === '1') {
+        verify.style.display = 'none';
+      } else {
+        verify.style.display = 'block';
+        $('u-verify-id').value = d.id;
+      }
+      box.hidden = false;
+      return;
+    }
+    if (e.target.closest('[data-u-close]')) { box.hidden = true; }
+  });
+  document.addEventListener('keydown', function (e) { if (e.key === 'Escape') box.hidden = true; });
+})();
+</script>
+{/block}

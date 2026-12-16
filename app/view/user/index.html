@@ -1,0 +1,316 @@
+{extend name="layout/base" /}
+
+{block name="title"}个人中心 · {$site.name}{/block}
+
+{block name="content"}
+<div class="wrap pc-wrap">
+    <div class="breadcrumb"><a href="/">首页</a> <span>/</span> <span>个人中心</span></div>
+
+    <div class="pc-hero">
+        <div class="pc-cover"></div>
+        <div class="pc-hero-main">
+            {:avatar_html($user['avatar'] ?? '', $user['nickname'] ?? '', $user['username'] ?? '', 'pc-avatar', '', 'id="pc-avatar-img"')}
+            <div class="pc-id">
+                <h1>{$user.nickname|default=$user.username}</h1>
+                <div class="pc-meta">
+                    <span>@{$user.username}</span>
+                    <i>·</i>
+                    <span>注册于 {$user.created_at|substr=0,10}</span>
+                    {if $user.email_verified}
+                    <i>·</i><span class="pc-chip pc-chip-ok">{:icon('check')} 邮箱已验证</span>
+                    {else /}
+                    <i>·</i><a class="pc-chip pc-chip-warn" href="/verify/pending">邮箱未验证</a>
+                    {/if}
+                </div>
+                <p class="pc-bio">{$user.bio|default='还没有填简介，写一句让别人认识你。'}</p>
+            </div>
+            <div class="pc-stats">
+                <a href="{:author_url($user, 0, 'topics')}"><b>{$cnt.topics}</b><span>主题</span></a>
+                <a href="{:author_url($user, 0, 'replies')}"><b>{$cnt.replies}</b><span>回复</span></a>
+                <a href="{:author_url($user, 0, 'comments')}"><b>{$cnt.comments}</b><span>评论</span></a>
+                <a href="{:author_url($user, 0, 'articles')}"><b>{$cnt.articles}</b><span>文章</span></a>
+            </div>
+        </div>
+        <div class="pc-hero-foot">
+            <a class="pc-link" href="{:author_url($user)}">{:icon('user')} 查看我的公开主页</a>
+            {if $user.role == 'admin'}<a class="pc-link" href="/admin">{:icon('settings')} 管理后台</a>{/if}
+        </div>
+    </div>
+
+    <div class="pc-grid">
+        <div class="pc-main">
+            <div class="card pc-card">
+                <div class="pc-tabs">
+                    <a href="#topics" class="is-on" data-tab="topics">我的主题 <em>{$cnt.topics}</em></a>
+                    <a href="#replies" data-tab="replies">我的回复 <em>{$cnt.replies}</em></a>
+                    <a href="#comments" data-tab="comments">我的评论 <em>{$cnt.comments}</em></a>
+                </div>
+
+                <div class="pc-pane" data-pane="topics">
+                    {volist name="topics" id="t"}
+                    <div class="pc-item">
+                        <div class="pc-item-top">
+                            <span class="pc-board" style="color:{$t.board_color};border-color:{$t.board_color}">{$t.board_name}</span>
+                            <a class="pc-title" href="/bbs/d/{$t.id}">{$t.title}</a>
+                        </div>
+                        <div class="pc-item-meta">
+                            <span>{:icon('clock')} {$t.created_at|time_ago}</span>
+                            <span>{:icon('chat')} {$t.replies} 回复</span>
+                            <span>{:icon('eye')} {$t.views} 浏览</span>
+                        </div>
+                    </div>
+                    {/volist}
+                    {empty name="topics"}
+                    <div class="pc-empty">{:icon('chat')}<p>还没有发过主题</p><a class="btn btn-primary" href="/bbs">去论坛逛逛</a></div>
+                    {/empty}
+                </div>
+
+                <div class="pc-pane" data-pane="replies" hidden>
+                    {volist name="replies" id="r"}
+                    <div class="pc-item">
+                        <a class="pc-title" href="/bbs/d/{$r.topic_id}#reply-{$r.id}">{$r.content|excerpt_of=60}</a>
+                        <div class="pc-item-meta">
+                            <span class="pc-quote">《{$r.topic_title|excerpt_of=22}》</span>
+                            <span>{:icon('clock')} {$r.created_at|time_ago}</span>
+                        </div>
+                    </div>
+                    {/volist}
+                    {empty name="replies"}
+                    <div class="pc-empty">{:icon('reply')}<p>还没有回复过别人</p></div>
+                    {/empty}
+                </div>
+
+                <div class="pc-pane" data-pane="comments" hidden>
+                    {volist name="comments" id="c"}
+                    <div class="pc-item">
+                        <a class="pc-title" href="/archives/{$c.article_id}#comments">{$c.content|excerpt_of=60}</a>
+                        <div class="pc-item-meta">
+                            <span class="pc-quote">《{$c.article_title|excerpt_of=22}》</span>
+                            <span>{:icon('clock')} {$c.created_at|time_ago}</span>
+                        </div>
+                    </div>
+                    {/volist}
+                    {empty name="comments"}
+                    <div class="pc-empty">{:icon('file')}<p>还没有评论过文章</p></div>
+                    {/empty}
+                </div>
+            </div>
+        </div>
+
+        <aside class="pc-side">
+            <div class="card pc-card">
+                <h3 class="pc-card-title">基本资料</h3>
+                {if $user.pending_at}
+                <div class="pc-audit-tip">
+                    {:icon('bell')}
+                    <div>
+                        <b>昵称 / 头像修改审核中</b>
+                        <div class="pc-audit-sub">
+                            {if $user.pending_nickname && $user.pending_nickname != $user.nickname}昵称：{$user.pending_nickname}{/if}
+                            {if $user.pending_avatar && $user.pending_avatar != $user.avatar}头像：<img src="{$user.pending_avatar}" alt="" class="pc-audit-av">{/if}
+                        </div>
+                        <div class="pc-audit-sub">提交于 {$user.pending_at}，审核通过后自动替换当前显示。</div>
+                    </div>
+                </div>
+                {/if}
+                <form action="/user/profile" method="post">
+                    {:csrf_field()}
+                    <div class="pc-avatar-row">
+                        {:avatar_html($user['avatar'] ?? '', $user['nickname'] ?? '', $user['username'] ?? '', 'pc-avatar-sm', '', 'id="pc-avatar-preview"')}
+                        <div>
+                            <button type="button" class="btn btn-ghost pc-upload" id="pc-avatar-open">
+                                {:icon('camera')} 更换头像
+                            </button>
+                            <p class="pc-hint">从我的附件库选一张，建议 1:1 正方形；改头像和昵称需管理员审核</p>
+                        </div>
+                    </div>
+                    <input type="hidden" name="avatar" value="{$user.avatar}" id="pc-avatar-value">
+                    <div class="form-row">
+                        <label>昵称</label>
+                        <input class="input" type="text" name="nickname" value="{$user.nickname}" maxlength="20" required>
+                    </div>
+                    <div class="form-row">
+                        <label>简介 <span class="pc-hint-inline">最多 100 字</span></label>
+                        <textarea class="textarea" name="bio" maxlength="100" style="min-height:84px;">{$user.bio}</textarea>
+                    </div>
+                    <button class="btn btn-primary btn-block" type="submit">保存资料</button>
+                </form>
+            </div>
+
+            <div class="card pc-card">
+                <h3 class="pc-card-title">通知设置</h3>
+                <form action="/user/notify" method="post">
+                    {:csrf_field()}
+                    <p class="pc-hint" style="margin:0 0 10px;">勾选你想接收的提醒。账号安全提醒（改密码、异地登录）的站内消息会一直发送，不能关闭。</p>
+                    <div class="nt-table">
+                        <div class="nt-head"><span>事件</span><span>站内消息</span><span>邮件</span></div>
+                        {foreach $events as $k => $label}
+                        <div class="nt-row">
+                            <span class="nt-label">{$label}</span>
+                            <label class="nt-cell">
+                                <input type="checkbox" name="site_{$k}" value="1" {if $prefs['site'][$k] || in_array($k, ['security','login'], true)}checked{/if}{if in_array($k, ['security','login'], true)} disabled{/if}>
+                            </label>
+                            <label class="nt-cell">
+                                <input type="checkbox" name="mail_{$k}" value="1" {if $prefs['mail'][$k]}checked{/if}>
+                            </label>
+                        </div>
+                        {/foreach}
+                    </div>
+                    {if !$mailOn}
+                    <p class="pc-hint" style="margin:10px 0 0;color:#c08a00;">站点暂未开启邮件服务，勾选邮件也不会发出，等站长配置好 SMTP 后自动生效。</p>
+                    {/if}
+                    <button class="btn btn-ghost btn-block" type="submit" style="margin-top:12px;">保存通知设置</button>
+                </form>
+            </div>
+
+            <div class="card pc-card">
+                <h3 class="pc-card-title">修改密码</h3>
+                <form action="/user/password" method="post">
+                    {:csrf_field()}
+                    <div class="form-row">
+                        <label>原密码</label>
+                        <input class="input" type="password" name="old_password" required>
+                    </div>
+                    <div class="form-row">
+                        <label>新密码</label>
+                        <input class="input" type="password" name="new_password" minlength="6" required>
+                    </div>
+                    <div class="form-row">
+                        <label>确认新密码</label>
+                        <input class="input" type="password" name="new_password_confirm" minlength="6" required>
+                    </div>
+                    <button class="btn btn-ghost btn-block" type="submit">更新密码</button>
+                </form>
+            </div>
+        </aside>
+    </div>
+</div>
+
+<div class="av-modal" id="av-modal" hidden>
+    <div class="av-mask" data-av-close></div>
+    <div class="av-card" role="dialog" aria-label="选择头像">
+        <div class="av-head">
+            <b>我的附件库</b>
+            <button type="button" class="av-x" data-av-close aria-label="关闭">×</button>
+        </div>
+        <div class="av-bar">
+            <label class="btn btn-primary av-upload">
+                上传新图片<input type="file" accept="image/*" id="av-upload-file">
+            </label>
+            <span class="av-tip" id="av-tip"></span>
+        </div>
+        <div class="av-grid" id="av-grid"></div>
+    </div>
+</div>
+{/block}
+
+{block name="script"}
+<script>
+(function () {
+  // 标签切换
+  var tabs = document.querySelectorAll('.pc-tabs a');
+  var panes = document.querySelectorAll('.pc-pane');
+  tabs.forEach(function (a) {
+    a.addEventListener('click', function (e) {
+      e.preventDefault();
+      var key = a.getAttribute('data-tab');
+      tabs.forEach(function (x) { x.classList.toggle('is-on', x === a); });
+      panes.forEach(function (p) { p.hidden = p.getAttribute('data-pane') !== key; });
+    });
+  });
+
+  // 头像：从「我的附件库」里选
+  var field = document.getElementById('pc-avatar-value');
+  var preview = document.getElementById('pc-avatar-preview');
+  var heroImg = document.getElementById('pc-avatar-img');
+  var openBtn = document.getElementById('pc-avatar-open');
+  var modal = document.getElementById('av-modal');
+  var grid = document.getElementById('av-grid');
+  var tip = document.getElementById('av-tip');
+  var tokenInput = document.querySelector('input[name="_token"]');
+
+  function swapAvatar(el, cls, url) {
+    if (!el) return el;
+    if (el.tagName === 'IMG') { el.src = url; return el; }
+    var img = document.createElement('img');
+    img.className = cls;
+    img.id = el.id;
+    img.src = url;
+    img.alt = '';
+    el.parentNode.replaceChild(img, el);
+    return img;
+  }
+
+  function applyAvatar(url) {
+    field.value = url;
+    preview = swapAvatar(preview, 'pc-avatar-sm', url);
+    heroImg = swapAvatar(heroImg, 'pc-avatar', url);
+    modal.hidden = true;
+  }
+
+  function renderList(list) {
+    if (!list.length) {
+      grid.innerHTML = '<div class="av-empty">附件库里还没有图片，先上传一张吧</div>';
+      return;
+    }
+    grid.innerHTML = list.map(function (it) {
+      return '<button type="button" class="av-item" data-url="' + it.url + '">' +
+        '<img src="' + it.url + '" alt="" loading="lazy">' +
+        '<span class="av-pick">使用</span></button>';
+    }).join('');
+  }
+
+  function load() {
+    tip.textContent = '加载中…';
+    fetch('/media/list?mine=1&limit=120&kind=image', { credentials: 'same-origin' })
+      .then(function (r) { return r.json(); })
+      .then(function (res) {
+        tip.textContent = '';
+        renderList((res && res.data) || []);
+      })
+      .catch(function () { tip.textContent = '加载失败，请重试'; });
+  }
+
+  if (openBtn && modal) {
+    openBtn.addEventListener('click', function () {
+      modal.hidden = false;
+      load();
+    });
+    modal.addEventListener('click', function (e) {
+      if (e.target.closest('[data-av-close]')) { modal.hidden = true; }
+      var item = e.target.closest('.av-item');
+      if (item) { applyAvatar(item.getAttribute('data-url')); }
+    });
+    document.addEventListener('keydown', function (e) {
+      if (e.key === 'Escape') modal.hidden = true;
+    });
+
+    var upInput = document.getElementById('av-upload-file');
+    if (upInput) {
+      upInput.addEventListener('change', function () {
+        var file = upInput.files && upInput.files[0];
+        if (!file) return;
+        tip.textContent = '上传中…';
+        var fd = new FormData();
+        fd.append('file', file);
+        var xhr = new XMLHttpRequest();
+        xhr.open('POST', '/upload/image');
+        if (tokenInput) xhr.setRequestHeader('X-CSRF-Token', tokenInput.value);
+        xhr.onload = function () {
+          tip.textContent = '';
+          try {
+            var res = JSON.parse(xhr.responseText);
+            if (res.code === 0 && res.data.url) { applyAvatar(res.data.url); }
+            else { tip.textContent = res.msg || '上传失败'; }
+          } catch (err) { tip.textContent = '上传失败'; }
+        };
+        xhr.onerror = function () { tip.textContent = '上传失败'; };
+        xhr.send(fd);
+      });
+    }
+  }})();
+</script>
+{/block}
+
+
+

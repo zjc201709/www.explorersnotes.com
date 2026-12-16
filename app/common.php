@@ -1,0 +1,2526 @@
+<?php
+
+use think\facade\Db;
+
+if (!function_exists('e')) {
+    /** 模板输出转义 */
+    function e($value): string
+    {
+        return htmlspecialchars((string) $value, ENT_QUOTES, 'UTF-8');
+    }
+}
+
+if (!function_exists('current_user')) {
+    /** 当前登录用户（含缓存） */
+    function current_user(): ?array
+    {
+        static $cache = null;
+        static $loaded = false;
+
+        if ($loaded) {
+            return $cache;
+        }
+        $loaded = true;
+
+        $id = session('user_id');
+        if (!$id) {
+            return $cache = null;
+        }
+        try {
+            $user = Db::name('users')->where('id', $id)->where('status', 1)->find();
+        } catch (\Throwable $e) {
+            return $cache = null;
+        }
+        return $cache = $user ?: null;
+    }
+}
+
+if (!function_exists('is_admin')) {
+    function is_admin(?array $user = null): bool
+    {
+        $user = $user ?? current_user();
+        if (!$user) {
+            return false;
+        }
+        if (($user['role'] ?? '') === 'admin') {
+            return true;
+        }
+        return (int) ($user['role_id'] ?? 0) === 1;
+    }
+}
+
+if (!function_exists('role_of')) {
+    /** 读取角色（含权限数组） */
+    function role_of(?array $user = null): ?array
+    {
+        static $cache = [];
+        $user = $user ?? current_user();
+        if (!$user) {
+            return null;
+        }
+        $rid = (int) ($user['role_id'] ?? 0);
+        if ($rid <= 0) {
+            $rid = ($user['role'] ?? '') === 'admin' ? 1 : 3;
+        }
+        if (isset($cache[$rid])) {
+            return $cache[$rid];
+        }
+        try {
+            $role = Db::name('roles')->where('id', $rid)->find();
+        } catch (\Throwable $e) {
+            $role = null;
+        }
+        if ($role) {
+            $role['perms'] = json_decode((string) $role['perms'], true) ?: [];
+        }
+        return $cache[$rid] = $role;
+    }
+}
+
+if (!function_exists('can')) {
+    /** 是否有某个权限 */
+    function can(string $perm, ?array $user = null): bool
+    {
+        $user = $user ?? current_user();
+        if (!$user) {
+            return false;
+        }
+        $role = role_of($user);
+        if (!$role) {
+            return ($user['role'] ?? '') === 'admin';
+        }
+        if (!empty($role['is_admin']) && (int) $role['id'] === 1) {
+            return true;
+        }
+        return in_array($perm, $role['perms'] ?? [], true);
+    }
+}
+
+if (!function_exists('avatar_url')) {
+    function avatar_url(?array $user): string
+    {
+        if ($user && !empty($user['avatar'])) {
+            return $user['avatar'];
+        }
+        return '/assets/img/avatar.svg';
+    }
+}
+
+if (!function_exists('avatar_char')) {
+    /** 无头像时取昵称首字，昵称为空则取用户名首字母（大写） */
+    function avatar_char(?string $name, ?string $username = ''): string
+    {
+        $name = trim((string) $name);
+        if ($name !== '') {
+            return mb_strtoupper(mb_substr($name, 0, 1));
+        }
+        $username = trim((string) $username);
+        if ($username !== '') {
+            return mb_strtoupper(mb_substr($username, 0, 1));
+        }
+        return 'U';
+    }
+}
+
+if (!function_exists('avatar_html')) {
+    /** 统一头像输出：有头像出 img，无头像出头字圆形块 */
+    function avatar_html($avatar = '', ?string $name = '', ?string $username = '', string $class = 'avatar', string $alt = '', string $attrs = ''): string
+    {
+        $avatar = trim((string) $avatar);
+        $class  = htmlspecialchars(trim($class) ?: 'avatar', ENT_QUOTES, 'UTF-8');
+        $name   = (string) $name;
+        $alt    = htmlspecialchars($alt !== '' ? $alt : ($name !== '' ? $name : (string) $username), ENT_QUOTES, 'UTF-8');
+        $attrs  = trim($attrs) !== '' ? ' ' . $attrs : '';
+
+        if ($avatar !== '') {
+            return '<img class="' . $class . '" src="' . htmlspecialchars($avatar, ENT_QUOTES, 'UTF-8') . '" alt="' . $alt . '"' . $attrs . ' loading="lazy">';
+        }
+
+        $palette = [
+            ['#5b8def', '#3d6fe0'],
+            ['#f0a24b', '#e0812f'],
+            ['#54b98c', '#2f9b6c'],
+            ['#a480e0', '#8a5fd0'],
+            ['#e2778f', '#cf566f'],
+            ['#4bb6c4', '#319aa8'],
+            ['#7d8f9e', '#5f7180'],
+        ];
+        $seed = crc32($name !== '' ? $name : (string) $username);
+        $pair = $palette[$seed % count($palette)];
+        $char = avatar_char($name, (string) $username);
+        $style = 'background:linear-gradient(135deg,' . $pair[0] . ',' . $pair[1] . ')';
+
+        return '<span class="' . $class . ' avatar-ch" style="' . $style . '" aria-label="' . $alt . '"' . $attrs . '>' . htmlspecialchars($char, ENT_QUOTES, 'UTF-8') . '</span>';
+    }
+}
+
+if (!function_exists('identity_conflict')) {
+    /**
+     * 用户名 / 昵称 / 邮箱 三者全局互斥（含他人待审昵称）
+     *
+     * @param string $field    username | nickname | email
+     * @param string $value    待检查的值
+     * @param int    $exceptId 排除的用户 id（自己改资料时传自己的 id）
+     * @return string 冲突说明；返回空字符串表示可用
+     */
+    function identity_conflict(string $field, string $value, int $exceptId = 0): string
+    {
+        $value = trim($value);
+        if ($value === '') {
+            return '';
+        }
+
+        $labels = ['username' => '用户名', 'nickname' => '昵称', 'email' => '邮箱'];
+        $label  = $labels[$field] ?? '资料';
+
+        try {
+            $q = Db::name('users')->where(function ($w) use ($value) {
+                $w->where('username', $value)
+                    ->whereOr('nickname', $value)
+                    ->whereOr('pending_nickname', $value)
+                    ->whereOr('email', $value);
+            });
+            if ($exceptId > 0) {
+                $q->where('id', '<>', $exceptId);
+            }
+            $hit = $q->field('id,username,nickname,pending_nickname,email')->find();
+        } catch (\Throwable $e) {
+            return '';
+        }
+
+        if (!$hit) {
+            return '';
+        }
+
+        $names = [
+            'username'         => '用户名',
+            'nickname'         => '昵称',
+            'pending_nickname' => '昵称（他人待审）',
+            'email'            => '邮箱',
+        ];
+        foreach ($names as $k => $name) {
+            $cur = (string) ($hit[$k] ?? '');
+            if ($cur === '' || mb_strtolower($cur) !== mb_strtolower($value)) {
+                continue;
+            }
+            if ($k === $field) {
+                return $label . '「' . $value . '」已被占用';
+            }
+            return $label . '「' . $value . '」与已有' . $name . '重复';
+        }
+
+        return $label . '「' . $value . '」已被占用';
+    }
+}
+
+if (!function_exists('fmt_num')) {
+    /** 3288 -> 3,288 */
+    function fmt_num($n): string
+    {
+        return number_format((int) $n);
+    }
+}
+
+if (!function_exists('time_ago')) {
+    function time_ago(?string $datetime): string
+    {
+        if (!$datetime) {
+            return '';
+        }
+        $ts   = strtotime($datetime);
+        $diff = time() - $ts;
+
+        if ($diff < 60) {
+            return '刚刚';
+        }
+        if ($diff < 3600) {
+            return floor($diff / 60) . ' 分钟前';
+        }
+        if ($diff < 86400) {
+            return floor($diff / 3600) . ' 小时前';
+        }
+        if ($diff < 86400 * 7) {
+            return floor($diff / 86400) . ' 天前';
+        }
+        return date('n月j日', $ts);
+    }
+}
+
+if (!function_exists('setting')) {
+    function setting(string $name, string $default = ''): string
+    {
+        static $cache = null;
+        if ($cache === null) {
+            $cache = [];
+            try {
+                foreach (Db::name('settings')->select()->toArray() as $row) {
+                    $cache[$row['name']] = $row['value'];
+                }
+            } catch (\Throwable $e) {
+                $cache = [];
+            }
+        }
+        return isset($cache[$name]) && $cache[$name] !== '' ? $cache[$name] : $default;
+    }
+}
+
+if (!function_exists('list_mode')) {
+    /** 列表翻页方式：pager（页码） / more（加载更多），后台可切换 */
+    function list_mode(string $scope = 'blog'): string
+    {
+        $v = setting('list_mode_' . $scope, 'pager');
+        return $v === 'more' ? 'more' : 'pager';
+    }
+}
+
+if (!function_exists('md_to_html')) {
+    /** 极简 Markdown 渲染：标题、加粗、斜体、行内代码、图片、链接、引用、列表、段落 */
+    function md_to_html(string $text): string
+    {
+        $text = str_replace(["\r\n", "\r"], "\n", trim($text));
+        if ($text === '') {
+            return '';
+        }
+
+        // 已经是 HTML（迁移内容 / 富文本）时直接输出
+        if (preg_match('#<(p|div|img|br|ul|ol|li|blockquote|h[1-6]|strong|em|a|span|pre|code)\b#i', $text)) {
+            return $text;
+        }
+        $lines   = explode("\n", $text);
+        $html    = [];
+        $inList  = false;
+        $inQuote = false;
+
+        $inline = function (string $s): string {
+            $s = htmlspecialchars($s, ENT_QUOTES, 'UTF-8');
+            $s = preg_replace('/!\[([^\]]*)\]\(([^)\s]+)\)/u', '<img src="$2" alt="$1" loading="lazy">', $s);
+            $s = preg_replace('/\[([^\]]+)\]\(([^)\s]+)\)/u', '<a href="$2" target="_blank" rel="nofollow noopener">$1</a>', $s);
+            $s = preg_replace('/\*\*([^*]+)\*\*/u', '<strong>$1</strong>', $s);
+            $s = preg_replace('/(?<!\*)\*([^*]+)\*(?!\*)/u', '<em>$1</em>', $s);
+            $s = preg_replace('/`([^`]+)`/u', '<code>$1</code>', $s);
+            return $s;
+        };
+
+        foreach ($lines as $line) {
+            $line = rtrim($line);
+            if ($line === '') {
+                if ($inList) { $html[] = '</ul>'; $inList = false; }
+                if ($inQuote) { $html[] = '</blockquote>'; $inQuote = false; }
+                continue;
+            }
+            if (preg_match('/^(#{1,4})\s+(.*)$/u', $line, $m)) {
+                if ($inList) { $html[] = '</ul>'; $inList = false; }
+                $level  = min(4, strlen($m[1]) + 1);
+                $html[] = "<h{$level}>" . $inline($m[2]) . "</h{$level}>";
+                continue;
+            }
+            if (preg_match('/^>\s?(.*)$/u', $line, $m)) {
+                if ($inList) { $html[] = '</ul>'; $inList = false; }
+                if (!$inQuote) { $html[] = '<blockquote>'; $inQuote = true; }
+                $html[] = '<p>' . $inline($m[1]) . '</p>';
+                continue;
+            }
+            if (preg_match('/^[-*]\s+(.*)$/u', $line, $m)) {
+                if ($inQuote) { $html[] = '</blockquote>'; $inQuote = false; }
+                if (!$inList) { $html[] = '<ul>'; $inList = true; }
+                $html[] = '<li>' . $inline($m[1]) . '</li>';
+                continue;
+            }
+            if (preg_match('/^\d+\.\s+(.*)$/u', $line, $m)) {
+                if ($inQuote) { $html[] = '</blockquote>'; $inQuote = false; }
+                if (!$inList) { $html[] = '<ul>'; $inList = true; }
+                $html[] = '<li>' . $inline($m[1]) . '</li>';
+                continue;
+            }
+            if ($inList) { $html[] = '</ul>'; $inList = false; }
+            if ($inQuote) { $html[] = '</blockquote>'; $inQuote = false; }
+            $html[] = '<p>' . $inline($line) . '</p>';
+        }
+        if ($inList) { $html[] = '</ul>'; }
+        if ($inQuote) { $html[] = '</blockquote>'; }
+        return implode("\n", $html);
+    }
+}
+
+if (!function_exists('flarum_to_html')) {
+    /**
+     * 把 Flarum（s9e TextFormatter）XML 内容转成标准 HTML。
+     * 支持：r / t / e / i / s / b / u / del / CODE / QUOTE / LIST / LIST-ITEM / IMG / URL / H1-6 / HR / SPOILER
+     */
+    function flarum_to_html(string $text): string
+    {
+        if (stripos($text, '<r>') === false && stripos($text, '</r>') === false
+            && !preg_match('#</?(IMG|URL|QUOTE|LIST|CODE|SPOILER|H[1-6])\b#', $text)) {
+            return $text;
+        }
+
+        // 外层包裹
+        $text = preg_replace('#^\s*<r>#i', '', $text);
+        $text = preg_replace('#</r>\s*$#i', '', $text);
+
+        // 自闭合 / 带属性标签
+        $text = preg_replace_callback('#<IMG\b([^>]*)>#i', function ($m) {
+            $attr = $m[1];
+            $src  = preg_match('#src="([^"]*)"#i', $attr, $s) ? $s[1] : '';
+            $alt  = preg_match('#alt="([^"]*)"#i', $attr, $a) ? $a[1] : '';
+            $title = preg_match('#title="([^"]*)"#i', $attr, $t) ? $t[1] : '';
+            if ($src === '') {
+                return '';
+            }
+            return '<img src="' . $src . '" alt="' . $alt . '"' . ($title ? ' title="' . $title . '"' : '') . '" loading="lazy">';
+        }, $text);
+        $text = preg_replace('#<EMOJI\b[^>]*>#i', '', $text);
+        $text = preg_replace('#</EMOJI>#i', '', $text);
+        $text = preg_replace('#<HR\b[^>]*>#i', '<hr>', $text);
+
+        // URL 标签
+        $text = preg_replace_callback('#<URL\b([^>]*)>(.*?)</URL>#is', function ($m) {
+            $url = preg_match('#url="([^"]*)"#i', $m[1], $u) ? $u[1] : '';
+            if ($url === '') {
+                return $m[2];
+            }
+            return '<a href="' . $url . '" target="_blank" rel="nofollow noopener">' . $m[2] . '</a>';
+        }, $text);
+        $text = preg_replace_callback('#<URL\b([^>]*)/>#i', function ($m) {
+            $url = preg_match('#url="([^"]*)"#i', $m[1], $u) ? $u[1] : '';
+            return $url ? '<a href="' . $url . '" target="_blank" rel="nofollow noopener">' . $url . '</a>' : '';
+        }, $text);
+
+        // 块级标签映射
+        $map = [
+            'QUOTE'     => 'blockquote',
+            'CODE'      => 'pre',
+            'LIST'      => 'ul',
+            'LIST-ITEM' => 'li',
+            'SPOILER'   => 'details',
+            'H1'        => 'h2',
+            'H2'        => 'h3',
+            'H3'        => 'h4',
+        ];
+        foreach ($map as $from => $to) {
+            $text = preg_replace('#<' . $from . '\b[^>]*>#i', '<' . $to . '>', $text);
+            $text = preg_replace('#</' . $from . '>#i', '</' . $to . '>', $text);
+        }
+
+        // 行内标签
+        $text = preg_replace('#<e\b[^>]*>#i', '<span class="fn-emoji">', $text);
+        $text = preg_replace('#</e>#i', '</span>', $text);
+        $text = preg_replace('#<t\b[^>]*>#i', '', $text);
+        $text = preg_replace('#</t>#i', '', $text);
+        $text = preg_replace('#<s\b[^>]*>#i', '<del>', $text);
+        $text = preg_replace('#</s>#i', '</del>', $text);
+        $text = preg_replace('#<i\b[^>]*>#i', '<em>', $text);
+        $text = preg_replace('#</i>#i', '</em>', $text);
+        $text = preg_replace('#<b\b[^>]*>#i', '<strong>', $text);
+        $text = preg_replace('#</b>#i', '</strong>', $text);
+
+        // 收藏/隐藏等插件标签直接去掉
+        $text = preg_replace('#</?(TOPIC|THANKS|LIKE|BEST-ANSWER|COMMENT|MENTION)\b[^>]*>#i', '', $text);
+
+        return $text;
+    }
+}
+
+if (!function_exists('flarum_mentions')) {
+    /**
+     * Flarum 的 @ 提及语法转成标准 HTML：
+     *   @"昵称"#p123 / @"昵称"#u12 / @昵称#p123
+     * 能对上本地用户时输出用户主页链接。
+     */
+    function flarum_mentions(string $text): string
+    {
+        if (strpos($text, '@') === false) {
+            return $text;
+        }
+        static $map = [];
+        return preg_replace_callback('/@"?([^"\n<>]{1,30})"?#(?:p|u)(\d+)/u', function ($m) use (&$map) {
+            $name = trim($m[1]);
+            if ($name === '') {
+                return '';
+            }
+            if (!array_key_exists($name, $map)) {
+                $uid = 0;
+                try {
+                    $uid = (int) Db::name('users')->where('nickname', $name)->value('id');
+                } catch (\Throwable $e) {
+                    $uid = 0;
+                }
+                $map[$name] = $uid;
+            }
+            $uid   = $map[$name];
+            $inner = '@' . $name;
+            return $uid > 0
+                ? '<a class="mention" href="/bbs/u/' . $uid . '">' . $inner . '</a>'
+                : '<span class="mention">' . $inner . '</span>';
+        }, $text);
+    }
+}
+
+if (!function_exists('flarum_cleanup')) {
+    /**
+     * 清理迁移残留：<e>**</e> 这类被转义的 Markdown 加粗标记、零散 ** 与空标签
+     */
+    function flarum_cleanup(string $text): string
+    {
+        // 被包在 <e>/mention 里、只剩 ** 的空壳
+        $text = preg_replace('#<e\b[^>]*>\s*\*\*\s*</e>#i', '', $text);
+        $text = preg_replace('#<span class="mention">\s*\*\*\s*</span>#i', '', $text);
+        $text = preg_replace('#<e\b[^>]*>\s*</e>#i', '', $text);
+
+        // 剩下的成对 ** 当加粗，落单的直接去掉
+        $text = preg_replace('/\*\*(?!\s)([^*<>\n]{1,200}?)\*\*/u', '<strong>$1</strong>', $text);
+        $text = str_replace('**', '', $text);
+
+        // 空的行内标签
+        $text = preg_replace('#<(span|strong|em|del|u)[^>]*>\s*</\1>#i', '', $text);
+        // 没有 <r> 包裹时残留的 Flarum 行内标签
+        $text = preg_replace('#</?e\b[^>]*>#i', '', $text);
+        $text = preg_replace('#</?t\b[^>]*>#i', '', $text);
+        $text = preg_replace('#<s\b[^>]*>#i', '<del>', $text);
+        $text = preg_replace('#</s>#i', '</del>', $text);
+        $text = preg_replace('#<i\b[^>]*>#i', '<em>', $text);
+        $text = preg_replace('#</i>#i', '</em>', $text);
+        $text = preg_replace('#<b\b[^>]*>#i', '<strong>', $text);
+        $text = preg_replace('#</b>#i', '</strong>', $text);
+        // Flarum 的 <BR> / 自作聪明的大小写
+        $text = preg_replace('#<BR\s*/?>#i', '<br>', $text);
+        return $text;
+    }
+}
+
+if (!function_exists('emoji_map')) {
+    /** 常见表情短代码 → emoji（兼容 Flarum 迁移内容） */
+    function emoji_map(): array
+    {
+        return [
+            'smile' => '😄', 'smiley' => '😃', 'grin' => '😁', 'grinning' => '😀', 'laughing' => '😆',
+            'joy' => '😂', 'rofl' => '🤣', 'sweat_smile' => '😅', 'wink' => '😉', 'blush' => '😊',
+            'innocent' => '😇', 'heart_eyes' => '😍', 'kissing_heart' => '😘', 'yum' => '😋',
+            'stuck_out_tongue' => '😛', 'stuck_out_tongue_winking_eye' => '😜', 'sunglasses' => '😎',
+            'smirk' => '😏', 'unamused' => '😒', 'disappointed' => '😞', 'cry' => '😢', 'sob' => '😭',
+            'angry' => '😠', 'rage' => '😡', 'scream' => '😱', 'fearful' => '😨', 'thinking' => '🤔',
+            'flushed' => '😳', 'sleeping' => '😴', 'mask' => '😷', 'sunglass' => '😎',
+            'thumbsup' => '👍', '+1' => '👍', 'thumbsdown' => '👎', '-1' => '👎', 'ok_hand' => '👌',
+            'clap' => '👏', 'pray' => '🙏', 'muscle' => '💪', 'wave' => '👋', 'point_right' => '👉',
+            'point_left' => '👈', 'point_up' => '☝️', 'point_down' => '👇', 'v' => '✌️', 'metal' => '🤘',
+            'heart' => '❤️', 'broken_heart' => '💔', 'two_hearts' => '💕', 'sparkling_heart' => '💖',
+            'kiss' => '💋', 'fire' => '🔥', 'star' => '⭐', 'star2' => '🌟', 'sparkles' => '✨',
+            'zap' => '⚡', 'boom' => '💥', 'tada' => '🎉', 'gift' => '🎁', 'trophy' => '🏆',
+            '100' => '💯', 'rocket' => '🚀', 'eyes' => '👀', 'ok' => '🆗', 'x' => '❌',
+            'warning' => '⚠️', 'question' => '❓', 'exclamation' => '❗', 'bulb' => '💡',
+            'camera' => '📷', 'beer' => '🍺', 'coffee' => '☕', 'rose' => '🌹', 'sunny' => '☀️',
+            'moon' => '🌙', 'cat' => '🐱', 'dog' => '🐶',
+        ];
+    }
+}
+
+if (!function_exists('emoji_render')) {
+    /**
+     * 表情处理：
+     * 1) Flarum 的 <e>:smile:</e>、裸 :smile: 短代码 → emoji
+     * 2) 破损的代理对实体（&#55357;&#56832;）→ 正确的码点
+     * 3) 已经是 emoji 字符或 &#128xxx; 实体的内容原样保留
+     */
+    function emoji_render(string $text): string
+    {
+        $map = emoji_map();
+
+        // <e>:smile:</e> / <e>smile</e>
+        $text = preg_replace_callback('#<e\b[^>]*>\s*:?([a-zA-Z0-9_+\-]{1,40}):?\s*</e>#u', function ($m) use ($map) {
+            $key = strtolower($m[1]);
+
+            return $map[$key] ?? $m[0];
+        }, $text);
+
+        // 裸短代码 :smile:（避免误伤 10:30 这类时间）
+        $text = preg_replace_callback('/:([a-zA-Z][a-zA-Z0-9_+\-]{1,30}):/u', function ($m) use ($map) {
+            $key = strtolower($m[1]);
+
+            return $map[$key] ?? $m[0];
+        }, $text);
+
+        // 代理对实体合并成正常码点
+        $text = preg_replace_callback('/&#(\d{5});&#(\d{5});/u', function ($m) {
+            $hi = (int) $m[1];
+            $lo = (int) $m[2];
+            if ($hi >= 55296 && $hi <= 56319 && $lo >= 56320 && $lo <= 57343) {
+                $cp = (($hi - 55296) << 10) + ($lo - 56320) + 0x10000;
+
+                return mb_chr($cp, 'UTF-8');
+            }
+
+            return $m[0];
+        }, $text);
+
+        return $text;
+    }
+}
+
+if (!function_exists('json_body')) {
+    /**
+     * Flarum 迁移遗留：正文被存成了 JSON（字符串数组 / 元数据对象）。
+     * 返回段落数组；非 JSON 返回 null；JSON 里没有任何文字时返回空数组。
+     */
+    function json_body(string $raw): ?array
+    {
+        $s = trim($raw);
+        if ($s === '' || ($s[0] !== '[' && $s[0] !== '{')) {
+            return null;
+        }
+        $data = json_decode($s, true);
+        if (json_last_error() !== JSON_ERROR_NONE || !is_array($data)) {
+            return null;
+        }
+        $parts = [];
+        $walk = function ($v) use (&$walk, &$parts) {
+            if (is_string($v)) {
+                $t = trim($v);
+                if ($t !== '') {
+                    $parts[] = $t;
+                }
+            } elseif (is_array($v)) {
+                foreach ($v as $x) {
+                    $walk($x);
+                }
+            }
+        };
+        $walk($data);
+
+        return $parts;
+    }
+}
+
+if (!function_exists('render_content')) {
+    /**
+     * 统一正文渲染：兼容 Flarum XML、WordPress 区块标签与普通 HTML / Markdown。
+     */
+    function render_content(string $content): string
+    {
+        $c = str_replace(["\r\n", "\r"], "\n", trim($content));
+        if ($c === '') {
+            return '';
+        }
+
+        // Flarum 遗留 JSON 正文（["...\u963f..."] 这类）先还原成文本
+        $json = json_body($c);
+        if ($json !== null) {
+            if (!$json) {
+                // 只剩 {"sticky":true} / [[4],[5]] 这类系统标记，没有正文
+                return '<p class="r-text-empty">（这条内容在旧站里只有系统标记，没有正文）</p>';
+            }
+            $c = implode("\n\n", $json);
+        }
+
+        // Flarum 遗留标签
+        $c = flarum_to_html($c);
+        // 表情短代码 / 破损实体
+        $c = emoji_render($c);
+        // @ 提及（有些内容没有 <r> 包裹，所以放在这里统一处理）
+        $c = flarum_mentions($c);
+        // 迁移残留清理
+        $c = flarum_cleanup($c);
+
+        // WordPress 区块注释与类名
+        $c = preg_replace('/<!--\s*\/?wp:.*?-->/s', '', $c);
+        $c = preg_replace('/<!--more-->/i', '', $c);
+        $c = str_replace(['has-drop-cap', 'is-style-default'], '', $c);
+
+        // 已知标签白名单外的标签一律剥离（保留 img/a/iframe/video 等）
+        $allowed = 'p|div|span|br|hr|img|a|strong|b|em|i|u|s|del|ins|mark|sub|sup|blockquote|'
+            . 'ul|ol|li|h[1-6]|pre|code|figure|figcaption|table|thead|tbody|tr|td|th|caption|'
+            . 'iframe|video|audio|source|details|summary|small|big|center|img';
+        $c = preg_replace('#<(?!/?(' . $allowed . ')\b)(/?)([a-zA-Z][a-zA-Z0-9-]*)([^>]*)>#', '', $c);
+
+        // 兜底：如果没有块级标签，就按 Markdown / 纯文本处理
+        if (!preg_match('#<(p|div|br|img|ul|ol|li|blockquote|h[1-6]|figure|table|iframe|pre)\b#i', $c)) {
+            return md_to_html($c);
+        }
+
+        return $c;
+    }
+}
+
+if (!function_exists('report_pending')) {
+    /** 待处理举报数量（后台菜单角标用） */
+    function report_pending(): int
+    {
+        static $n = null;
+        if ($n !== null) {
+            return $n;
+        }
+        try {
+            $n = (int) Db::name('reports')->where('status', 0)->count();
+        } catch (\Throwable $e) {
+            $n = 0;
+        }
+        return $n;
+    }
+}
+
+if (!function_exists('csrf_token')) {
+    function csrf_token(): string
+    {
+        $token = session('_csrf');
+        if (!$token) {
+            $token = bin2hex(random_bytes(16));
+            session('_csrf', $token);
+        }
+        return $token;
+    }
+}
+
+/* ---------------- 邮件模板（后台可改） ---------------- */
+
+if (!function_exists('mail_scenes')) {
+    /** 邮件模板场景（批量发送 / 自动通知共用） */
+    function mail_scenes(): array
+    {
+        return [
+            'reset'    => '找回密码 / 安全重置',
+            'activate' => '注册邮箱激活',
+            'reply'    => '被回复提醒',
+            'mention'  => '被 @ 提醒',
+            'deleted'  => '内容被删除提醒',
+            'report'   => '举报处理结果',
+            'security' => '账号安全提醒',
+            'login'    => '异地登录提醒',
+            'notice'   => '自定义通知',
+        ];
+    }
+}
+
+if (!function_exists('mail_default_tpl')) {
+    /**
+     * 各场景的默认模板
+     * @return array ['subject','body','format','btn_text']
+     */
+    function mail_default_tpl(string $scene): array
+    {
+        $info = function (string $label, string $value) {
+            return '<table role="presentation" cellpadding="0" cellspacing="0" border="0" width="100%" style="margin:0 0 22px;border-collapse:separate;">'
+                . '<tr><td style="padding:14px 18px;background:#f5f8ff;border:1px solid #e2ebfb;border-radius:10px;font-size:14px;line-height:1.7;color:#334155;">'
+                . '<span style="display:block;font-size:12px;letter-spacing:.4px;color:#7b8ca6;margin-bottom:4px;">' . $label . '</span>'
+                . '<b style="color:#0f172a;font-size:15px;">' . $value . '</b>'
+                . '</td></tr></table>';
+        };
+        $quote = function (string $text) {
+            return '<table role="presentation" cellpadding="0" cellspacing="0" border="0" width="100%" style="margin:0 0 22px;">'
+                . '<tr><td style="padding:16px 20px;background:#fafbfd;border-left:3px solid #2563eb;border-radius:0 10px 10px 0;font-size:14px;line-height:1.9;color:#475569;">'
+                . $text . '</td></tr></table>';
+        };
+        $p = function (string $text, string $style = '') {
+            return '<p style="margin:0 0 18px;' . $style . '">' . $text . '</p>';
+        };
+        $hint = function (string $text) {
+            return '<p style="margin:22px 0 0;padding-top:18px;border-top:1px solid #eef2f7;font-size:12.5px;line-height:1.85;color:#94a3b8;">' . $text . '</p>';
+        };
+
+        $map = [
+            'reset' => [
+                'subject'  => '【{site}】请重置你的登录密码',
+                'btn_text' => '设置新密码',
+                'body' => $p('{nickname}，你好：')
+                    . $p('我们收到了你的密码重置请求。为保障账号安全，请点击下方按钮设置一个新的登录密码。')
+                    . $info('链接有效期', '{expires} 前有效')
+                    . $p('该链接仅可使用一次。如果你已经完成重置，可以忽略这封邮件。', 'color:#475569;')
+                    . $hint('这不是你本人操作？那说明有人误填了你的邮箱，原密码不会被修改，你可以直接忽略本邮件。如反复收到，请联系站点管理员。'),
+            ],
+            'activate' => [
+                'subject'  => '【{site}】请激活你的邮箱',
+                'btn_text' => '激活邮箱',
+                'body' => $p('{nickname}，你好：')
+                    . $p('欢迎加入 <b>{site}</b>。你的账号还差最后一步 —— 验证邮箱，验证后即可正常发帖、回复和接收提醒。')
+                    . $info('当前账号', '{email}')
+                    . $p('点击下方按钮即可完成验证，链接长期有效。', 'color:#475569;')
+                    . $hint('如果这不是你本人的注册行为，忽略本邮件即可，账号不会被激活。'),
+            ],
+            'reply' => [
+                'subject'  => '【{site}】{actor} 回复了你',
+                'btn_text' => '查看回复',
+                'body' => $p('{nickname}，你好：')
+                    . $p('<b>{actor}</b> 回复了你关注的内容：')
+                    . $quote('{excerpt}')
+                    . $p('回复会实时更新，点击下方按钮查看完整对话。', 'color:#475569;')
+                    . $hint('你可以在「个人中心 → 通知设置」里关闭这类邮件提醒。'),
+            ],
+            'mention' => [
+                'subject'  => '【{site}】{actor} 在内容中提到了你',
+                'btn_text' => '查看内容',
+                'body' => $p('{nickname}，你好：')
+                    . $p('<b>{actor}</b> 在帖子里 @ 了你：')
+                    . $quote('{excerpt}')
+                    . $p('别让对方等太久，去看看并回一句吧。', 'color:#475569;')
+                    . $hint('你可以在「个人中心 → 通知设置」里关闭这类邮件提醒。'),
+            ],
+            'deleted' => [
+                'subject'  => '【{site}】你的内容已被处理',
+                'btn_text' => '查看社区规范',
+                'body' => $p('{nickname}，你好：')
+                    . $p('你发布的内容因违反社区规范，已被删除或隐藏：')
+                    . $quote('{excerpt}')
+                    . $p('如果你认为这是误判，可以回复管理员说明情况。', 'color:#475569;')
+                    . $hint('多次违规可能导致账号被限制发言，请遵守社区规范。'),
+            ],
+            'report' => [
+                'subject'  => '【{site}】你的举报已有处理结果',
+                'btn_text' => '返回社区',
+                'body' => $p('{nickname}，你好：')
+                    . $p('感谢你为社区环境出一份力，你提交的举报已完成处理：')
+                    . $quote('{excerpt}')
+                    . $p('我们会持续跟进违规内容，也欢迎继续举报。', 'color:#475569;')
+                    . $hint('这条消息同时会出现在站内消息中心。'),
+            ],
+            'security' => [
+                'subject'  => '【{site}】账号安全提醒',
+                'btn_text' => '查看账号',
+                'body' => $p('{nickname}，你好：')
+                    . $p('你的账号刚刚发生了安全相关的变动：')
+                    . $quote('{excerpt}')
+                    . $info('发生时间', '{date}')
+                    . $p('如果不是你本人操作，请立即重置密码并联系站点管理员。', 'color:#b42318;')
+                    . $hint('为保护账号，安全提醒无法在通知设置中关闭。'),
+            ],
+            'notice' => [
+                'subject'  => '【{site}】站点通知',
+                'btn_text' => '前往站点',
+                'body' => $p('{nickname}，你好：')
+                    . $p('这里写通知内容 —— 支持加粗、颜色、列表、引用和链接，编辑器里的排版会原样出现在邮件里。')
+                    . $quote('这是一段引用块，适合放公告要点或重要说明。')
+                    . $p('—— {site} 团队', 'color:#475569;margin-bottom:0;'),
+            ],
+            'login' => [
+                'subject'  => '【{site}】新设备登录提醒',
+                'btn_text' => '立即修改密码',
+                'body' => $p('{nickname}，你好：')
+                    . $p('你的账号刚刚在一台新设备或新的网络环境下登录了：')
+                    . $info('登录时间', '{date}')
+                    . $info('IP 地址', '{ip}')
+                    . $info('登录设备', '{device}')
+                    . $p('如果这是你本人操作，可以忽略这封邮件。', 'color:#475569;')
+                    . $p('如果不是你本人操作，请立即修改密码，并检查账号的绑定邮箱是否被更换。', 'color:#b42318;')
+                    . $hint('为保护账号安全，异地登录提醒无法关闭。修改密码后系统还会再发一条站内消息确认。'),
+            ],
+        ];
+        $t = $map[$scene] ?? ['subject' => '', 'btn_text' => '', 'body' => ''];
+        return [
+            'subject'  => $t['subject'],
+            'body'     => $t['body'],
+            'format'   => 'html',
+            'btn_text' => $t['btn_text'],
+        ];
+    }
+}
+
+if (!function_exists('mail_scene_tpl')) {
+    /** 读取某场景已保存的模板（没存过就用默认） */
+    function mail_scene_tpl(string $scene): array
+    {
+        $def = mail_default_tpl($scene);
+        $subject = (string) setting('mail_tpl_' . $scene . '_subject', '');
+        $body = (string) setting('mail_tpl_' . $scene . '_body', '');
+        return [
+            'subject' => $subject !== '' ? $subject : $def['subject'],
+            'body'    => $body !== '' ? $body : $def['body'],
+        ];
+    }
+}
+
+/* ---------------- 邮件模板库（mail_templates 表） ---------------- */
+
+if (!function_exists('mail_template_seed')) {
+    /** 建表 + 首次写入三条内置模板 */
+    function mail_template_seed(): void
+    {
+        static $done = false;
+        if ($done) {
+            return;
+        }
+        $done = true;
+        try {
+            Db::execute("CREATE TABLE IF NOT EXISTS `mail_templates` (
+                `id` INT NOT NULL AUTO_INCREMENT,
+                `name` VARCHAR(100) NOT NULL DEFAULT '',
+                `scene` VARCHAR(20) NOT NULL DEFAULT 'notice',
+                `subject` VARCHAR(255) NOT NULL DEFAULT '',
+                `body` LONGTEXT NULL,
+                `format` VARCHAR(10) NOT NULL DEFAULT 'html',
+                `btn_text` VARCHAR(50) NOT NULL DEFAULT '',
+                `ttl` INT NOT NULL DEFAULT 30,
+                `created_at` VARCHAR(25) NOT NULL DEFAULT '',
+                `updated_at` VARCHAR(25) NOT NULL DEFAULT '',
+                PRIMARY KEY (`id`),
+                KEY `scene` (`scene`)
+            ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4");
+
+            // 老表补列
+            $cols = [];
+            foreach (Db::query('SHOW COLUMNS FROM `mail_templates`') as $c) {
+                $cols[strtolower((string) $c['Field'])] = (string) $c['Type'];
+            }
+            if (!isset($cols['format'])) {
+                Db::execute("ALTER TABLE `mail_templates` ADD COLUMN `format` VARCHAR(10) NOT NULL DEFAULT 'html'");
+            }
+            if (!isset($cols['btn_text'])) {
+                Db::execute("ALTER TABLE `mail_templates` ADD COLUMN `btn_text` VARCHAR(50) NOT NULL DEFAULT ''");
+            }
+
+            $now = date('Y-m-d H:i:s');
+            $exists = [];
+            foreach (Db::name('mail_templates')->field('id,scene,format,btn_text,body,created_at,updated_at')->select()->toArray() as $row) {
+                $exists[(string) $row['scene']] = $row;
+            }
+
+            foreach (mail_scenes() as $scene => $label) {
+                $def = mail_default_tpl($scene);
+                if (!isset($exists[$scene])) {
+                    // 缺失场景：直接补一条内置模板
+                    Db::name('mail_templates')->insert([
+                        'name'       => $label,
+                        'scene'      => $scene,
+                        'subject'    => $def['subject'],
+                        'body'       => $def['body'],
+                        'format'     => $def['format'],
+                        'btn_text'   => $def['btn_text'],
+                        'ttl'        => 30,
+                        'created_at' => $now,
+                        'updated_at' => $now,
+                    ]);
+                    continue;
+                }
+                // 未编辑过的内置模板升级为最新的 HTML 设计（老的纯文本行 / 缺按钮文案的行）
+                $row = $exists[$scene];
+                $unedited = (string) $row['created_at'] === (string) $row['updated_at'];
+                $legacy   = stripos((string) $row['body'], 'role="presentation"') === false;
+                $noBtn    = trim((string) ($row['btn_text'] ?? '')) === '';
+                // 三个条件同时成立才认作「老内置纯文本模板」，避免误伤用户自己新建的模板
+                if ($unedited && $legacy && $noBtn && mb_strlen((string) $row['body']) < 400) {
+                    Db::name('mail_templates')->where('id', $row['id'])->update([
+                        'name'     => $label,
+                        'subject'  => $def['subject'],
+                        'body'     => $def['body'],
+                        'format'   => $def['format'],
+                        'btn_text' => $def['btn_text'],
+                    ]);
+                }
+            }
+        } catch (\Throwable $e) {
+            // 表建不起来时保持静默，页面仍可用默认模板
+        }
+    }
+}
+
+if (!function_exists('mail_templates')) {
+    /** 全部模板（失败时退回内置默认，保证下拉不空） */
+    function mail_templates(): array
+    {
+        mail_template_seed();
+        try {
+            $rows = Db::name('mail_templates')->order('id asc')->select()->toArray();
+            if ($rows) {
+                return $rows;
+            }
+        } catch (\Throwable $e) {
+        }
+
+        $out = [];
+        $i = 1;
+        foreach (mail_scenes() as $scene => $label) {
+            $def = mail_default_tpl($scene);
+            $out[] = [
+                'id' => $i++, 'name' => $label, 'scene' => $scene,
+                'subject' => $def['subject'], 'body' => $def['body'],
+                'format' => 'html', 'btn_text' => $def['btn_text'], 'ttl' => 30,
+            ];
+        }
+        return $out;
+    }
+}
+
+if (!function_exists('mail_template')) {
+    function mail_template(int $id): ?array
+    {
+        foreach (mail_templates() as $t) {
+            if ((int) $t['id'] === $id) {
+                return $t;
+            }
+        }
+        return null;
+    }
+}
+
+if (!function_exists('mail_template_for_scene')) {
+    /** 按场景取第一条模板（自动通知用） */
+    function mail_template_for_scene(string $scene): ?array
+    {
+        foreach (mail_templates() as $t) {
+            if ((string) $t['scene'] === $scene) {
+                return $t;
+            }
+        }
+        return null;
+    }
+}
+
+/* ---------------- 密码重置链接 ---------------- */
+
+if (!function_exists('issue_reset_token')) {
+    /**
+     * 给用户签发一枚重置密码令牌
+     * @param int $ttl 有效期（分钟）
+     * @return array [token, 过期时间字符串]
+     */
+    function issue_reset_token(int $uid, int $ttl = 30): array
+    {
+        $token = bin2hex(random_bytes(24));
+        $expires = date('Y-m-d H:i:s', time() + max(5, $ttl) * 60);
+        Db::name('users')->where('id', $uid)->update([
+            'reset_token'   => $token,
+            'reset_expires' => $expires,
+        ]);
+        return [$token, $expires];
+    }
+}
+
+if (!function_exists('reset_link')) {
+    function reset_link(string $token): string
+    {
+        return site_base() . '/reset/' . $token;
+    }
+}
+
+if (!function_exists('reset_token_ok')) {
+    /** 校验令牌是否有效，返回用户行或 null */
+    function reset_token_ok(string $token): ?array
+    {
+        $token = trim($token);
+        if ($token === '' || !preg_match('/^[a-f0-9]{20,64}$/', $token)) {
+            return null;
+        }
+        $u = Db::name('users')->where('reset_token', $token)->find();
+        if (!$u) {
+            return null;
+        }
+        $exp = (string) ($u['reset_expires'] ?? '');
+        if ($exp === '' || strtotime($exp) < time()) {
+            return null;
+        }
+        return $u;
+    }
+}
+
+if (!function_exists('mail_body_to_html')) {
+    /**
+     * 邮件正文纯文本 → HTML：支持 [文字](链接)、**加粗**、换行分段
+     */
+    function mail_body_to_html(string $text): string
+    {
+        $text = str_replace(["\r\n", "\r"], "\n", $text);
+        $blocks = preg_split('/\n{2,}/', trim($text)) ?: [];
+        $out = '';
+        foreach ($blocks as $b) {
+            $b = trim($b);
+            if ($b === '') {
+                continue;
+            }
+            $b = e($b);
+            $b = preg_replace('/\[([^\]]+)\]\((https?:\/\/[^\s\)]+)\)/u', '<a href="$2" style="color:#1c60f3;text-decoration:underline;">$1</a>', $b);
+            $b = preg_replace('/\*\*([^\*]+)\*\*/u', '<b>$1</b>', $b);
+            $b = nl2br($b);
+            $out .= '<p style="margin:0 0 12px;">' . $b . '</p>';
+        }
+        return $out;
+    }
+}
+
+if (!function_exists('mail_render')) {
+    /** 替换邮件模板里的变量：{site} {nickname} {username} {email} {link} {expires} {date} */
+    function mail_render(string $tpl, array $vars): string
+    {
+        $map = ['{date}' => date('Y-m-d H:i:s')];
+        foreach ($vars as $k => $v) {
+            $map['{' . $k . '}'] = (string) $v;
+        }
+        return strtr($tpl, $map);
+    }
+}
+
+/* ---------------- 邮件服务 ---------------- */
+
+if (!function_exists('mail_config')) {
+    /** SMTP 配置 */
+    function mail_config(): array
+    {
+        return [
+            'enable'    => (string) setting('mail_enable', '0') === '1',
+            'host'      => (string) setting('mail_host', ''),
+            'port'      => (int) setting('mail_port', '465'),
+            'secure'    => (string) setting('mail_secure', 'ssl') ?: 'ssl',
+            'user'      => (string) setting('mail_user', ''),
+            'pass'      => (string) setting('mail_pass', ''),
+            'from'      => (string) setting('mail_from', ''),
+            'from_name' => (string) setting('mail_from_name', ''),
+        ];
+    }
+}
+
+if (!function_exists('mail_enabled')) {
+    /** 邮件功能是否可用 */
+    function mail_enabled(): bool
+    {
+        $c = mail_config();
+        return $c['enable'] && $c['host'] !== '' && $c['from'] !== '';
+    }
+}
+
+if (!function_exists('mail_html')) {
+    /** 统一的邮件母版：高端卡片式排版（表格布局，兼容主流邮箱） */
+    function mail_html(string $title, string $bodyHtml, string $btnText = '', string $btnUrl = ''): string
+    {
+        $site = e((string) setting('site_name', '探索者笔记'));
+        $host = e(preg_replace('#^https?://#', '', site_base()));
+        $font = "-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,'Helvetica Neue',Arial,'PingFang SC','Microsoft YaHei',sans-serif";
+
+        $btn = '';
+        if ($btnText !== '' && $btnUrl !== '') {
+            $btn = '<table role="presentation" cellpadding="0" cellspacing="0" border="0" style="margin:26px 0 0;">'
+                . '<tr><td align="center" bgcolor="#2563eb" style="border-radius:10px;background:#2563eb;box-shadow:0 6px 16px rgba(37,99,235,.24);">'
+                . '<a href="' . e($btnUrl) . '" target="_blank" style="display:inline-block;padding:14px 36px;font-family:' . $font . ';font-size:15px;font-weight:600;color:#ffffff;text-decoration:none;border-radius:10px;letter-spacing:.4px;">' . e($btnText) . '</a>'
+                . '</td></tr></table>'
+                . '<p style="margin:18px 0 0;font-size:12px;line-height:1.8;color:#98a4b6;">按钮点不动时，把下面的链接复制到浏览器打开：<br>'
+                . '<a href="' . e($btnUrl) . '" target="_blank" style="color:#2563eb;text-decoration:none;word-break:break-all;">' . e($btnUrl) . '</a></p>';
+        }
+
+        return '<div style="margin:0;padding:0;background:#eef2f8;">'
+            . '<div style="display:none;max-height:0;overflow:hidden;opacity:0;color:transparent;">' . e($title) . ' · ' . $site . '</div>'
+            . '<table role="presentation" cellpadding="0" cellspacing="0" border="0" width="100%" style="background:#eef2f8;padding:36px 14px;">'
+            . '<tr><td align="center">'
+            . '<table role="presentation" cellpadding="0" cellspacing="0" border="0" width="600" style="width:100%;max-width:600px;background:#ffffff;border-radius:16px;overflow:hidden;border:1px solid #e2e8f2;">'
+            . '<tr><td height="5" style="height:5px;background:#2563eb;background-image:linear-gradient(90deg,#2563eb 0%,#5b7cf7 55%,#8b5cf6 100%);font-size:0;line-height:0;">&nbsp;</td></tr>'
+            . '<tr><td style="padding:24px 34px 0;">'
+            . '<table role="presentation" cellpadding="0" cellspacing="0" border="0"><tr>'
+            . '<td width="34" style="width:34px;height:34px;border-radius:9px;background:#eef4ff;color:#2563eb;font-size:16px;font-weight:700;text-align:center;line-height:34px;">' . mb_substr($site, 0, 1) . '</td>'
+            . '<td style="padding-left:10px;font-family:' . $font . ';font-size:14px;font-weight:600;letter-spacing:.4px;color:#0f172a;">' . $site . '</td>'
+            . '</tr></table>'
+            . '</td></tr>'
+            . '<tr><td style="padding:24px 34px 0;">'
+            . '<h1 style="margin:0;font-family:' . $font . ';font-size:22px;line-height:1.45;font-weight:700;color:#0f172a;">' . e($title) . '</h1>'
+            . '<div style="width:44px;height:3px;margin:16px 0 24px;background:#2563eb;border-radius:2px;font-size:0;line-height:0;">&nbsp;</div>'
+            . '</td></tr>'
+            . '<tr><td style="padding:0 34px 34px;font-family:' . $font . ';font-size:15px;line-height:1.95;color:#334155;">'
+            . $bodyHtml . $btn
+            . '</td></tr>'
+            . '<tr><td style="padding:20px 34px 22px;background:#f8fafc;border-top:1px solid #e8edf6;font-family:' . $font . ';font-size:12px;line-height:1.85;color:#94a3b8;">'
+            . '本邮件由系统自动发送，请勿直接回复。<br>'
+            . $site . ' · ' . $host . '<br>发送时间：' . date('Y-m-d H:i')
+            . '</td></tr>'
+            . '</table>'
+            . '<div style="max-width:600px;margin:16px auto 0;font-family:' . $font . ';font-size:11.5px;line-height:1.8;color:#a6b1c2;text-align:center;">'
+            . '收到这封邮件是因为你在 ' . $site . ' 注册或订阅了提醒；如非本人操作，直接忽略即可。'
+            . '</div>'
+            . '</td></tr></table></div>';
+    }
+}
+
+if (!function_exists('mail_scene_vars')) {
+    /**
+     * 每个场景能用的模板变量（变量名 => 说明）
+     * 不同场景可用变量不同：只有对应场景会把这些值填进去
+     */
+    function mail_scene_vars(string $scene = ''): array
+    {
+        $common = [
+            'site'     => '站点名称',
+            'nickname' => '收件人昵称',
+            'username' => '用户名',
+            'email'    => '收件邮箱',
+            'date'     => '发送时间',
+            'link'     => '按钮链接',
+        ];
+        $map = [
+            'reset'    => ['expires' => '链接有效期', 'excerpt' => '重置说明'],
+            'activate' => ['expires' => '链接有效期'],
+            'reply'    => ['actor' => '回复人', 'excerpt' => '回复摘要', 'title' => '主题标题'],
+            'mention'  => ['actor' => '提及你的人', 'excerpt' => '内容摘要', 'title' => '主题标题'],
+            'deleted'  => ['actor' => '操作人', 'excerpt' => '被处理内容摘要', 'title' => '主题标题'],
+            'report'   => ['actor' => '处理人', 'excerpt' => '举报结果说明'],
+            'security' => ['excerpt' => '变动说明'],
+            'login'    => ['ip' => '登录 IP', 'device' => '登录设备', 'location' => '登录地点', 'excerpt' => '登录摘要'],
+            'notice'   => ['actor' => '发送人', 'excerpt' => '内容摘要'],
+        ];
+        if ($scene === '') {
+            $all = [];
+            foreach ($map as $vars) {
+                $all += $vars;
+            }
+            return array_merge($common, $all);
+        }
+        return array_merge($common, $map[$scene] ?? []);
+    }
+}
+
+if (!function_exists('mail_render_html')) {
+    /** HTML 正文里的变量替换（变量值做转义，避免注入） */
+    function mail_render_html(string $html, array $vars): string
+    {
+        $safe = [];
+        foreach ($vars as $k => $v) {
+            $safe['{' . $k . '}'] = e((string) $v);
+        }
+        $html = str_replace(array_keys($safe), array_values($safe), $html);
+        // 没有对应值的占位符直接清掉，别把 {ip} 这种原样发出去
+        return (string) preg_replace('/\{[a-z][a-z0-9_]{0,19}\}/i', '', $html);
+    }
+}
+
+if (!function_exists('mail_compose')) {
+    /**
+     * 用一条模板 + 变量组装出一封完整邮件
+     * @param array $tpl mail_templates 行
+     * @param array $vars 模板变量
+     * @param array $opt ['link' => 按钮链接, 'btn' => 覆盖按钮文案]
+     * @return array ['subject','html']
+     */
+    function mail_compose(array $tpl, array $vars, array $opt = []): array
+    {
+        $vars['date'] = $vars['date'] ?? date('Y-m-d H:i:s');
+        $vars['site'] = $vars['site'] ?? (string) setting('site_name', '探索者笔记');
+
+        $subject = mail_render((string) ($tpl['subject'] ?? ''), $vars);
+        $body = (string) ($tpl['body'] ?? '');
+        $format = (string) ($tpl['format'] ?? 'html');
+
+        if ($format === 'html') {
+            $bodyHtml = mail_render_html($body, $vars);
+        } else {
+            $bodyHtml = mail_body_to_html(mail_render($body, $vars));
+        }
+
+        $btnText = trim((string) ($opt['btn'] ?? ($tpl['btn_text'] ?? '')));
+        $btnUrl  = trim((string) ($opt['link'] ?? ($vars['link'] ?? '')));
+        // 链接为空时不显示按钮（避免出现死按钮）
+        if ($btnUrl === '' || str_starts_with($btnUrl, '/')) {
+            if ($btnUrl !== '') {
+                $btnUrl = site_base() . $btnUrl;
+            } else {
+                $btnText = '';
+            }
+        }
+
+        return [
+            'subject' => $subject,
+            'html'    => mail_html($subject, $bodyHtml, $btnText, $btnUrl),
+        ];
+    }
+}
+
+if (!function_exists('send_mail')) {
+    /** 发送 HTML 邮件（未开启或发送失败返回 false，不抛异常） */
+    function send_mail(string $to, string $subject, string $html, string $text = ''): bool
+    {
+        if (!mail_enabled()) {
+            return false;
+        }
+        if ($to === '' || !filter_var($to, FILTER_VALIDATE_EMAIL)) {
+            return false;
+        }
+        try {
+            $m = new \app\service\Mailer(mail_config());
+            $ok = $m->send($to, $subject, $html, $text);
+            if (!$ok) {
+                \think\facade\Log::record('[mail] ' . $m->error . ' -> ' . $to, 'warning');
+            }
+            return $ok;
+        } catch (\Throwable $e) {
+            \think\facade\Log::record('[mail] ' . $e->getMessage(), 'warning');
+            return false;
+        }
+    }
+}
+
+if (!function_exists('mail_test')) {
+    /** 后台「发送测试邮件」：返回 [bool, 说明] */
+    function mail_test(string $to): array
+    {
+        if (!mail_enabled()) {
+            return [false, '邮件功能未开启，或 SMTP 配置 / 发件邮箱为空'];
+        }
+        if (!filter_var($to, FILTER_VALIDATE_EMAIL)) {
+            return [false, '收件邮箱格式不正确'];
+        }
+        $html = mail_html(
+            '测试邮件发送成功',
+            '<p>看到这封邮件，说明站点的 SMTP 配置已经可以正常发信了。</p>'
+            . '<p style="color:#8b949e;font-size:13px;">发送时间：' . date('Y-m-d H:i:s') . '</p>'
+        );
+        $m = new \app\service\Mailer(mail_config());
+        $ok = $m->send($to, '【' . setting('site_name', '探索者笔记') . '】邮件配置测试', $html);
+        return [$ok, $ok ? '发送成功，请查收（也看看垃圾邮件箱）' : ('发送失败：' . $m->error)];
+    }
+}
+
+/* ---------------- 通知偏好 ---------------- */
+
+if (!function_exists('notify_events')) {
+    /** 可订阅的通知事件：key => 名称 */
+    function notify_events(): array
+    {
+        return [
+            'reply'    => '帖子 / 博客被回复',
+            'mention'  => '被 @ 提及',
+            'deleted'  => '内容被删除或隐藏',
+            'report'   => '举报处理结果',
+            'security' => '账号安全提醒',
+            'login'    => '异地 / 新设备登录',
+            'audit'    => '资料审核结果',
+        ];
+    }
+}
+
+if (!function_exists('notify_prefs')) {
+    /** 读取通知偏好：返回 ['site'=>[], 'mail'=>[]]，缺省视为开启（security 强制） */
+    function notify_prefs(?array $user = null): array
+    {
+        if ($user === null) {
+            $user = current_user();
+        }
+        $default = [];
+        foreach (array_keys(notify_events()) as $k) {
+            $default[$k] = true;
+        }
+        $out = ['site' => $default, 'mail' => $default];
+
+        // 读用户已保存的偏好（没存过就是全开，不用提前 return，否则下面的强制项会漏掉）
+        $raw = $user ? (string) ($user['notify_prefs'] ?? '') : '';
+        if ($raw !== '') {
+            $data = json_decode($raw, true);
+            if (is_array($data)) {
+                foreach (['site', 'mail'] as $ch) {
+                    if (!isset($data[$ch]) || !is_array($data[$ch])) {
+                        continue;
+                    }
+                    foreach (array_keys($default) as $k) {
+                        if (array_key_exists($k, $data[$ch])) {
+                            $out[$ch][$k] = (bool) $data[$ch][$k];
+                        }
+                    }
+                }
+            }
+        }
+
+        // 安全问题不可关闭（站内消息强制发）
+        $out['site']['security'] = true;
+        $out['site']['login'] = true;
+        return $out;
+    }
+}
+
+if (!function_exists('notify_allowed')) {
+    /** 某个用户是否订阅了某事件（channel = site | mail） */
+    function notify_allowed(int $uid, string $channel, string $event): bool
+    {
+        $u = Db::name('users')->field('id,notify_prefs,email,email_verified,status,role_id')->where('id', $uid)->find();
+        if (!$u) {
+            return false;
+        }
+        $prefs = notify_prefs($u);
+        return !empty($prefs[$channel][$event]);
+    }
+}
+
+if (!function_exists('notify_mail')) {
+    /**
+     * 发通知邮件：优先用「邮件模板」里对应场景的模板
+     * @return bool
+     */
+    function notify_mail(int $uid, string $event, string $title, string $bodyHtml, string $btnText = '', string $btnUrl = '', array $extraVars = []): bool
+    {
+        if (!mail_enabled()) {
+            return false;
+        }
+        $u = Db::name('users')->field('id,username,nickname,email,email_verified,status,notify_prefs')->where('id', $uid)->find();
+        if (!$u || (int) $u['status'] !== 1) {
+            return false;
+        }
+        if (empty($u['email']) || !filter_var($u['email'], FILTER_VALIDATE_EMAIL)) {
+            return false;
+        }
+        if (!notify_prefs($u)['mail'][$event]) {
+            return false;
+        }
+
+        $site = (string) setting('site_name', '探索者笔记');
+        $nick = (string) ($u['nickname'] ?: $u['username']);
+
+        $tpl = mail_template_for_scene($event);
+        if ($tpl) {
+            // 把调用方给的引文/摘要抽成纯文本，填进模板变量
+            $excerpt = trim(strip_tags($bodyHtml));
+            $actor = '';
+            if (preg_match('/^(.{1,40}?)\s*(回复|在内容中|提到)/u', $excerpt, $m)) {
+                $actor = $m[1];
+            }
+            $mail = mail_compose($tpl, array_merge([
+                'site'     => $site,
+                'nickname' => $nick,
+                'username' => (string) $u['username'],
+                'email'    => (string) $u['email'],
+                'title'    => $title,
+                'actor'    => $actor !== '' ? $actor : $site,
+                'excerpt'  => mb_substr($excerpt, 0, 200),
+                'link'     => $btnUrl !== '' ? $btnUrl : site_base(),
+                'expires'  => '',
+                'date'     => date('Y-m-d H:i:s'),
+            ], $extraVars), ['link' => $btnUrl !== '' ? $btnUrl : site_base(), 'btn' => $tpl['btn_text'] ?? $btnText]);
+            return send_mail((string) $u['email'], $mail['subject'], $mail['html']);
+        }
+
+        $subject = '【' . $site . '】' . $title;
+        return send_mail((string) $u['email'], $subject, mail_html($title, $bodyHtml, $btnText, $btnUrl));
+    }
+}
+
+/* ---------------- @ 提及与通知 ---------------- */
+
+if (!function_exists('mention_uids')) {
+    /** 从正文 HTML 里取出被 @ 的用户 id（mention 链接 + Flarum 的 #u 语法） */
+    function mention_uids(string $html): array
+    {
+        $ids = [];
+        if (preg_match_all('#<a[^>]+href="[^"]*?/bbs/u/(\d+)"#u', $html, $m)) {
+            $ids = array_map('intval', $m[1]);
+        }
+        if (preg_match_all('~@"?[^"\n<>]{1,30}"?#u(\d+)~u', $html, $m2)) {
+            $ids = array_merge($ids, array_map('intval', $m2[1]));
+        }
+
+        return array_values(array_unique(array_filter($ids)));
+    }
+}
+
+if (!function_exists('notify_event_of')) {
+    /** 站内通知类型 → 订阅事件 */
+    function notify_event_of(string $type): string
+    {
+        return match ($type) {
+            'reply', 'replyed', 'comment' => 'reply',
+            'mention'                     => 'mention',
+            'deleted'                     => 'deleted',
+            'report'                      => 'report',
+            default                       => $type,
+        };
+    }
+}
+
+if (!function_exists('notification_add')) {
+    /**
+     * 写一条站内通知，并按用户偏好决定是否同时发邮件
+     * @param string $type reply | replyed | comment | mention | deleted | report | security
+     */
+    function notification_add(int $toUid, int $actorId, string $type, array $data = []): void
+    {
+        if ($toUid <= 0 || $toUid === $actorId) {
+            return;
+        }
+        $event = notify_event_of($type);
+
+        // 站点消息：按用户订阅过滤（安全提醒强制发送）
+        if (!in_array($event, ['security', 'login'], true) && !notify_allowed($toUid, 'site', $event)) {
+            return;
+        }
+
+        $url = (string) ($data['url'] ?? '');
+        $actor = $actorId > 0 ? Db::name('users')->field('nickname,username')->where('id', $actorId)->find() : null;
+        $actorName = $actor ? (string) ($actor['nickname'] ?: $actor['username']) : '系统';
+        $excerpt = mb_substr((string) ($data['excerpt'] ?? ''), 0, 120);
+
+        try {
+            $exists = Db::name('notifications')->where('user_id', $toUid)->where('actor_id', $actorId)
+                ->where('type', $type)->where('url', $url)
+                ->where('created_at', date('Y-m-d H:i:s'))->count();
+            if ($exists) {
+                return;
+            }
+            Db::name('notifications')->insert([
+                'user_id'    => $toUid,
+                'actor_id'   => $actorId,
+                'type'       => $type,
+                'topic_id'   => (int) ($data['topic_id'] ?? 0),
+                'reply_id'   => (int) ($data['reply_id'] ?? 0),
+                'article_id' => (int) ($data['article_id'] ?? 0),
+                'excerpt'    => $excerpt,
+                'url'        => $url,
+                'is_read'    => 0,
+                'created_at' => date('Y-m-d H:i:s'),
+            ]);
+        } catch (\Throwable $e) {
+            // 通知失败不影响主流程
+            return;
+        }
+
+        // 邮件提醒：只在邮件功能开启且用户订阅时发送（notify_mail 内部已校验偏好）
+        $link = $url !== '' ? site_base() . $url : site_base();
+        $text = nl2br(e($excerpt !== '' ? $excerpt : ''));
+        [$title, $intro] = match ($event) {
+            'reply'    => ['你有一条新的回复', '<p><b>' . e($actorName) . '</b> 回复了你关注的内容：</p>'],
+            'mention'  => ['有人在帖子里提到了你', '<p><b>' . e($actorName) . '</b> 在内容中 @ 了你：</p>'],
+            'deleted'  => ['你的内容已被处理', '<p>你的内容被删除或隐藏：</p>'],
+            'report'   => ['举报处理结果', '<p>你提交的举报已有处理结果：</p>'],
+            'login'    => ['账号在新设备登录', '<p>你的账号刚刚在一台新设备 / 新网络环境下登录：</p>'],
+            'audit'    => ['资料审核结果', '<p>你提交的昵称 / 头像修改已处理：</p>'],
+            default    => ['你有一条新通知', '<p>' . e($actorName) . ' 给你发来一条消息：</p>'],
+        };
+        $body = $intro
+            . ($text !== '' ? '<blockquote style="margin:12px 0;padding:10px 14px;background:#f6f8fa;border-left:3px solid #d0d7de;color:#4a5568;font-size:13.5px;line-height:1.8;">' . $text . '</blockquote>' : '')
+            . '<p style="color:#8b949e;font-size:12.5px;">时间：' . date('Y-m-d H:i:s') . '</p>';
+        notify_mail($toUid, $event, $title, $body, '查看详情', $link, (array) ($data['vars'] ?? []));
+    }
+}
+
+if (!function_exists('login_device')) {
+    /** 把 User-Agent 压成一句人话（Windows · Chrome 这种） */
+    function login_device(string $ua): string
+    {
+        $s = strtolower($ua);
+        $os = '未知设备';
+        foreach ([
+            'iphone' => 'iPhone', 'ipad' => 'iPad', 'android' => 'Android',
+            'harmony' => 'HarmonyOS', 'windows nt' => 'Windows', 'macintosh' => 'macOS',
+            'mac os x' => 'macOS', 'linux' => 'Linux',
+        ] as $k => $v) {
+            if (str_contains($s, $k)) { $os = $v; break; }
+        }
+        $br = '未知浏览器';
+        foreach ([
+            'micromessenger' => '微信内置浏览器', 'edg/' => 'Edge', 'chrome/' => 'Chrome',
+            'firefox/' => 'Firefox', 'safari/' => 'Safari', 'curl' => '命令行',
+        ] as $k => $v) {
+            if (str_contains($s, $k)) { $br = $v; break; }
+        }
+        return $os . ' · ' . $br;
+    }
+}
+
+if (!function_exists('pending_audit_count')) {
+    /** 待审核的资料修改数量（后台侧栏徽标用） */
+    function pending_audit_count(): int
+    {
+        try {
+            return (int) Db::name('users')->where('pending_at', '<>', '')->count();
+        } catch (\Throwable $e) {
+            return 0;
+        }
+    }
+}
+
+if (!function_exists('notify_login_alert')) {
+    /**
+     * 异地 / 新设备登录提醒：站内通知 + 邮件（都走 login 场景）
+     * @param string $prevIp 上一次登录的 IP，为空表示首次记录
+     */
+    function notify_login_alert(int $uid, string $ip, string $ua, string $prevIp = ''): void
+    {
+        if ($uid <= 0) {
+            return;
+        }
+        $device = login_device($ua);
+        $time = date('Y-m-d H:i:s');
+        $excerpt = $time . ' 在 ' . $device . ' 登录，IP ' . $ip
+            . ($prevIp !== '' && $prevIp !== $ip ? '（上次登录 IP：' . $prevIp . '）' : '');
+
+        notification_add($uid, 0, 'login', [
+            'url'     => '/user',
+            'excerpt' => $excerpt,
+            'vars'    => [
+                'ip'       => $ip,
+                'device'   => $device,
+                'location' => $ip,
+            ],
+        ]);
+    }
+}
+
+if (!function_exists('mention_blocked_user_ids')) {
+    /** 不允许被 @ 的账号（主管理员 / admin 相关账号） */
+    function mention_blocked_user_ids(): array
+    {
+        static $cache = null;
+        if ($cache !== null) {
+            return $cache;
+        }
+        try {
+            // 管理类角色（roles.is_admin = 1，即管理员 / 副管理）
+            $roleIds = [];
+            try {
+                $roleIds = array_map('intval', Db::name('roles')->where('is_admin', 1)->column('id') ?: []);
+            } catch (\Throwable $e) {
+                $roleIds = [1, 2];
+            }
+            if (!$roleIds) {
+                $roleIds = [1, 2];
+            }
+
+            $cache = Db::name('users')
+                ->where(function ($q) use ($roleIds) {
+                    $q->whereIn('role_id', $roleIds)
+                        ->whereOr('role', 'admin')
+                        ->whereOr('username', 'like', '%admin%')
+                        ->whereOr('nickname', 'like', '%admin%');
+                })
+                ->column('id');
+            $cache = array_map('intval', $cache ?: []);
+        } catch (\Throwable $e) {
+            $cache = [];
+        }
+
+        return $cache;
+    }
+}
+
+if (!function_exists('mention_blocked_user')) {
+    /** 指定的用户是否禁止被 @ */
+    function mention_blocked_user(int $uid): bool
+    {
+        return $uid > 0 && in_array($uid, mention_blocked_user_ids(), true);
+    }
+}
+
+if (!function_exists('notify_mentions')) {
+    /** 正文里的 @ 通知；返回被提及的用户 id（管理员不会被 @） */
+    function notify_mentions(int $actorId, string $html, array $data = []): array
+    {
+        $uids = array_values(array_filter(mention_uids($html), function ($uid) {
+            return !mention_blocked_user((int) $uid);
+        }));
+        foreach ($uids as $uid) {
+            notification_add((int) $uid, $actorId, 'mention', $data);
+        }
+
+        return $uids;
+    }
+}
+
+if (!function_exists('recent_touch')) {
+    /** 记录「我和某人有过互动」，用于 @ 时的候选列表 */
+    function recent_touch(int $meId, int $targetId, string $kind = 'visit'): void
+    {
+        if ($meId <= 0 || $targetId <= 0 || $meId === $targetId) {
+            return;
+        }
+        try {
+            $row = Db::name('user_recent')->where('user_id', $meId)->where('target_id', $targetId)->find();
+            if ($row) {
+                Db::name('user_recent')->where('id', $row['id'])->update([
+                    'kind'       => $kind,
+                    'updated_at' => date('Y-m-d H:i:s'),
+                ]);
+            } else {
+                Db::name('user_recent')->insert([
+                    'user_id'    => $meId,
+                    'target_id'  => $targetId,
+                    'kind'       => $kind,
+                    'updated_at' => date('Y-m-d H:i:s'),
+                ]);
+            }
+        } catch (\Throwable $e) {
+        }
+    }
+}
+
+if (!function_exists('mention_recent_users')) {
+    /** @ 候选：最近互动过的人 + 我最近回复过的楼层作者 */
+    function mention_recent_users(int $meId, int $limit = 8): array
+    {
+        if ($meId <= 0) {
+            return [];
+        }
+        $blocked = mention_blocked_user_ids();
+        $rows = [];
+        try {
+            $q1 = Db::name('user_recent')->alias('r')->leftJoin('users u', 'u.id = r.target_id')
+                ->field('u.id,u.nickname,u.avatar,u.bio')
+                ->where('r.user_id', $meId)->where('u.status', 1);
+            if ($blocked) {
+                $q1->whereNotIn('u.id', $blocked);
+            }
+            $rows = $q1->order('r.updated_at desc')->limit($limit)->select()->toArray();
+        } catch (\Throwable $e) {
+            $rows = [];
+        }
+        if (count($rows) >= $limit) {
+            return $rows;
+        }
+
+        // 兜底：我回复过的楼层 / 主题的作者
+        try {
+            $seen = array_column($rows, 'id');
+            $q2 = Db::name('replies')->alias('r')
+                ->leftJoin('users u', 'u.id = r.user_id')
+                ->field('u.id,u.nickname,u.avatar,u.bio')
+                ->where('r.status', 1)->where('u.status', 1)
+                ->whereIn('r.topic_id', function ($q) use ($meId) {
+                    $q->name('replies')->where('user_id', $meId)->field('topic_id');
+                })
+                ->where('u.id', '<>', $meId);
+            if ($blocked) {
+                $q2->whereNotIn('u.id', $blocked);
+            }
+            $extra = $q2->group('u.id')->order('MAX(r.id) desc')->limit($limit)->select()->toArray();
+            foreach ($extra as $e) {
+                if (in_array($e['id'], $seen, true)) {
+                    continue;
+                }
+                $rows[] = $e;
+                if (count($rows) >= $limit) {
+                    break;
+                }
+            }
+        } catch (\Throwable $ex) {
+        }
+
+        return array_slice($rows, 0, $limit);
+    }
+}
+
+if (!function_exists('unread_notifications')) {
+    function unread_notifications(int $meId): int
+    {
+        if ($meId <= 0) {
+            return 0;
+        }
+        try {
+            return (int) Db::name('notifications')->where('user_id', $meId)->where('is_read', 0)->count();
+        } catch (\Throwable $e) {
+            return 0;
+        }
+    }
+
+    /** 记录「这个主题我看到哪一楼」 */
+    function topic_mark_read(int $uid, int $topicId): void
+    {
+        if ($uid <= 0 || $topicId <= 0) {
+            return;
+        }
+        try {
+            $last = (int) Db::name('replies')->where('topic_id', $topicId)->where('status', 1)->max('id');
+            $now  = date('Y-m-d H:i:s');
+            $row  = Db::name('topic_reads')->where('user_id', $uid)->where('topic_id', $topicId)->find();
+            if ($row) {
+                if ($last > (int) $row['last_reply_id']) {
+                    Db::name('topic_reads')->where('id', $row['id'])->update(['last_reply_id' => $last, 'updated_at' => $now]);
+                }
+            } else {
+                Db::name('topic_reads')->insert([
+                    'user_id' => $uid, 'topic_id' => $topicId,
+                    'last_reply_id' => $last, 'updated_at' => $now,
+                ]);
+            }
+        } catch (\Throwable $e) {
+            // 记录失败不影响阅读
+        }
+    }
+
+    /** 一键已读：所有主题的「看到哪一楼」都推到最新 */
+    function topic_read_all(int $uid): void
+    {
+        if ($uid <= 0) {
+            return;
+        }
+        try {
+            $rows = Db::name('replies')->where('status', 1)
+                ->field('topic_id,MAX(id) as last_id')->group('topic_id')->select()->toArray();
+            if (!$rows) {
+                return;
+            }
+            $have = Db::name('topic_reads')->where('user_id', $uid)->column('id', 'topic_id');
+            $now  = date('Y-m-d H:i:s');
+            foreach ($rows as $r) {
+                $tid  = (int) $r['topic_id'];
+                $last = (int) $r['last_id'];
+                if (isset($have[$tid])) {
+                    Db::name('topic_reads')->where('id', $have[$tid])->update(['last_reply_id' => $last, 'updated_at' => $now]);
+                } else {
+                    Db::name('topic_reads')->insert([
+                        'user_id' => $uid, 'topic_id' => $tid,
+                        'last_reply_id' => $last, 'updated_at' => $now,
+                    ]);
+                }
+            }
+        } catch (\Throwable $e) {
+        }
+    }
+
+    /** 批量取「某人在这些主题里还有多少条回帖没看」 */
+    function topic_unread_map(int $uid, array $topicIds): array
+    {
+        $topicIds = array_values(array_unique(array_filter(array_map('intval', $topicIds))));
+        if ($uid <= 0 || !$topicIds) {
+            return [];
+        }
+        try {
+            $reads = Db::name('topic_reads')->where('user_id', $uid)->whereIn('topic_id', $topicIds)
+                ->column('last_reply_id', 'topic_id');
+            $rows = Db::name('replies')->whereIn('topic_id', $topicIds)->where('status', 1)
+                ->field('topic_id,COUNT(*) as c,MAX(id) as maxid')->group('topic_id')->select()->toArray();
+            $map = [];
+            foreach ($rows as $r) {
+                $tid  = (int) $r['topic_id'];
+                $seen = (int) ($reads[$tid] ?? 0);
+                $map[$tid] = $seen > 0
+                    ? (int) Db::name('replies')->where('topic_id', $tid)->where('status', 1)->where('id', '>', $seen)->count()
+                    : (int) $r['c'];
+            }
+            return $map;
+        } catch (\Throwable $e) {
+            return [];
+        }
+    }
+
+    /** 邮箱是否已激活：管理员不受限制，老数据默认已激活 */
+    function email_ok(?array $user = null): bool
+    {
+        if ($user === null) {
+            $user = current_user();
+        }
+        if (!$user) {
+            return false;
+        }
+        if ((string) ($user['role'] ?? '') === 'admin' || (int) ($user['role_id'] ?? 0) === 1) {
+            return true;
+        }
+        return (int) ($user['email_verified'] ?? 0) === 1;
+    }
+
+    /** 站点根地址（CLI 下回落到 127.0.0.1:8899） */
+    function site_base(): string
+    {
+        try {
+            $d = request()->domain();
+            if ($d) {
+                return rtrim($d, '/');
+            }
+        } catch (\Throwable $e) {
+        }
+        return 'http://127.0.0.1:8899';
+    }
+
+    /** 激活链接 */
+    function email_verify_link(array $user): string
+    {
+        return site_base() . '/verify/' . (string) ($user['verify_token'] ?? '');
+    }
+
+    /**
+     * 发激活邮件。没有配 SMTP 时 PHP mail() 通常发不出去，
+     * 这时由页面把链接直接给用户（后台可改 SMTP 后自然生效）。
+     */
+    function send_verify_mail(array $user): bool
+    {
+        $to = (string) ($user['email'] ?? '');
+        if ($to === '' || !filter_var($to, FILTER_VALIDATE_EMAIL)) {
+            return false;
+        }
+        $link = email_verify_link($user);
+        $site = (string) setting('site_name', '探索者笔记');
+        $name = (string) ($user['nickname'] ?? $user['username'] ?? '');
+
+        // 配了 SMTP 就走 SMTP，发 HTML 邮件
+        if (mail_enabled()) {
+            $html = mail_html(
+                '请激活你的邮箱',
+                '<p>' . e($name) . '，你好：</p>'
+                . '<p>感谢注册 ' . e($site) . '。点击下面的按钮完成邮箱激活，激活后才能发帖、回帖和查看仅登录可见的内容。</p>'
+                . '<p style="color:#8b949e;font-size:12.5px;">如果不是你本人操作，忽略这封邮件即可。</p>',
+                '激活邮箱',
+                $link
+            );
+            return send_mail($to, '【' . $site . '】请激活你的邮箱', $html);
+        }
+
+        $subject = '=?UTF-8?B?' . base64_encode('【' . $site . '】请激活你的邮箱') . '?=';
+        $body = "你好 " . $name . "：\r\n\r\n"
+            . "点击下面的链接完成邮箱激活，激活后才能发帖、回帖和查看仅登录可见的内容：\r\n"
+            . $link . "\r\n\r\n"
+            . "如果不是你本人操作，忽略这封邮件即可。\r\n";
+        $headers = "MIME-Version: 1.0\r\nContent-Type: text/plain; charset=UTF-8\r\n"
+            . "From: no-reply@" . (parse_url(site_base(), PHP_URL_HOST) ?: 'localhost') . "\r\n";
+        try {
+            return @mail($to, $subject, $body, $headers);
+        } catch (\Throwable $e) {
+            return false;
+        }
+    }
+}
+
+if (!function_exists('csrf_field')) {
+    function csrf_field(): string
+    {
+        return '<input type="hidden" name="_token" value="' . e(csrf_token()) . '">';
+    }
+}
+
+if (!function_exists('pager')) {
+    /** 统一分页条，$base 为不含 page 参数的 URL */
+    function pager(int $page, int $total, int $per, string $base): string
+    {
+        $pages = max(1, (int) ceil($total / max(1, $per)));
+        if ($pages <= 1) {
+            return '';
+        }
+        $page = max(1, min($page, $pages));
+        $sep  = str_contains($base, '?') ? '&' : '?';
+        $link = fn(int $p): string => e($base . $sep . 'page=' . $p);
+
+        $html = '<nav class="pager">';
+        if ($page > 1) {
+            $html .= '<a class="pg" href="' . $link($page - 1) . '">上一页</a>';
+        }
+
+        $start = max(1, $page - 2);
+        $end   = min($pages, $page + 2);
+
+        if ($start > 1) {
+            $html .= '<a class="pg" href="' . $link(1) . '">1</a>';
+            if ($start > 2) {
+                $html .= '<span class="pg-dots">…</span>';
+            }
+        }
+        for ($i = $start; $i <= $end; $i++) {
+            $html .= $i === $page
+                ? '<span class="pg is-active">' . $i . '</span>'
+                : '<a class="pg" href="' . $link($i) . '">' . $i . '</a>';
+        }
+        if ($end < $pages) {
+            if ($end < $pages - 1) {
+                $html .= '<span class="pg-dots">…</span>';
+            }
+            $html .= '<a class="pg" href="' . $link($pages) . '">' . $pages . '</a>';
+        }
+        if ($page < $pages) {
+            $html .= '<a class="pg" href="' . $link($page + 1) . '">下一页</a>';
+        }
+
+        return $html . '</nav>';
+    }
+}
+
+if (!function_exists('author_url')) {
+    /**
+     * 用户公开主页地址：统一走博客侧的 /archives/author/:username
+     * 传 array（含 username 或 user_id）或传 (username, id)
+     */
+    function author_url($user = [], int $id = 0, string $tab = ''): string
+    {
+        $name = '';
+        if (is_array($user)) {
+            $name = trim((string) ($user['username'] ?? ''));
+            $id   = (int) ($user['user_id'] ?? ($user['id'] ?? $id));
+        } else {
+            $name = trim((string) $user);
+        }
+        $url = $name !== '' ? '/archives/author/' . rawurlencode($name) : ($id > 0 ? '/bbs/u/' . $id : '/bbs');
+        if ($tab !== '') {
+            $url .= '?tab=' . $tab;
+        }
+
+        return $url;
+    }
+}
+
+if (!function_exists('tag_icon')) {
+    /**
+     * 标签图标：icon 字段存 FontAwesome class（如 fa-flask、fa-solid fa-flask）时输出 <i>，
+     * 存旧的内置图标名（flask/help/…）时退回到内置 SVG，保证老数据不破。
+     */
+    function tag_icon(string $icon): string
+    {
+        $icon = trim($icon);
+        if ($icon === '') {
+            return icon('tag');
+        }
+        if (preg_match('/\bfa[srlbdt]?\b/', $icon) || strpos($icon, 'fa-') !== false) {
+            $cls = preg_replace('/[^a-zA-Z0-9\- ]/', '', $icon);
+            $cls = trim(preg_replace('/\s+/', ' ', $cls));
+            if (!preg_match('/\bfa[srlbdt]?\b/', $cls)) {
+                $cls = 'fa-solid ' . $cls;
+            }
+            return '<i class="' . $cls . ' fa-tag-ico"></i>';
+        }
+
+        return icon($icon);
+    }
+}
+
+if (!function_exists('icon')) {
+    /** 内联 SVG 图标（feather 风格，stroke 使用 currentColor） */
+    function icon(string $name, string $class = ''): string
+    {
+        static $paths = [
+            'home'      => '<path d="M3 9.5 12 3l9 6.5V21H3z"/><path d="M9 21v-7h6v7"/>',
+            'user'      => '<circle cx="12" cy="8" r="4"/><path d="M4 21c0-4 3.6-6 8-6s8 2 8 6"/>',
+            'users'     => '<circle cx="9" cy="8" r="3.6"/><path d="M2.5 20c0-3.4 3-5.2 6.5-5.2s6.5 1.8 6.5 5.2"/><path d="M17 5.2a3.6 3.6 0 0 1 0 6.9"/><path d="M18 20c0-2.6-.7-4-2-5"/>',
+            'search'    => '<circle cx="11" cy="11" r="7"/><path d="m20 20-3.6-3.6"/>',
+            'chat'      => '<path d="M21 12a8 8 0 0 1-11.6 7.1L4 21l1.9-5.4A8 8 0 1 1 21 12z"/>',
+            'heart'     => '<path d="M12 20s-7-4.4-7-9.3A4 4 0 0 1 12 8a4 4 0 0 1 7 2.7C19 15.6 12 20 12 20z"/>',
+            'shield'    => '<path d="M12 3l7 3v5.5c0 4.3-3 7.6-7 9.5-4-1.9-7-5.2-7-9.5V6z"/>',
+            'compass'   => '<circle cx="12" cy="12" r="9"/><path d="m15.5 8.5-2 5-5 2 2-5z"/>',
+            'tag'       => '<path d="M20.6 12.6 12 21l-9-9 8.4-8.6H20v8.2z"/><circle cx="16.5" cy="7.5" r="1.3"/>',
+            'grid'      => '<rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/>',
+            'edit'      => '<path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z"/>',
+            'login'     => '<path d="M15 3h4a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-4"/><path d="M10 17l5-5-5-5"/><path d="M15 12H3"/>',
+            'settings'  => '<circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.9l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-2.9 1.2 2 2 0 1 1-4 0 1.7 1.7 0 0 0-2.9-1.2l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1A1.7 1.7 0 0 0 3 15a2 2 0 1 1 0-4 1.7 1.7 0 0 0 1.5-2.9l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1A1.7 1.7 0 0 0 10 4a2 2 0 1 1 4 0 1.7 1.7 0 0 0 2.9 1.5l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1A1.7 1.7 0 0 0 21 11a2 2 0 1 1 0 4z"/>',
+            'eye'       => '<path d="M2 12s3.6-6.5 10-6.5S22 12 22 12s-3.6 6.5-10 6.5S2 12 2 12z"/><circle cx="12" cy="12" r="2.6"/>',
+            'clock'     => '<circle cx="12" cy="12" r="9"/><path d="M12 7.5V12l3 2"/>',
+            'reply'     => '<path d="M9 17l-5-5 5-5"/><path d="M4 12h9a6 6 0 0 1 6 6v1"/>',
+            'check'     => '<circle cx="12" cy="12" r="9"/><path d="m8.5 12.2 2.4 2.4 4.6-5"/>',
+            'help'      => '<circle cx="12" cy="12" r="9"/><path d="M9.6 9.2A2.5 2.5 0 0 1 14.5 10c0 1.7-2.5 2-2.5 3.6"/><circle cx="12" cy="17" r=".6" fill="currentColor"/>',
+            'image'     => '<rect x="3" y="4" width="18" height="16" rx="2"/><circle cx="8.5" cy="9.5" r="1.6"/><path d="m4 17 5-4 4 3 3-2 4 3"/>',
+            'flask'     => '<path d="M9 3h6"/><path d="M10 3v6l-5.5 9A2 2 0 0 0 6.2 21h11.6a2 2 0 0 0 1.7-3L14 9V3"/><path d="M7.5 15h9"/>',
+            'camera'    => '<path d="M4 8h3l1.5-2h7L17 8h3a1 1 0 0 1 1 1v9a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V9a1 1 0 0 1 1-1z"/><circle cx="12" cy="13" r="3.4"/>',
+            'list'      => '<path d="M8 6h13M8 12h13M8 18h13"/><path d="M3.5 6h.01M3.5 12h.01M3.5 18h.01"/>',
+            'file'      => '<path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5"/>',
+            'arrow-up'  => '<path d="M12 19V5"/><path d="m5 12 7-7 7 7"/>',
+            'arrow-down'=> '<path d="M12 5v14"/><path d="m19 12-7 7-7-7"/>',
+            'calendar'  => '<rect x="3" y="5" width="18" height="16" rx="2"/><path d="M8 3v4M16 3v4M3 10h18"/>',
+            'share'     => '<circle cx="18" cy="5" r="2.6"/><circle cx="6" cy="12" r="2.6"/><circle cx="18" cy="19" r="2.6"/><path d="m8.4 10.8 7.2-4.2M8.4 13.2l7.2 4.2"/>',
+            'thumb'     => '<path d="M7 21V10l5-7 1.5 1a2 2 0 0 1 .6 2.3L13 10h5.5a2 2 0 0 1 2 2.2l-1 6A2.5 2.5 0 0 1 17 21z"/><rect x="2" y="10" width="4" height="11" rx="1"/>',
+            'plus'      => '<path d="M12 5v14M5 12h14"/>',
+            'bell'      => '<path d="M18 15V10a6 6 0 1 0-12 0v5l-1.6 2.6A.8.8 0 0 0 5 19h14a.8.8 0 0 0 .6-1.4z"/><path d="M10 22h4"/>',
+            'minus'     => '<path d="M5 12h14"/>',
+            'refresh'   => '<path d="M21 12a9 9 0 1 1-2.6-6.4"/><path d="M21 4.5V10h-5.5"/>',
+        ];
+        $d = $paths[$name] ?? '';
+        return '<svg class="ico ' . $class . '" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' . $d . '</svg>';
+    }
+}
+
+if (!function_exists('board_icon')) {
+    /** 版块图标名映射 */
+    function board_icon(string $slug): string
+    {
+        $map = [
+            'explore-dev'       => 'flask',
+            'qa-discuss'        => 'help',
+            'dev-case'          => 'check',
+            'gallery'           => 'image',
+            'exploratorychats'  => 'chat',
+        ];
+        return $map[strtolower($slug)] ?? 'chat';
+    }
+}
+
+if (!function_exists('widgets')) {
+    /** 读取指定区域启用的小工具（带解析后的 config） */
+    function widgets(string $area = 'sidebar'): array
+    {
+        static $cache = [];
+        if (isset($cache[$area])) {
+            return $cache[$area];
+        }
+        try {
+            $rows = Db::name('widgets')->where('area', $area)->where('status', 1)
+                ->order('sort asc,id asc')->select()->toArray();
+        } catch (\Throwable $e) {
+            return $cache[$area] = [];
+        }
+        foreach ($rows as &$row) {
+            $row['config'] = json_decode((string) $row['config'], true) ?: [];
+        }
+        unset($row);
+        return $cache[$area] = $rows;
+    }
+}
+
+if (!function_exists('widget_types')) {
+    /** 可用的小工具类型 */
+    function widget_types(): array
+    {
+        return [
+            'search'   => '搜索框',
+            'hot'      => '热门文章',
+            'latest'   => '最新文章',
+            'comments' => '最新评论',
+            'category' => '文章分类',
+            'tags'     => '标签云',
+            'forum'    => '论坛新帖',
+            'text'     => '自定义文本',
+            'links'    => '自定义链接',
+        ];
+    }
+}
+
+if (!function_exists('widget_cat_options')) {
+    /** 小工具分类下拉选项 */
+    function widget_cat_options(): array
+    {
+        $opts = ['0' => '全部分类'];
+        foreach (Db::name('categories')->order('sort asc,id asc')->field('id,name')->select()->toArray() as $c) {
+            $opts[(string) $c['id']] = $c['name'];
+        }
+        return $opts;
+    }
+}
+
+if (!function_exists('widget_board_options')) {
+    /** 小工具版块下拉选项 */
+    function widget_board_options(): array
+    {
+        $opts = ['0' => '全部版块'];
+        foreach (Db::name('boards')->order('sort asc,id asc')->field('id,name')->select()->toArray() as $b) {
+            $opts[(string) $b['id']] = $b['name'];
+        }
+        return $opts;
+    }
+}
+
+if (!function_exists('widget_fields')) {
+    /**
+     * 每种小工具可配置的字段（后台表单与保存校验共用一份定义）
+     */
+    function widget_fields(string $type): array
+    {
+        $limit = ['key' => 'limit', 'label' => '显示条数', 'type' => 'number', 'default' => 6, 'min' => 1, 'max' => 30];
+
+        switch ($type) {
+            case 'search':
+                return [
+                    ['key' => 'placeholder', 'label' => '输入框提示语', 'type' => 'text', 'default' => '搜索文章与帖子', 'max' => 40],
+                    ['key' => 'target', 'label' => '搜索范围', 'type' => 'select', 'default' => 'both', 'options' => [
+                        'post'  => '只搜博客文章',
+                        'forum' => '只搜论坛帖子',
+                        'both'  => '博客 + 论坛（混合，带标记）',
+                    ]],
+                ];
+
+            case 'hot':
+                return [
+                    $limit,
+                    ['key' => 'orderby', 'label' => '排序依据', 'type' => 'select', 'default' => 'views', 'options' => ['views' => '阅读量最多', 'comments' => '评论最多', 'id' => '发布时间最新']],
+                    ['key' => 'category_id', 'label' => '限定分类', 'type' => 'select', 'default' => '0', 'options' => widget_cat_options()],
+                    ['key' => 'show_cover', 'label' => '显示缩略图', 'type' => 'checkbox', 'default' => 1],
+                    ['key' => 'show_views', 'label' => '显示阅读数', 'type' => 'checkbox', 'default' => 1],
+                ];
+
+            case 'latest':
+                return [
+                    $limit,
+                    ['key' => 'category_id', 'label' => '限定分类', 'type' => 'select', 'default' => '0', 'options' => widget_cat_options()],
+                    ['key' => 'show_date', 'label' => '显示发布日期', 'type' => 'checkbox', 'default' => 1],
+                ];
+
+            case 'comments':
+                return [
+                    $limit,
+                    ['key' => 'show_article', 'label' => '显示所属文章', 'type' => 'checkbox', 'default' => 1],
+                ];
+
+            case 'category':
+                return [
+                    $limit,
+                    ['key' => 'show_count', 'label' => '显示文章数', 'type' => 'checkbox', 'default' => 1],
+                    ['key' => 'only_active', 'label' => '只显示有文章的分类', 'type' => 'checkbox', 'default' => 0],
+                ];
+
+            case 'tags':
+                return [
+                    $limit,
+                    ['key' => 'orderby', 'label' => '排序依据', 'type' => 'select', 'default' => 'id', 'options' => ['id' => '创建顺序', 'count' => '使用最多', 'rand' => '随机']],
+                    ['key' => 'show_count', 'label' => '显示使用次数', 'type' => 'checkbox', 'default' => 1],
+                ];
+
+            case 'forum':
+                return [
+                    $limit,
+                    ['key' => 'board_id', 'label' => '限定版块', 'type' => 'select', 'default' => '0', 'options' => widget_board_options()],
+                    ['key' => 'show_board', 'label' => '显示版块名', 'type' => 'checkbox', 'default' => 1],
+                ];
+
+            case 'links':
+                return [
+                    ['key' => 'text', 'label' => '链接列表', 'type' => 'textarea', 'default' => '', 'rows' => 4, 'hint' => '每行一条，格式：名称|链接'],
+                    ['key' => 'newtab', 'label' => '在新窗口打开', 'type' => 'checkbox', 'default' => 1],
+                ];
+
+            case 'text':
+            default:
+                return [
+                    ['key' => 'text', 'label' => '文本内容', 'type' => 'textarea', 'default' => '', 'rows' => 5, 'hint' => '支持换行，不能写 HTML'],
+                ];
+        }
+    }
+}
+
+if (!function_exists('widget_cfg')) {
+    /** 取某个字段的实际值（缺失时回落默认值） */
+    function widget_cfg(array $cfg, array $field)
+    {
+        if (array_key_exists($field['key'], $cfg) && $cfg[$field['key']] !== '' && $cfg[$field['key']] !== null) {
+            return $cfg[$field['key']];
+        }
+        return $field['default'] ?? '';
+    }
+}
+
+if (!function_exists('render_widget')) {
+    /** 渲染单个小工具为 HTML */
+    function render_widget(array $w): string
+    {
+        $type   = $w['type'];
+        $cfg    = $w['config'] ?? [];
+        $limit  = max(1, (int) ($cfg['limit'] ?? 6));
+        $title  = (string) $w['title'];
+        $body   = '';
+
+        $head = $title !== ''
+            ? '<h3 class="card-title"><span>' . e($title) . '</span></h3>'
+            : '';
+
+        switch ($type) {
+            case 'search':
+                $ph  = (string) ($cfg['placeholder'] ?? '搜索文章与帖子');
+                $tgt = (string) ($cfg['target'] ?? 'both');
+                if (!in_array($tgt, ['post', 'forum', 'both'], true)) {
+                    $tgt = 'both';
+                }
+                if ($tgt === 'forum') {
+                    $act = '/bbs/search';
+                    $nm  = 'kw';
+                } else {
+                    $act = '/search';
+                    $nm  = 'q';
+                }
+                $val = (string) request()->param($nm, '');
+                $body = '<form class="widget-search" action="' . $act . '" method="get">'
+                    . ($tgt === 'post' ? '<input type="hidden" name="scope" value="post">' : '')
+                    . '<input type="search" name="' . $nm . '" placeholder="' . e($ph) . '" value="' . e($val) . '">'
+                    . '<button type="submit">' . icon('search') . '</button></form>';
+                $head = '';
+                break;
+
+            case 'hot':
+                $orderby = (string) ($cfg['orderby'] ?? 'views');
+                $query   = Db::name('articles')->where('status', 1);
+                if ((int) ($cfg['category_id'] ?? 0) > 0) {
+                    $query->where('category_id', (int) $cfg['category_id']);
+                }
+                if ($orderby === 'comments') {
+                    $query->order('comments desc,id desc');
+                } elseif ($orderby === 'id') {
+                    $query->order('id desc');
+                } else {
+                    $query->order('views desc,id desc');
+                }
+                $rows = $query->limit($limit)->select()->toArray();
+                $showCover = (int) ($cfg['show_cover'] ?? 1) === 1;
+                $showViews = (int) ($cfg['show_views'] ?? 1) === 1;
+                $body = '<ul class="rank-list">';
+                foreach ($rows as $r) {
+                    $body .= '<li>';
+                    if ($showCover && !empty($r['cover'])) {
+                        $body .= '<img class="thumb-mini" src="' . e($r['cover']) . '" alt="" loading="lazy">';
+                    }
+                    $body .= '<div style="min-width:0;">'
+                        . '<a class="t" href="/archives/' . (int) $r['id'] . '">' . e($r['title']) . '</a>';
+                    if ($showViews) {
+                        $body .= '<div class="views">' . fmt_num($r['views']) . '次阅读 · ' . e(substr((string) $r['created_at'], 5, 5)) . '</div>';
+                    }
+                    $body .= '</div></li>';
+                }
+                $body .= '</ul>';
+                break;
+
+            case 'latest':
+                $query = Db::name('articles')->where('status', 1);
+                if ((int) ($cfg['category_id'] ?? 0) > 0) {
+                    $query->where('category_id', (int) $cfg['category_id']);
+                }
+                $rows     = $query->order('id desc')->limit($limit)->select()->toArray();
+                $showDate = (int) ($cfg['show_date'] ?? 1) === 1;
+                $body = '<ul class="widget-links">';
+                foreach ($rows as $r) {
+                    $body .= '<li><a href="/archives/' . (int) $r['id'] . '">' . e($r['title']) . '</a>';
+                    if ($showDate) {
+                        $body .= '<span>' . e(substr((string) $r['created_at'], 0, 10)) . '</span>';
+                    }
+                    $body .= '</li>';
+                }
+                $body .= '</ul>';
+                break;
+
+            case 'comments':
+                $rows = Db::name('comments')->alias('c')
+                    ->leftJoin('users u', 'u.id = c.user_id')
+                    ->leftJoin('articles a', 'a.id = c.article_id')
+                    ->field('c.*,u.nickname,u.avatar,a.title as article_title')
+                    ->where('c.status', 1)->order('c.id desc')->limit($limit)->select()->toArray();
+                $showArticle = (int) ($cfg['show_article'] ?? 1) === 1;
+                $body = '';
+                foreach ($rows as $r) {
+                    $body .= '<div class="mini-post"><a href="/archives/' . (int) $r['article_id'] . '#comments">'
+                        . '<span class="t"><b class="mini-name">' . e($r['nickname'] ?: '匿名') . '</b>：'
+                        . e(excerpt_of((string) $r['content'], 26)) . '</span>';
+                    if ($showArticle) {
+                        $body .= '<span class="m">' . e(excerpt_of((string) $r['article_title'], 18)) . '</span>';
+                    }
+                    $body .= '</a></div>';
+                }
+                if ($rows === []) {
+                    $body = '<div class="mini-post"><span class="m">暂无评论</span></div>';
+                }
+                break;
+
+            case 'category':
+                $rows      = Db::name('categories')->order('sort asc,id asc')->limit($limit)->select()->toArray();
+                $showCount = (int) ($cfg['show_count'] ?? 1) === 1;
+                $onlyActive = (int) ($cfg['only_active'] ?? 0) === 1;
+                $body = '<ul class="cat-list">';
+                foreach ($rows as $r) {
+                    $count = Db::name('articles')->where('category_id', $r['id'])->where('status', 1)->count();
+                    if ($onlyActive && $count < 1) {
+                        continue;
+                    }
+                    $body .= '<li><a href="/archives/category/' . e($r['slug']) . '">' . e($r['name']) . '</a>';
+                    if ($showCount) {
+                        $body .= '<small>' . (int) $count . ' 篇</small>';
+                    }
+                    $body .= '</li>';
+                }
+                $body .= '</ul>';
+                break;
+
+            case 'tags':
+                $orderby = (string) ($cfg['orderby'] ?? 'id');
+                $showCount = (int) ($cfg['show_count'] ?? 1) === 1;
+                if ($orderby === 'count') {
+                    $rows = Db::name('tags')->alias('t')
+                        ->field('t.*,COUNT(tt.id) as use_count')
+                        ->leftJoin('topic_tags tt', 'tt.tag_id = t.id')
+                        ->group('t.id')->order('use_count desc,t.id asc')->limit($limit)->select()->toArray();
+                } elseif ($orderby === 'rand') {
+                    $rows = Db::name('tags')->orderRaw('RAND()')->limit($limit)->select()->toArray();
+                } else {
+                    $rows = Db::name('tags')->order('id asc')->limit($limit)->select()->toArray();
+                }
+                $body = '<div class="widget-tags">';
+                foreach ($rows as $r) {
+                    $count = isset($r['use_count']) ? (int) $r['use_count'] : Db::name('topic_tags')->where('tag_id', $r['id'])->count();
+                    $body .= '<a class="tag-item" href="/bbs/tag/' . e($r['slug']) . '">' . e($r['name']);
+                    if ($showCount) {
+                        $body .= '<i>' . (int) $count . '</i>';
+                    }
+                    $body .= '</a>';
+                }
+                $body .= '</div>';
+                break;
+
+            case 'forum':
+                $query = Db::name('topics')->alias('t')
+                    ->leftJoin('boards b', 'b.id = t.board_id')
+                    ->field('t.id,t.title,t.replies,t.created_at,b.name as board_name,b.color as board_color')
+                    ->where('t.status', 1);
+                if ((int) ($cfg['board_id'] ?? 0) > 0) {
+                    $query->where('t.board_id', (int) $cfg['board_id']);
+                }
+                $rows = $query->order('t.id desc')->limit($limit)->select()->toArray();
+                $showBoard = (int) ($cfg['show_board'] ?? 1) === 1;
+                $body = '';
+                foreach ($rows as $r) {
+                    $body .= '<div class="mini-post"><a href="/bbs/d/' . (int) $r['id'] . '">'
+                        . '<span class="t">' . e($r['title']) . '</span>';
+                    if ($showBoard) {
+                        $body .= '<span class="m"><em class="dot" style="background:' . e($r['board_color']) . '"></em>'
+                            . e($r['board_name']) . ' · ' . (int) $r['replies'] . ' 回复</span>';
+                    }
+                    $body .= '</a></div>';
+                }
+                if ($rows === []) {
+                    $body = '<div class="mini-post"><span class="m">论坛还没有主题</span></div>';
+                }
+                break;
+
+            case 'links':
+                $lines  = preg_split('/\r\n|\r|\n/', (string) ($cfg['text'] ?? ''));
+                $newtab = (int) ($cfg['newtab'] ?? 1) === 1 ? ' target="_blank" rel="noopener"' : '';
+                $body = '<ul class="widget-links">';
+                foreach ($lines as $line) {
+                    $line = trim($line);
+                    if ($line === '') {
+                        continue;
+                    }
+                    $parts = preg_split('/\s*[|｜]\s*/u', $line);
+                    $name  = $parts[0];
+                    $url   = $parts[1] ?? '#';
+                    $body .= '<li><a href="' . e($url) . '"' . $newtab . '>' . e($name) . '</a></li>';
+                }
+                $body .= '</ul>';
+                break;
+
+            case 'text':
+            default:
+                $body = '<div class="widget-text">' . nl2br(e((string) ($cfg['text'] ?? ''))) . '</div>';
+                break;
+        }
+
+        $cls = 'card widget widget-' . $type . (empty($cfg['hide_mobile']) ? '' : ' hide-mobile');
+
+        return '<div class="' . e($cls) . '">' . $head . $body . '</div>';
+    }
+}
+
+if (!function_exists('render_widgets')) {
+    /** 渲染整个区域 */
+    function render_widgets(string $area = 'sidebar'): string
+    {
+        $html = '';
+        foreach (widgets($area) as $w) {
+            $html .= render_widget($w);
+        }
+        return $html;
+    }
+}
+
+if (!function_exists('has_widgets')) {
+    /** 某个位置是否配置了可见的小工具（用于决定是否渲染侧栏） */
+    function has_widgets(string $area = 'sidebar'): bool
+    {
+        return count(widgets($area)) > 0;
+    }
+}
+
+if (!function_exists('nav_active')) {
+    /**
+     * 判断导航项是否处于当前页面（用于高亮）
+     * - 精确命中路径直接激活
+     * - 首页 "/" 在文章列表、文章详情、翻页时也激活
+     * - 其它项按路径前缀激活（如 /bbs、/user、/admin）
+     */
+    function nav_active(string $url): bool
+    {
+        $path = (string) parse_url((string) request()->url(), PHP_URL_PATH);
+        $path = '/' . trim($path, '/');
+        if ($path === '//') {
+            $path = '/';
+        }
+
+        $target = (string) parse_url($url, PHP_URL_PATH);
+        $target = '/' . trim($target, '/');
+        if ($target === '//' || $target === '') {
+            $target = '/';
+        }
+        if ($target === $path) {
+            return true;
+        }
+
+        // 首页：文章详情 /archives/123、翻页 /page/2、搜索 /search、标签页
+        if ($target === '/') {
+            return $path === '/'
+                || preg_match('#^/(archives/\d+|page/\d+|search|tag)(/|$)#', $path) === 1;
+        }
+
+        // 分类页：/archives/category/slug 精确命中，其翻页仍在同一路径
+        if (strpos($target, '/archives/category/') === 0) {
+            return $path === $target;
+        }
+
+        return strpos($path, rtrim($target, '/') . '/') === 0;
+    }
+}
+
+if (!function_exists('excerpt_of')) {
+    function excerpt_of($text, int $len = 100): string
+    {
+        $text = (string) $text;
+
+        // 迁移数据可能是 JSON 串或带 \uXXXX 转义，先还原成纯文本
+        if ($text !== '' && ($text[0] === '[' || $text[0] === '{')) {
+            $decoded = json_decode($text, true);
+            if (is_array($decoded)) {
+                $parts = [];
+                array_walk_recursive($decoded, function ($v) use (&$parts) {
+                    if (is_string($v) && trim($v) !== '') {
+                        $parts[] = $v;
+                    }
+                });
+                if ($parts) {
+                    $text = implode(' ', $parts);
+                }
+            }
+        }
+        if (strpos($text, '\\u') !== false) {
+            $text = preg_replace_callback('/\\\\u([0-9a-fA-F]{4})/', function ($m) {
+                return mb_convert_encoding(pack('H*', $m[1]), 'UTF-8', 'UCS-2BE');
+            }, $text) ?? $text;
+        }
+
+        $text = strip_tags($text);
+        $text = preg_replace('/\s+/u', ' ', trim($text));
+        return mb_strlen($text) > $len ? mb_substr($text, 0, $len) . '…' : $text;
+    }
+}
+if (!function_exists('identity_options')) {
+    /** 当前登录者可切换的发布身份（马甲账号）；无权限或无绑定时为空数组 */
+    function identity_options(?array $user = null): array
+    {
+        $user = $user ?? current_user();
+        if (!$user || !can('post.as_other', $user)) {
+            return [];
+        }
+        return \think\facade\Db::name('post_identities')
+            ->alias('pi')
+            ->join('users u', 'u.id = pi.user_id')
+            ->where('pi.owner_id', $user['id'])
+            ->field('u.id,u.nickname,u.username,u.avatar')
+            ->order('pi.id asc')
+            ->select()
+            ->toArray();
+    }
+}
+
+if (!function_exists('resolve_identity')) {
+    /** 把提交的 as_user_id 校验成真正用于发帖的账号；不合法则回落到本人 */
+    function resolve_identity($asUserId, ?array $user = null): array
+    {
+        $user = $user ?? current_user();
+        $asUserId = (int) $asUserId;
+        if (!$user || $asUserId <= 0 || $asUserId === (int) $user['id']) {
+            return $user;
+        }
+        if (!can('post.as_other', $user)) {
+            return $user;
+        }
+        $bound = \think\facade\Db::name('post_identities')
+            ->where('owner_id', $user['id'])
+            ->where('user_id', $asUserId)
+            ->find();
+        if (!$bound) {
+            return $user;
+        }
+        $target = \think\facade\Db::name('users')->where('id', $asUserId)->find();
+
+        return $target ?: $user;
+    }
+}
+
+if (!function_exists('back_url')) {
+    /**
+     * 回到上一页（ThinkPHP 8 的 Redirect 没有 back() 方法）
+     * 只接受同站来源，避免开放重定向
+     */
+    function back_url(string $fallback = '/'): string
+    {
+        $ref = (string) request()->server('HTTP_REFERER');
+        if ($ref === '') {
+            return $fallback;
+        }
+        $host = (string) parse_url($ref, PHP_URL_HOST);
+        $own  = (string) request()->host(true);
+        if ($host !== '' && $own !== '' && !str_contains($own, $host)) {
+            return $fallback;
+        }
+        $path = (string) (parse_url($ref, PHP_URL_PATH) ?: '/');
+        if (!str_starts_with($path, '/') || str_starts_with($path, '//')) {
+            return $fallback;
+        }
+        $query = parse_url($ref, PHP_URL_QUERY);
+        return $path . ($query ? '?' . $query : '');
+    }
+}

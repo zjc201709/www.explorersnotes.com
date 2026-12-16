@@ -1,0 +1,67 @@
+{extend name="layout/base" /}
+
+{block name="title"}搜索 {$kw} · {$site.name}{/block}
+
+{block name="content"}
+<div class="wrap search-page">
+    <div class="section-head"><h2>站内搜索</h2><span>{if $kw}博客 {:count($articles)} 条 · 帖子 {$topicCount} 条{/if}</span></div>
+
+    <form action="/search" method="get" class="search-bar">
+        <input class="input" type="search" name="q" value="{$kw}" placeholder="输入关键词，搜索博客文章与论坛帖子">
+        {if $scope != 'both'}<input type="hidden" name="scope" value="{$scope}">{/if}
+        <button class="btn btn-primary" type="submit">搜索</button>
+    </form>
+
+    <div class="{if has_widgets('search-sidebar')}layout{/if}">
+    <div class="main-col">
+
+    {if $kw}
+    <div class="search-scopes">
+        <a class="{if $scope == 'both'}is-active{/if}" href="/search?q={$kw}">全部</a>
+        <a class="{if $scope == 'post'}is-active{/if}" href="/search?q={$kw}&scope=post">博客文章</a>
+        <a class="{if $scope == 'forum'}is-active{/if}" href="/search?q={$kw}&scope=forum">论坛帖子</a>
+    </div>
+    {/if}
+
+    {if !$kw}
+    <div class="empty">输入关键词开始搜索，例如「装备」「新人」「摄影」。</div>
+    {else /}
+        {if $scope != 'forum'}
+        <div class="section-head"><h2>博客文章</h2><span>{:$articles ? count($articles) : 0} 条</span></div>
+        <div class="simple-list">
+            {volist name="articles" id="a"}
+            <div class="simple-row">
+                <span class="src-tag is-post">博客</span>
+                <span class="tag-board">{$a.category_name}</span>
+                <div class="grow"><a href="/archives/{$a.id}">{$a.title}</a></div>
+                <span class="time">{$a.views|fmt_num} 阅读</span>
+            </div>
+            {/volist}
+            {empty name="articles"}<div class="simple-row"><span class="empty-line">没有匹配的文章</span></div>{/empty}
+        </div>
+        {$pager|raw}
+        {/if}
+
+        {if $scope != 'post'}
+        <div class="section-head" {if $scope != 'forum'}style="margin-top:34px;"{/if}><h2>论坛帖子</h2><span>{:$topics ? count($topics) : 0} 条</span></div>
+        <div class="simple-list">
+            {volist name="topics" id="t"}
+            <div class="simple-row">
+                <span class="src-tag is-topic">帖子</span>
+                <span class="tag-board">{$t.board_name}</span>
+                <div class="grow"><a href="/bbs/d/{$t.id}">{$t.title}</a></div>
+                <span class="time">{$t.replies} 回复</span>
+            </div>
+            {/volist}
+            {empty name="topics"}<div class="simple-row"><span class="empty-line">没有匹配的帖子</span></div>{/empty}
+        </div>
+        {/if}
+    {/if}
+    </div>
+
+    {if has_widgets('search-sidebar')}
+    <aside class="sidebar">{:render_widgets('search-sidebar')}</aside>
+    {/if}
+    </div>
+</div>
+{/block}
