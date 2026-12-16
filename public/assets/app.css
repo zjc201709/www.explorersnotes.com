@@ -1693,8 +1693,9 @@ body.page-customizer { margin: 0; height: 100vh; overflow: hidden; background: #
 .icon-pick-pop {
     position: absolute; left: 0; top: calc(100% + 4px); z-index: 40;
     display: none;
-    grid-template-columns: repeat(8, 32px);
+    grid-template-columns: repeat(10, 32px);
     gap: 4px; padding: 8px;
+    max-height: 268px; overflow-y: auto;
     background: #fff; border: 1px solid #dcdcde; border-radius: 6px;
     box-shadow: 0 8px 24px rgba(0, 0, 0, .14);
 }
