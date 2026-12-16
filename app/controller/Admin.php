@@ -2412,7 +2412,28 @@ class Admin extends BaseController
             }
         }
 
-        $rep  = StatService::report($from, $to);
+        $rep  = StatService::report($from, $to, $this->statPageReq());
+
+        // 每块明细列表的分页条（保留日期与其它列表的页码）
+        $pager = [];
+        $base  = $this->statPageReq();
+        $qsBase = array_merge(['from' => $from, 'to' => $to], array_combine(
+            array_map(static function ($k) {
+                return 'p_' . $k;
+            }, array_keys($base)),
+            array_values($base)
+        ));
+        foreach ($rep['meta'] as $k => $m) {
+            $p = (int) $m['page'];
+            $last = (int) $m['last'];
+            $pager[$k] = [
+                'total' => (int) $m['total'],
+                'page'  => $p,
+                'last'  => $last,
+                'prev'  => $p > 1 ? '/admin/stat?' . http_build_query(array_merge($qsBase, ['p_' . $k => $p - 1])) : '',
+                'next'  => $p < $last ? '/admin/stat?' . http_build_query(array_merge($qsBase, ['p_' . $k => $p + 1])) : '',
+            ];
+        }
 
         $latest = StatService::latestVisits(30);
         foreach ($latest as &$v) {
@@ -2424,9 +2445,20 @@ class Admin extends BaseController
 
         return view('admin/stat', [
             'rep'    => $rep,
+            'pager'  => $pager,
             'latest' => $latest,
             'menu'   => 'stat',
         ]);
+    }
+
+    /** 统计报表各列表明细的页码参数 */
+    private function statPageReq(): array
+    {
+        $out = [];
+        foreach (['source', 'pages', 'entries', 'events', 'regions'] as $k) {
+            $out[$k] = max(1, (int) $this->request->param('p_' . $k, 1));
+        }
+        return $out;
     }
 
     /** 统计图表数据（JSON） */
@@ -2434,7 +2466,7 @@ class Admin extends BaseController
     {
         $from = (string) $this->request->param('from', date('Y-m-d', strtotime('-6 day')));
         $to   = (string) $this->request->param('to', date('Y-m-d'));
-        return json(array_merge(['code' => 0], StatService::report($from, $to)));
+        return json(array_merge(['code' => 0], StatService::report($from, $to, $this->statPageReq())));
     }
 
     /** 手动补聚合（服务器没配定时任务时用） */

@@ -23,6 +23,14 @@
 .stat-panel td.url a { color: #2271b1; text-decoration: none; }
 .stat-panel .num { font-variant-numeric: tabular-nums; color: #3c434a; }
 .stat-panel .muted { color: #9aa0aa; }
+.stat-pager { display: flex; align-items: center; gap: 8px; padding: 10px 16px; border-top: 1px solid #f5f6f8; font-size: 12.5px; color: #6b7280; }
+.stat-pager a { color: #2271b1; text-decoration: none; padding: 3px 10px; border: 1px solid #dfe3e8; border-radius: 4px; }
+.stat-pager a:hover { background: #f4f7fb; }
+.stat-pager .dis { color: #c3c4c7; padding: 3px 10px; border: 1px solid #eceff3; border-radius: 4px; }
+.stat-pager .sp { flex: 1; }
+html[data-theme="dark"] .stat-pager { border-top-color: #232b33; color: #9aa6b2; }
+html[data-theme="dark"] .stat-pager a { border-color: #2b333b; }
+html[data-theme="dark"] .stat-pager .dis { border-color: #232b33; }
 .stat-filter { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
 .stat-filter .input { background: #fff; }
 .stat-pill { display: inline-block; padding: 1px 8px; border-radius: 999px; font-size: 11.5px; background: #eef4ff; color: #2563eb; }
@@ -99,11 +107,76 @@ html[data-theme="dark"] .stat-card b { color: #e6edf3; }
             {/if}
             </tbody>
         </table>
+        {if $pager.source.total > 0}
+        <div class="stat-pager">
+            <span>共 {$pager.source.total} 条 · 第 {$pager.source.page} / {$pager.source.last} 页</span>
+            <span class="sp"></span>
+            {if $pager.source.prev}<a href="{$pager.source.prev}">上一页</a>{else /}<span class="dis">上一页</span>{/if}
+            {if $pager.source.next}<a href="{$pager.source.next}">下一页</a>{else /}<span class="dis">下一页</span>{/if}
+        </div>
+        {/if}
     </div>
 </div>
 
 <div class="stat-panel">
-    <h2>页面排行 <small>按浏览量</small></h2>
+    <h2>地区明细 <small>按浏览量</small></h2>
+    <table>
+        <thead><tr><th>地区</th><th class="num">PV</th></tr></thead>
+        <tbody>
+        {if $rep.regions}
+        {foreach $rep.regions as $r}
+        <tr><td>{$r.region|default='未知'}</td><td class="num">{$r.pv}</td></tr>
+        {/foreach}
+        {else /}
+        <tr><td colspan="2" class="muted">这段时间还没有数据</td></tr>
+        {/if}
+        </tbody>
+    </table>
+    {if $pager.regions.total > 0}
+    <div class="stat-pager">
+        <span>共 {$pager.regions.total} 条 · 第 {$pager.regions.page} / {$pager.regions.last} 页</span>
+        <span class="sp"></span>
+        {if $pager.regions.prev}<a href="{$pager.regions.prev}">上一页</a>{else /}<span class="dis">上一页</span>{/if}
+        {if $pager.regions.next}<a href="{$pager.regions.next}">下一页</a>{else /}<span class="dis">下一页</span>{/if}
+    </div>
+    {/if}
+</div>
+
+<div class="stat-panel">
+    <h2>入口页面 <small>访客进入站点时打开的第一个页面</small></h2>
+    <table>
+        <thead><tr><th>入口页面</th><th class="num">访问次数</th><th class="num">浏览量</th><th class="num">跳出率</th><th class="num">平均时长</th></tr></thead>
+        <tbody>
+        {if $rep.entries}
+        {foreach $rep.entries as $e}
+        <tr>
+            <td class="url">
+                <a href="{$e.url}" target="_blank" rel="noopener">{$e.title}</a>
+                <div class="muted" style="font-size:12px;">{$e.url}</div>
+            </td>
+            <td class="num">{$e.vv}</td>
+            <td class="num">{$e.pv}</td>
+            <td class="num">{$e.bounce}%</td>
+            <td class="num">{:human_seconds((int) $e.avg_time)}</td>
+        </tr>
+        {/foreach}
+        {else /}
+        <tr><td colspan="5" class="muted">这段时间还没有数据</td></tr>
+        {/if}
+        </tbody>
+    </table>
+    {if $pager.entries.total > 0}
+    <div class="stat-pager">
+        <span>共 {$pager.entries.total} 条 · 第 {$pager.entries.page} / {$pager.entries.last} 页</span>
+        <span class="sp"></span>
+        {if $pager.entries.prev}<a href="{$pager.entries.prev}">上一页</a>{else /}<span class="dis">上一页</span>{/if}
+        {if $pager.entries.next}<a href="{$pager.entries.next}">下一页</a>{else /}<span class="dis">下一页</span>{/if}
+    </div>
+    {/if}
+</div>
+
+<div class="stat-panel">
+    <h2>受访页面 <small>按浏览量</small></h2>
     <table>
         <thead><tr><th>页面</th><th class="num">PV</th><th class="num">平均停留</th></tr></thead>
         <tbody>
@@ -123,6 +196,14 @@ html[data-theme="dark"] .stat-card b { color: #e6edf3; }
         {/if}
         </tbody>
     </table>
+    {if $pager.pages.total > 0}
+    <div class="stat-pager">
+        <span>共 {$pager.pages.total} 条 · 第 {$pager.pages.page} / {$pager.pages.last} 页</span>
+        <span class="sp"></span>
+        {if $pager.pages.prev}<a href="{$pager.pages.prev}">上一页</a>{else /}<span class="dis">上一页</span>{/if}
+        {if $pager.pages.next}<a href="{$pager.pages.next}">下一页</a>{else /}<span class="dis">下一页</span>{/if}
+    </div>
+    {/if}
 </div>
 
 <div class="stat-panel">
@@ -139,6 +220,14 @@ html[data-theme="dark"] .stat-card b { color: #e6edf3; }
         {/if}
         </tbody>
     </table>
+    {if $pager.events.total > 0}
+    <div class="stat-pager">
+        <span>共 {$pager.events.total} 条 · 第 {$pager.events.page} / {$pager.events.last} 页</span>
+        <span class="sp"></span>
+        {if $pager.events.prev}<a href="{$pager.events.prev}">上一页</a>{else /}<span class="dis">上一页</span>{/if}
+        {if $pager.events.next}<a href="{$pager.events.next}">下一页</a>{else /}<span class="dis">下一页</span>{/if}
+    </div>
+    {/if}
 </div>
 
 <div class="stat-panel">

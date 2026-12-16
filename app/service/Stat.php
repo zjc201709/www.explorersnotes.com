@@ -232,6 +232,40 @@ class Stat
         return (bool) preg_match(self::BOT_PATTERN, $ua);
     }
 
+    /**
+     * 本机 / 内网 / 测试环境来源：这类访问不计入统计
+     * （本地开发用 127.0.0.1:8899 调试时会连线上库，不拦住就会污染报表）
+     */
+    public static function isLocalSource(string $ip, string $host = ''): bool
+    {
+        $host = strtolower(trim($host));
+        $host = preg_replace('/:\d+$/', '', $host);
+        if ($host !== '' && (in_array($host, ['localhost', '127.0.0.1', '::1', '0.0.0.0'], true)
+            || str_ends_with($host, '.local') || str_ends_with($host, '.test') || str_ends_with($host, '.localhost'))) {
+            return true;
+        }
+
+        $ip = trim($ip);
+        if ($ip === '' || $ip === 'unknown') {
+            return false;
+        }
+        if ($ip === '::1' || $ip === '0.0.0.0') {
+            return true;
+        }
+        // IPv6 回环 / 内网
+        if (str_contains($ip, ':')) {
+            $low = strtolower($ip);
+            if ($low === '::1' || str_starts_with($low, 'fc') || str_starts_with($low, 'fd') || str_starts_with($low, 'fe80')) {
+                return true;
+            }
+            return false;
+        }
+        if (!filter_var($ip, FILTER_VALIDATE_IP)) {
+            return false;
+        }
+        return !filter_var($ip, FILTER_VALIDATE_IP, FILTER_FLAG_NO_PRIV_RANGE | FILTER_FLAG_NO_RES_RANGE);
+    }
+
     /** 解析设备 / 系统 / 浏览器 */
     public static function ua(string $ua): array
     {
@@ -757,10 +791,27 @@ class Stat
     }
 
     /** 区间汇总 + 各维度排行 */
-    public static function report(string $from, string $to): array
+    public static function report(string $from, string $to, array $pageReq = []): array
     {
         self::ensureTables();
         [$from, $to] = self::dateRange($from, $to);
+
+        // 每块明细列表的分页大小与页码
+        $size = 10;
+        $pgOf = static function (string $k) use ($pageReq): int {
+            return max(1, (int) ($pageReq[$k] ?? 1));
+        };
+        $offset = static function (int $page) use ($size): int {
+            return ($page - 1) * $size;
+        };
+        $meta = static function (int $total, int $page) use ($size): array {
+            return [
+                'total' => $total,
+                'page'  => $page,
+                'size'  => $size,
+                'last'  => max(1, (int) ceil($total / $size)),
+            ];
+        };
 
         $daily = [];
         try {
@@ -820,20 +871,34 @@ class Stat
         ];
 
         $source = [];
+        $srcPage = $pgOf('source');
+        $srcTotal = 0;
         try {
-            $rows = Db::query(
-                'SELECT `source`, SUM(`pv`) AS pv, SUM(`sessions`) AS sessions FROM `stat_daily_source`
-                 WHERE `stat_date` BETWEEN ? AND ? GROUP BY `source` ORDER BY pv DESC',
+            $cnt = Db::query(
+                'SELECT COUNT(DISTINCT `source`) AS c FROM `stat_daily_source` WHERE `stat_date` BETWEEN ? AND ?',
                 [$from, $to]
             );
-            $uvRows = Db::query(
-                'SELECT `source`, COUNT(DISTINCT `visitor_id`) AS uv FROM `stat_visits`
-                 WHERE `stat_date` BETWEEN ? AND ? GROUP BY `source`',
+            $srcTotal = (int) ($cnt[0]['c'] ?? 0);
+            $rows = Db::query(
+                'SELECT `source`, SUM(`pv`) AS pv, SUM(`sessions`) AS sessions FROM `stat_daily_source`
+                 WHERE `stat_date` BETWEEN ? AND ? GROUP BY `source` ORDER BY pv DESC
+                 LIMIT ' . $size . ' OFFSET ' . $offset($srcPage),
                 [$from, $to]
             );
             $uvMap = [];
-            foreach ($uvRows as $u) {
-                $uvMap[(string) $u['source']] = (int) $u['uv'];
+            if ($rows) {
+                $keys = array_map(static function ($r) {
+                    return (string) $r['source'];
+                }, $rows);
+                $in = implode(',', array_fill(0, count($keys), '?'));
+                $uvRows = Db::query(
+                    'SELECT `source`, COUNT(DISTINCT `visitor_id`) AS uv FROM `stat_visits`
+                     WHERE `stat_date` BETWEEN ? AND ? AND `source` IN (' . $in . ') GROUP BY `source`',
+                    array_merge([$from, $to], $keys)
+                );
+                foreach ($uvRows as $u) {
+                    $uvMap[(string) $u['source']] = (int) $u['uv'];
+                }
             }
             foreach ($rows as $r) {
                 $source[] = [
@@ -847,12 +912,20 @@ class Stat
         } catch (\Throwable $e) {
         }
 
+        // 受访页面（按浏览量）
         $pages = [];
+        $pgPage = $pgOf('pages');
+        $pgTotal = 0;
         try {
+            $cnt = Db::query(
+                'SELECT COUNT(DISTINCT `url`) AS c FROM `stat_daily_page` WHERE `stat_date` BETWEEN ? AND ?',
+                [$from, $to]
+            );
+            $pgTotal = (int) ($cnt[0]['c'] ?? 0);
             $pages = Db::query(
                 'SELECT `url`, MAX(`title`) AS title, SUM(`pv`) AS pv, SUM(`duration_sum`) AS dur
                  FROM `stat_daily_page` WHERE `stat_date` BETWEEN ? AND ?
-                 GROUP BY `url` ORDER BY pv DESC LIMIT 30',
+                 GROUP BY `url` ORDER BY pv DESC LIMIT ' . $size . ' OFFSET ' . $offset($pgPage),
                 [$from, $to]
             );
             foreach ($pages as &$p) {
@@ -861,6 +934,52 @@ class Stat
                 $p['title'] = (string) ($p['title'] ?: $p['url']);
             }
             unset($p);
+        } catch (\Throwable $e) {
+        }
+
+        // 入口页面（会话落地页）
+        $entries = [];
+        $enPage = $pgOf('entries');
+        $enTotal = 0;
+        try {
+            $cnt = Db::query(
+                'SELECT COUNT(DISTINCT `entry_url`) AS c FROM `stat_sessions` WHERE `stat_date` BETWEEN ? AND ?',
+                [$from, $to]
+            );
+            $enTotal = (int) ($cnt[0]['c'] ?? 0);
+            $rows = Db::query(
+                'SELECT `entry_url` AS url, COUNT(*) AS vv, SUM(`bounced`) AS bounced,
+                        SUM(`pageviews`) AS pv, SUM(`duration`) AS dur
+                 FROM `stat_sessions` WHERE `stat_date` BETWEEN ? AND ?
+                 GROUP BY `entry_url` ORDER BY vv DESC LIMIT ' . $size . ' OFFSET ' . $offset($enPage),
+                [$from, $to]
+            );
+            $titles = [];
+            if ($rows) {
+                $urls = array_map(static function ($r) {
+                    return (string) $r['url'];
+                }, $rows);
+                $in = implode(',', array_fill(0, count($urls), '?'));
+                $tRows = Db::query(
+                    'SELECT `url`, MAX(`title`) AS title FROM `stat_daily_page`
+                     WHERE `stat_date` BETWEEN ? AND ? AND `url` IN (' . $in . ') GROUP BY `url`',
+                    array_merge([$from, $to], $urls)
+                );
+                foreach ($tRows as $t) {
+                    $titles[(string) $t['url']] = (string) $t['title'];
+                }
+            }
+            foreach ($rows as $r) {
+                $vv = (int) $r['vv'];
+                $entries[] = [
+                    'url'      => (string) $r['url'],
+                    'title'    => $titles[(string) $r['url']] ?? (string) $r['url'],
+                    'vv'       => $vv,
+                    'pv'       => (int) $r['pv'],
+                    'bounce'   => $vv > 0 ? round((int) $r['bounced'] / $vv * 100, 2) : 0,
+                    'avg_time' => $vv > 0 ? (int) round((int) $r['dur'] / $vv) : 0,
+                ];
+            }
         } catch (\Throwable $e) {
         }
 
@@ -877,9 +996,17 @@ class Stat
         }
 
         $regions = [];
+        $rgPage = $pgOf('regions');
+        $rgTotal = 0;
         try {
+            $cnt = Db::query(
+                'SELECT COUNT(DISTINCT `region`) AS c FROM `stat_daily_region` WHERE `stat_date` BETWEEN ? AND ?',
+                [$from, $to]
+            );
+            $rgTotal = (int) ($cnt[0]['c'] ?? 0);
             $rows = Db::query(
-                'SELECT `region`, SUM(`pv`) AS pv FROM `stat_daily_region` WHERE `stat_date` BETWEEN ? AND ? GROUP BY `region` ORDER BY pv DESC LIMIT 15',
+                'SELECT `region`, SUM(`pv`) AS pv FROM `stat_daily_region` WHERE `stat_date` BETWEEN ? AND ?
+                 GROUP BY `region` ORDER BY pv DESC LIMIT ' . $size . ' OFFSET ' . $offset($rgPage),
                 [$from, $to]
             );
             foreach ($rows as $r) {
@@ -889,9 +1016,17 @@ class Stat
         }
 
         $events = [];
+        $evPage = $pgOf('events');
+        $evTotal = 0;
         try {
+            $cnt = Db::query(
+                'SELECT COUNT(DISTINCT `name`) AS c FROM `stat_daily_event` WHERE `stat_date` BETWEEN ? AND ?',
+                [$from, $to]
+            );
+            $evTotal = (int) ($cnt[0]['c'] ?? 0);
             $rows = Db::query(
-                'SELECT `name`, SUM(`total`) AS total FROM `stat_daily_event` WHERE `stat_date` BETWEEN ? AND ? GROUP BY `name` ORDER BY total DESC LIMIT 20',
+                'SELECT `name`, SUM(`total`) AS total FROM `stat_daily_event` WHERE `stat_date` BETWEEN ? AND ?
+                 GROUP BY `name` ORDER BY total DESC LIMIT ' . $size . ' OFFSET ' . $offset($evPage),
                 [$from, $to]
             );
             foreach ($rows as $r) {
@@ -907,9 +1042,17 @@ class Stat
             'totals'  => $totals,
             'source'  => $source,
             'pages'   => $pages,
+            'entries' => $entries,
             'devices' => $devices,
             'regions' => $regions,
             'events'  => $events,
+            'meta'    => [
+                'source'  => $meta($srcTotal, $srcPage),
+                'pages'   => $meta($pgTotal, $pgPage),
+                'entries' => $meta($enTotal, $enPage),
+                'regions' => $meta($rgTotal, $rgPage),
+                'events'  => $meta($evTotal, $evPage),
+            ],
             'real'    => self::realtimeToday(),
             'redis'   => self::redis() !== null,
         ];

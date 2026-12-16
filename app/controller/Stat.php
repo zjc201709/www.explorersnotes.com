@@ -36,6 +36,12 @@ class Stat
         if ($ip === '') {
             $ip = (string) $request->ip();
         }
+
+        // 本机 / 内网 / localhost 的访问（含本地开发调试）一律不入库
+        if (StatService::isLocalSource($ip, (string) $request->host())) {
+            return response('', 204);
+        }
+
         if (StatService::rateLimited($ip)) {
             return response('', 429);
         }
