@@ -1,0 +1,123 @@
+{extend name="admin/layout" /}
+
+{block name="title"}发信日志{/block}
+
+{block name="content"}
+<div class="admin-head">
+    <h1>发信日志</h1>
+    <p>每封邮件的发送结果与 SMTP 返回原因；失败的可一键重发</p>
+</div>
+
+<div hidden>{:csrf_field()}</div>
+
+<div class="panel">
+    <div class="panel-head">概览</div>
+    <div class="panel-body">
+        <div style="display:flex;gap:24px;flex-wrap:wrap;align-items:center;">
+            <div>累计成功 <b style="font-size:18px;color:#00a32a;">{$stat.ok}</b> 封</div>
+            <div>累计失败 <b style="font-size:18px;color:#d63638;">{$stat.fail}</b> 封</div>
+            <div style="margin-left:auto;display:flex;gap:8px;">
+                <a class="btn btn-ghost" href="/admin/mail/logs/export?status={$status}&kw={$kw}&batch={$batch}">导出当前筛选 CSV</a>
+                <button class="btn btn-ghost" type="button" id="lg-clear">清理 7 天前的成功记录</button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<div class="panel" style="margin-top:16px;">
+    <div class="panel-head">筛选</div>
+    <div class="panel-body">
+        <form method="get" action="/admin/mail/logs" style="display:flex;gap:12px;flex-wrap:wrap;align-items:flex-end;">
+            <div class="form-row" style="margin:0;">
+                <label>状态</label>
+                <select class="input" name="status">
+                    <option value="" {if $status == ''}selected{/if}>全部</option>
+                    <option value="ok" {if $status == 'ok'}selected{/if}>仅成功</option>
+                    <option value="fail" {if $status == 'fail'}selected{/if}>仅失败</option>
+                </select>
+            </div>
+            <div class="form-row" style="margin:0;">
+                <label>邮箱包含</label>
+                <input class="input" type="text" name="kw" value="{$kw}" placeholder="如 qq.com">
+            </div>
+            <div class="form-row" style="margin:0;">
+                <label>批次</label>
+                <select class="input" name="batch">
+                    <option value="">全部批次</option>
+                    {foreach $batches as $b}
+                    <option value="{$b.batch_no}" {if $batch == $b.batch_no}selected{/if}>{$b.batch_no}（{$b.c} 封）</option>
+                    {/foreach}
+                </select>
+            </div>
+            <button class="btn btn-primary" type="submit">筛选</button>
+            <a class="btn btn-ghost" href="/admin/mail/logs">重置</a>
+        </form>
+    </div>
+</div>
+
+<div class="panel" style="margin-top:16px;">
+    <div class="panel-head">记录（共 {$total} 条）</div>
+    <div class="panel-body">
+        <table class="table">
+            <thead>
+                <tr><th>时间</th><th>邮箱</th><th>状态</th><th>失败原因</th><th>批次</th></tr>
+            </thead>
+            <tbody>
+            {if $rows}
+            {foreach $rows as $r}
+            <tr>
+                <td class="nowrap">{$r.created_at}</td>
+                <td>{$r.email}</td>
+                <td>
+                    {if $r.status == 1}
+                    <span style="color:#00a32a;">成功</span>
+                    {else /}
+                    <span style="color:#d63638;">失败</span>
+                    {/if}
+                </td>
+                <td class="tip" style="font-size:12.5px;">{$r.error|default='—'}</td>
+                <td class="tip" style="font-size:12.5px;">{$r.batch_no}</td>
+            </tr>
+            {/foreach}
+            {else /}
+            <tr><td colspan="5" class="tip">还没有记录，去「邮件发送」发一批就会写进来</td></tr>
+            {/if}
+            </tbody>
+        </table>
+
+        {if $last > 1}
+        <div style="display:flex;gap:8px;align-items:center;margin-top:14px;">
+            {if $page > 1}
+            <a class="btn btn-ghost" href="/admin/mail/logs?status={$status}&kw={$kw}&batch={$batch}&page={:max(1, $page-1)}">上一页</a>
+            {/if}
+            <span class="tip">第 {$page} / {$last} 页</span>
+            {if $page < $last}
+            <a class="btn btn-ghost" href="/admin/mail/logs?status={$status}&kw={$kw}&batch={$batch}&page={:min($last, $page+1)}">下一页</a>
+            {/if}
+        </div>
+        {/if}
+    </div>
+</div>
+{/block}
+
+{block name="script"}
+<script>
+(function () {
+    var clearBtn = document.getElementById('lg-clear');
+    if (!clearBtn) return;
+    clearBtn.addEventListener('click', function () {
+        if (!confirm('清理 7 天前的成功发送记录？（失败记录会保留，方便重发）')) return;
+        var fd = new FormData();
+        var t = document.querySelector('input[name="_token"]');
+        if (t) fd.append('_token', t.value);
+        fd.append('days', '7');
+        fetch('/admin/mail/logs/clear', { method: 'POST', body: fd, credentials: 'same-origin' })
+            .then(function (r) { return r.json(); })
+            .then(function (res) {
+                if (res.code === 0) { location.reload(); }
+                else { alert(res.msg || '清理失败'); }
+            });
+    });
+})();
+</script>
+{/block}

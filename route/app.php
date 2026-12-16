@@ -129,6 +129,9 @@ Route::post('mail/test', 'Admin/mailTest');
     Route::post('mail/tpl', 'Admin/mailTplSave');
     Route::post('mail/tpl/delete', 'Admin/mailTplDelete');
     Route::post('mail/batch', 'Admin/mailBatch');
+    Route::get('mail/logs', 'Admin/mailLogs');
+    Route::get('mail/logs/export', 'Admin/mailLogsExport');
+    Route::post('mail/logs/clear', 'Admin/mailLogsClear');
 
     Route::get('widgets', 'Admin/widgets');
     Route::post('widget/save', 'Admin/widgetSave');

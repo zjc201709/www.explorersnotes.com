@@ -1683,6 +1683,62 @@ if (!function_exists('send_mail_detail')) {
     }
 }
 
+if (!function_exists('mail_log_ensure')) {
+    /** 发信日志表（每封一行，记录 SMTP 返回结果） */
+    function mail_log_ensure(): void
+    {
+        static $done = false;
+        if ($done) {
+            return;
+        }
+        $done = true;
+        try {
+            \think\facade\Db::execute(
+                "CREATE TABLE IF NOT EXISTS `mail_logs` (
+                  `id` int unsigned NOT NULL AUTO_INCREMENT,
+                  `batch_no` varchar(32) NOT NULL DEFAULT '',
+                  `template_id` int unsigned NOT NULL DEFAULT 0,
+                  `scene` varchar(20) NOT NULL DEFAULT '',
+                  `user_id` int unsigned NOT NULL DEFAULT 0,
+                  `email` varchar(190) NOT NULL DEFAULT '',
+                  `subject` varchar(200) NOT NULL DEFAULT '',
+                  `status` tinyint NOT NULL DEFAULT 0,
+                  `error` varchar(500) NOT NULL DEFAULT '',
+                  `created_at` datetime DEFAULT NULL,
+                  PRIMARY KEY (`id`),
+                  KEY `idx_email` (`email`),
+                  KEY `idx_batch` (`batch_no`),
+                  KEY `idx_status` (`status`),
+                  KEY `idx_created` (`created_at`)
+                ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4"
+            );
+        } catch (\Throwable $e) {
+        }
+    }
+}
+
+if (!function_exists('mail_log_add')) {
+    /** 写一条发信日志 */
+    function mail_log_add(array $row): void
+    {
+        mail_log_ensure();
+        try {
+            \think\facade\Db::name('mail_logs')->insert([
+                'batch_no'    => (string) ($row['batch_no'] ?? ''),
+                'template_id' => (int) ($row['template_id'] ?? 0),
+                'scene'       => (string) ($row['scene'] ?? ''),
+                'user_id'     => (int) ($row['user_id'] ?? 0),
+                'email'       => (string) ($row['email'] ?? ''),
+                'subject'     => mb_substr((string) ($row['subject'] ?? ''), 0, 190),
+                'status'      => !empty($row['ok']) ? 1 : 0,
+                'error'       => mb_substr((string) ($row['error'] ?? ''), 0, 480),
+                'created_at'  => date('Y-m-d H:i:s'),
+            ]);
+        } catch (\Throwable $e) {
+        }
+    }
+}
+
 if (!function_exists('mail_test')) {
     /** 后台「发送测试邮件」：返回 [bool, 说明] */
     function mail_test(string $to): array

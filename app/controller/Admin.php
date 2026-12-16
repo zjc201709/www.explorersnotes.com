@@ -1702,9 +1702,61 @@ class Admin extends BaseController
             return $q;
         };
 
-        $total = (int) $build()->count();
-        $users = $build()->field('id,username,nickname,email,email_verified,verify_token')
-            ->order('id asc')->limit($offset, $limit)->select()->toArray();
+        $retry   = (int) $this->request->post('retry', 0);
+        $batchNo = mb_substr((string) $this->request->post('batch_no', ''), 0, 30);
+        if ($batchNo === '') {
+            $batchNo = date('YmdHis');
+        }
+
+        if ($retry) {
+            // 只重发「最后一条日志是失败」的邮箱（近 30 天）
+            mail_log_ensure();
+            $emails = [];
+            try {
+                $rows = Db::query(
+                    "SELECT l.`email` FROM `mail_logs` l
+                     JOIN (SELECT `email`, MAX(`id`) AS mid FROM `mail_logs`
+                           WHERE `created_at` >= ? GROUP BY `email`) x ON x.mid = l.`id`
+                     WHERE l.`status` = 0
+                       AND l.`email` NOT IN (SELECT `email` FROM `mail_logs` WHERE `batch_no` = ?)
+                     ORDER BY l.`id` ASC LIMIT 5000",
+                    [date('Y-m-d H:i:s', time() - 86400 * 30), $batchNo]
+                );
+                foreach ($rows as $r) {
+                    $e = (string) $r['email'];
+                    if ($e === '' || mail_blocked($e)) {
+                        continue;
+                    }
+                    $emails[] = $e;
+                }
+            } catch (\Throwable $e) {
+            }
+            $total = count($emails);
+            $slice = $total > 0 ? array_slice($emails, $offset, $limit) : [];
+            $users = [];
+            if ($slice) {
+                $found = Db::name('users')->whereIn('email', $slice)
+                    ->field('id,username,nickname,email,email_verified,verify_token')
+                    ->select()->toArray();
+                $byEmail = [];
+                foreach ($found as $f) {
+                    $byEmail[strtolower((string) $f['email'])] = $f;
+                }
+                foreach ($slice as $e) {
+                    $k = strtolower($e);
+                    if (isset($byEmail[$k])) {
+                        $users[] = $byEmail[$k];
+                    } else {
+                        $users[] = ['id' => 0, 'username' => '', 'nickname' => '', 'email' => $e,
+                            'email_verified' => 0, 'verify_token' => ''];
+                    }
+                }
+            }
+        } else {
+            $total = (int) $build()->count();
+            $users = $build()->field('id,username,nickname,email,email_verified,verify_token')
+                ->order('id asc')->limit($offset, $limit)->select()->toArray();
+        }
 
         $sent = 0;
         $failed = 0;
@@ -1767,6 +1819,16 @@ class Admin extends BaseController
             $mail = mail_compose($tpl, $vars, ['link' => $link]);
 
             [$ok, $why] = send_mail_detail((string) $u['email'], $mail['subject'], $mail['html']);
+            mail_log_add([
+                'batch_no'    => $batchNo,
+                'template_id' => (int) ($tpl['id'] ?? 0),
+                'scene'       => $scene,
+                'user_id'     => (int) $u['id'],
+                'email'       => (string) $u['email'],
+                'subject'     => (string) $mail['subject'],
+                'ok'          => $ok,
+                'error'       => $why,
+            ]);
             if ($ok) {
                 $sent++;
             } else {
@@ -1784,6 +1846,7 @@ class Admin extends BaseController
 
         return json([
             'code'   => 0,
+            'batch'  => $batchNo,
             'total'  => $total,
             'done'   => $done,
             'sent'   => $sent,
@@ -1792,6 +1855,118 @@ class Admin extends BaseController
             'error'  => $lastError,
             'end'    => $done >= $total || count($users) === 0,
         ]);
+    }
+
+    /** 发信日志（每封一行的发送结果，可筛选、导出、重发失败） */
+    public function mailLogs()
+    {
+        mail_log_ensure();
+        $status = (string) $this->request->param('status', '');
+        $kw     = trim((string) $this->request->param('kw', ''));
+        $batch  = trim((string) $this->request->param('batch', ''));
+        $page   = max(1, (int) $this->request->param('page', 1));
+        $size   = 30;
+
+        $q = Db::name('mail_logs');
+        if ($status === 'ok') {
+            $q->where('status', 1);
+        } elseif ($status === 'fail') {
+            $q->where('status', 0);
+        }
+        if ($kw !== '') {
+            $q->whereLike('email', '%' . $kw . '%');
+        }
+        if ($batch !== '') {
+            $q->where('batch_no', $batch);
+        }
+        $total = (int) (clone $q)->count();
+        $rows  = $q->order('id desc')->page($page, $size)->select()->toArray();
+        $last  = max(1, (int) ceil($total / $size));
+
+        $stat = ['ok' => 0, 'fail' => 0];
+        try {
+            $stat['ok']   = (int) Db::name('mail_logs')->where('status', 1)->count();
+            $stat['fail'] = (int) Db::name('mail_logs')->where('status', 0)->count();
+        } catch (\Throwable $e) {
+        }
+        $batches = [];
+        try {
+            $batches = Db::name('mail_logs')->field('batch_no, COUNT(*) c')
+                ->group('batch_no')->order('batch_no desc')->limit(20)->select()->toArray();
+        } catch (\Throwable $e) {
+        }
+
+        return view('admin/mail_logs', [
+            'rows'    => $rows,
+            'total'   => $total,
+            'page'    => $page,
+            'last'    => $last,
+            'status'  => $status,
+            'kw'      => $kw,
+            'batch'   => $batch,
+            'stat'    => $stat,
+            'batches' => $batches,
+            'menu'    => 'mail_logs',
+        ]);
+    }
+
+    /** 导出日志为 CSV（按当前筛选） */
+    public function mailLogsExport()
+    {
+        mail_log_ensure();
+        $status = (string) $this->request->param('status', '');
+        $kw     = trim((string) $this->request->param('kw', ''));
+        $batch  = trim((string) $this->request->param('batch', ''));
+
+        $q = Db::name('mail_logs');
+        if ($status === 'ok') {
+            $q->where('status', 1);
+        } elseif ($status === 'fail') {
+            $q->where('status', 0);
+        }
+        if ($kw !== '') {
+            $q->whereLike('email', '%' . $kw . '%');
+        }
+        if ($batch !== '') {
+            $q->where('batch_no', $batch);
+        }
+        $rows = $q->order('id desc')->limit(20000)->select()->toArray();
+
+        $name = 'mail-logs-' . date('Ymd-His') . '.csv';
+        $out = "\xEF\xBB\xBF" . "邮箱,状态,失败原因,批次,模板ID,场景,时间\n";
+        foreach ($rows as $r) {
+            $out .= '"' . str_replace('"', '""', (string) $r['email']) . '",'
+                . ((int) $r['status'] === 1 ? '成功' : '失败') . ','
+                . '"' . str_replace('"', '""', (string) $r['error']) . '",'
+                . '"' . (string) $r['batch_no'] . '",'
+                . (int) $r['template_id'] . ','
+                . '"' . (string) $r['scene'] . '",'
+                . '"' . (string) $r['created_at'] . '"' . "\n";
+        }
+        return response($out, 200, [
+            'Content-Type'        => 'text/csv; charset=utf-8',
+            'Content-Disposition' => 'attachment; filename="' . $name . '"',
+        ]);
+    }
+
+    /** 清理日志：默认删除 7 天前的成功记录 */
+    public function mailLogsClear()
+    {
+        mail_log_ensure();
+        $days = max(0, (int) $this->request->post('days', 7));
+        $all  = (int) $this->request->post('all', 0);
+        try {
+            if ($all) {
+                Db::name('mail_logs')->where('1=1')->delete();
+            } else {
+                Db::name('mail_logs')->where('status', 1)
+                    ->where('created_at', '<', date('Y-m-d H:i:s', time() - 86400 * $days))
+                    ->delete();
+            }
+        } catch (\Throwable $e) {
+            return json(['code' => 1, 'msg' => '清理失败：' . $e->getMessage()]);
+        }
+        return json(['code' => 0, 'msg' => '已清理']);
     }
 
     /** 保存一组 settings（写入或更新） */

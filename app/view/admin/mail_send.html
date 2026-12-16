@@ -106,6 +106,10 @@
                 <input type="number" id="bt-gap" value="3" min="1" max="60" step="0.5" style="width:64px;padding:3px 6px;">
                 秒
             </label>
+            <label class="tip" style="display:flex;align-items:center;gap:6px;">
+                <input type="checkbox" id="bt-retry" style="margin:0;"> 只重发失败过的邮箱
+            </label>
+            <a class="btn btn-ghost" href="/admin/mail/logs">发信日志</a>
             <span class="tip" id="bt-state"></span>
         </div>
         <p class="tip" style="margin:8px 0 0;">每批 5 封、批内单封间隔 0.3 秒。263/QQ/阿里等对新域名群发限流很严，失败成批出现就说明发快了，把间隔调到 5～10 秒再继续。</p>
@@ -570,7 +574,9 @@
     var stateEl = document.getElementById('bt-state');
 
     var gapEl = document.getElementById('bt-gap');
+    var retryEl = document.getElementById('bt-retry');
     var failStreak = 0, paused = false;
+    var batchNo = 'B' + Date.now();
 
     function gapMs() {
         var s = parseFloat(gapEl && gapEl.value || '3');
@@ -601,6 +607,8 @@
         fd.append('ttl', document.getElementById('bt-ttl').value);
         fd.append('offset', String(offset));
         fd.append('limit', '5');
+        fd.append('batch_no', batchNo);
+        if (retryEl && retryEl.checked) fd.append('retry', '1');
         if (recItem && isRecScene()) { fd.append('rec_type', recItem.type); fd.append('rec_id', String(recItem.id)); }
         fetch('/admin/mail/batch', { method: 'POST', body: fd, credentials: 'same-origin' })
             .then(function (r) { return r.json(); })
@@ -657,11 +665,13 @@
         if (!resume) {
             if (!confirm('确认用模板「' + t.name + '」开始批量发送？')) return;
             offset = 0; sent = 0; failed = 0; total = 0;
+            batchNo = 'B' + Date.now();
             logEl.textContent = '';
             logEl.hidden = true;
         } else {
             log('== 从第 ' + (offset + 1) + ' 位继续 ==');
         }
+        if (retryEl && retryEl.checked) log('== 仅重发失败邮箱（批次 ' + batchNo + '）==');
         paused = false;
         failStreak = 0;
         running = true;
