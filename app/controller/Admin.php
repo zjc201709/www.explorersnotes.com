@@ -1181,6 +1181,54 @@ class Admin extends BaseController
         return redirect('/admin/users')->with('success', '已更新');
     }
 
+    /** 站点图标（favicon）上传：支持 ico / png / svg / jpg，也可直接填外部地址 */
+    public function settingFavicon()
+    {
+        $reset = (string) $this->request->post('reset', '');
+        if ($reset === '1') {
+            Db::name('settings')->where('name', 'site_favicon')->delete();
+            return json(['code' => 0, 'url' => '/favicon.ico', 'msg' => '已恢复默认图标']);
+        }
+
+        $url = trim((string) $this->request->post('url', ''));
+        $file = $this->request->file('file');
+        if (!$file && $url === '') {
+            return json(['code' => 1, 'msg' => '请选择图标文件或填写图片地址']);
+        }
+
+        $saved = '';
+        if ($file) {
+            $ext = strtolower($file->getOriginalExtension());
+            if (!in_array($ext, ['ico', 'png', 'svg', 'jpg', 'jpeg', 'webp'], true)) {
+                return json(['code' => 1, 'msg' => '只支持 ico / png / svg / jpg / webp']);
+            }
+            if ($file->getSize() > 1024 * 1024) {
+                return json(['code' => 1, 'msg' => '图标文件不能超过 1MB']);
+            }
+            $dir = public_path() . 'uploads' . DIRECTORY_SEPARATOR . 'site';
+            if (!is_dir($dir)) {
+                @mkdir($dir, 0755, true);
+            }
+            $name = 'favicon-' . date('Ymd') . '-' . bin2hex(random_bytes(4)) . '.' . $ext;
+            $file->move($dir, $name);
+            $saved = '/uploads/site/' . $name;
+        } else {
+            if (!preg_match('#^(https?://|/)#i', $url)) {
+                return json(['code' => 1, 'msg' => '地址需以 http(s):// 或 / 开头']);
+            }
+            $saved = $url;
+        }
+
+        $exists = Db::name('settings')->where('name', 'site_favicon')->find();
+        if ($exists) {
+            Db::name('settings')->where('name', 'site_favicon')->update(['value' => $saved]);
+        } else {
+            Db::name('settings')->insert(['name' => 'site_favicon', 'value' => $saved]);
+        }
+
+        return json(['code' => 0, 'url' => $saved, 'msg' => '图标已更新']);
+    }
+
     /** 站点设置 */
     public function settings()
     {
