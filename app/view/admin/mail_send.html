@@ -41,6 +41,32 @@
 </div>
 
 <div class="panel">
+    <div class="panel-head">推荐内容（配合「内容推荐 / 精选推送」模板）</div>
+    <div class="panel-body">
+        <div class="two-col">
+            <div class="form-row">
+                <label>内容类型</label>
+                <select class="input" id="rec-type">
+                    <option value="article">文章</option>
+                    <option value="topic">论坛帖子</option>
+                </select>
+            </div>
+            <div class="form-row">
+                <label>按标题搜索</label>
+                <div class="ms-rec-search">
+                    <input class="input" type="text" id="rec-kw" placeholder="留空则列出最新 20 条">
+                    <button class="btn btn-ghost" type="button" id="rec-search">搜索</button>
+                </div>
+            </div>
+        </div>
+
+        <div class="ms-rec-picked" id="rec-picked" hidden></div>
+        <div class="ms-rec-list" id="rec-list"><p class="tip" style="margin:0;">点「搜索」选择要推送的文章或帖子</p></div>
+        <p class="tip" style="margin:8px 0 0;">选中后右侧预览会实时更新；只有「内容推荐」类模板会用到这条内容。</p>
+    </div>
+</div>
+
+<div class="panel">
     <div class="panel-head">批量发送</div>
     <div class="panel-body">
         <div class="two-col">
@@ -185,6 +211,22 @@
 .ms-var-chip { border: 1px solid #ccd6e5; background: #fff; border-radius: 999px; padding: 3px 10px; font-size: 12px; color: #2c3338; cursor: pointer; line-height: 1.6; }
 .ms-var-chip:hover { border-color: #2271b1; color: #2271b1; }
 .ms-var-chip em { font-style: normal; color: #8c8f94; margin-left: 4px; font-size: 11px; }
+.ms-rec-search { display: flex; gap: 8px; }
+.ms-rec-search .input { flex: 1; }
+.ms-rec-list { max-height: 240px; overflow: auto; border: 1px solid #e5e7eb; border-radius: 6px; padding: 4px; }
+.ms-rec-row { display: flex; gap: 10px; width: 100%; text-align: left; border: 0; background: none; padding: 8px; border-radius: 6px; cursor: pointer; font: inherit; }
+.ms-rec-row:hover { background: #f0f6fc; }
+.ms-rec-row-thumb { flex: 0 0 46px; width: 46px; height: 46px; border-radius: 6px; overflow: hidden; background: #eef2f8; display: flex; align-items: center; justify-content: center; font-size: 11px; color: #2271b1; }
+.ms-rec-row-thumb img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.ms-rec-row-main { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+.ms-rec-row-main b { font-size: 13.5px; font-weight: 600; color: #1d2327; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ms-rec-row-main em { font-style: normal; font-size: 12px; color: #8c8f94; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ms-rec-picked { display: flex; align-items: center; gap: 10px; padding: 10px; margin-bottom: 10px; background: #f6f9ff; border: 1px solid #d7e3f7; border-radius: 8px; }
+.ms-rec-picked .ms-rec-thumb { flex: 0 0 52px; width: 52px; height: 52px; border-radius: 6px; overflow: hidden; background: #e7eefb; color: #2271b1; font-size: 12px; display: flex; align-items: center; justify-content: center; }
+.ms-rec-picked .ms-rec-thumb img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.ms-rec-info { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 4px; }
+.ms-rec-info b { font-size: 13.5px; color: #1d2327; }
+.ms-rec-info span { font-size: 12px; color: #8c8f94; }
 </style>
 <script>
 (function () {
@@ -211,6 +253,129 @@
 
     writeFrame(data.preview);
 
+    // ------- 推荐内容 -------
+    var recTypeEl = document.getElementById('rec-type');
+    var recKwEl = document.getElementById('rec-kw');
+    var recListEl = document.getElementById('rec-list');
+    var recPickedEl = document.getElementById('rec-picked');
+    var recItem = null;
+    var recLoaded = false;
+
+    function renderPicked() {
+        if (!recItem) {
+            recPickedEl.hidden = true;
+            recPickedEl.innerHTML = '';
+            return;
+        }
+        recPickedEl.hidden = false;
+        recPickedEl.innerHTML = '';
+
+        var thumb = document.createElement('div');
+        thumb.className = 'ms-rec-thumb';
+        if (recItem.cover) {
+            var im = document.createElement('img');
+            im.src = recItem.cover;
+            im.alt = '';
+            thumb.appendChild(im);
+        } else {
+            thumb.textContent = recItem.type_label;
+        }
+
+        var info = document.createElement('div');
+        info.className = 'ms-rec-info';
+        var tt = document.createElement('b');
+        tt.textContent = recItem.title;
+        var mm = document.createElement('span');
+        mm.textContent = recItem.type_label + ' · ' + recItem.meta;
+        info.appendChild(tt);
+        info.appendChild(mm);
+
+        var rm = document.createElement('button');
+        rm.type = 'button';
+        rm.className = 'btn btn-ghost';
+        rm.style.padding = '4px 10px';
+        rm.textContent = '移除';
+        rm.addEventListener('click', function () {
+            recItem = null;
+            renderPicked();
+            loadPreview();
+        });
+
+        recPickedEl.appendChild(thumb);
+        recPickedEl.appendChild(info);
+        recPickedEl.appendChild(rm);
+    }
+
+    function renderRecList(list) {
+        recListEl.innerHTML = '';
+        if (!list || !list.length) {
+            recListEl.innerHTML = '<p class="tip" style="margin:0;">没有找到内容</p>';
+            return;
+        }
+        list.forEach(function (it) {
+            var row = document.createElement('button');
+            row.type = 'button';
+            row.className = 'ms-rec-row';
+
+            var thumb = document.createElement('span');
+            thumb.className = 'ms-rec-row-thumb';
+            if (it.cover) {
+                var im = document.createElement('img');
+                im.src = it.cover;
+                im.alt = '';
+                thumb.appendChild(im);
+            } else {
+                thumb.textContent = it.type_label;
+            }
+
+            var main = document.createElement('span');
+            main.className = 'ms-rec-row-main';
+            var t = document.createElement('b');
+            t.textContent = it.title;
+            var m = document.createElement('em');
+            m.textContent = it.meta;
+            main.appendChild(t);
+            main.appendChild(m);
+
+            row.appendChild(thumb);
+            row.appendChild(main);
+            row.addEventListener('click', function () {
+                recItem = it;
+                renderPicked();
+                loadPreview();
+            });
+            recListEl.appendChild(row);
+        });
+    }
+
+    function recSearch() {
+        recListEl.innerHTML = '<p class="tip" style="margin:0;">搜索中…</p>';
+        var qs = '?type=' + encodeURIComponent(recTypeEl.value) + '&kw=' + encodeURIComponent(recKwEl.value || '');
+        fetch('/admin/mail/content' + qs, { credentials: 'same-origin' })
+            .then(function (r) { return r.json(); })
+            .then(function (res) {
+                if (res.code !== 0) {
+                    recListEl.innerHTML = '<p class="tip" style="margin:0;">' + (res.msg || '搜索失败') + '</p>';
+                    return;
+                }
+                recLoaded = true;
+                renderRecList(res.list || []);
+            })
+            .catch(function () {
+                recListEl.innerHTML = '<p class="tip" style="margin:0;">请求失败，请重试</p>';
+            });
+    }
+
+    document.getElementById('rec-search').addEventListener('click', recSearch);
+    recKwEl.addEventListener('keydown', function (e) { if (e.key === 'Enter') { e.preventDefault(); recSearch(); } });
+    recTypeEl.addEventListener('change', function () { recItem = null; renderPicked(); recSearch(); loadPreview(); });
+
+    // 打开页面时若当前是内容推荐模板，先列一批候选
+    (function () {
+        var t = tplById(sel.value);
+        if (t && t.scene === 'recommend') recSearch();
+    })();
+
     function loadPreview() {
         var t = tplById(sel.value);
         if (!t) { frame.srcdoc = ''; return; }
@@ -219,6 +384,7 @@
         fd.append('id', sel.value);
         var ttlInput = document.getElementById('bt-ttl');
         fd.append('ttl', (t.ttl || (ttlInput && ttlInput.value) || 30));
+        if (recItem) { fd.append('rec_type', recItem.type); fd.append('rec_id', String(recItem.id)); }
         if (token) fd.append('_token', token);
         fetch('/admin/mail/preview', { method: 'POST', body: fd, credentials: 'same-origin' })
             .then(function (r) { return r.json(); })
@@ -229,7 +395,11 @@
             .catch(function () { tipEl.textContent = '预览请求失败'; });
     }
 
-    sel.addEventListener('change', loadPreview);
+    sel.addEventListener('change', function () {
+        loadPreview();
+        var t = tplById(sel.value);
+        if (t && t.scene === 'recommend' && !recLoaded) recSearch();
+    });
 
     // 有效分钟数变化时同步刷新预览里的截止时间
     (function () {
@@ -405,6 +575,7 @@
         fd.append('ttl', document.getElementById('bt-ttl').value);
         fd.append('offset', String(offset));
         fd.append('limit', '10');
+        if (recItem) { fd.append('rec_type', recItem.type); fd.append('rec_id', String(recItem.id)); }
         fetch('/admin/mail/batch', { method: 'POST', body: fd, credentials: 'same-origin' })
             .then(function (r) { return r.json(); })
             .then(function (res) {

@@ -1414,7 +1414,7 @@ class Admin extends BaseController
     }
 
     /** 渲染一封示例邮件（预览用） */
-    private function mailPreviewHtml(array $t): string
+    private function mailPreviewHtml(array $t, ?array $rec = null): string
     {
         $u = current_user() ?: ['username' => 'demo', 'nickname' => '示例用户', 'email' => 'demo@example.com'];
         $scene = (string) ($t['scene'] ?? 'notice');
@@ -1425,6 +1425,30 @@ class Admin extends BaseController
             'login'    => site_base() . '/user',
             default    => site_base() . '/bbs',
         };
+        // 「内容推荐」模板：没选内容时自动拿最新一篇文章当样例，保证预览有东西看
+        if ($scene === 'recommend' && $rec === null) {
+            try {
+                $last = Db::name('articles')->order('id desc')->find();
+                if ($last) {
+                    $rec = mail_pick_content('article', (int) $last['id']);
+                }
+            } catch (\Throwable $e) {
+                $rec = null;
+            }
+            if ($rec === null) {
+                $rec = [
+                    'type' => 'article', 'type_label' => '文章', 'id' => 0,
+                    'title' => '示例文章标题：这里会显示你选中的文章或帖子标题',
+                    'excerpt' => '这里会自动填入内容的摘要，最多显示两行左右，超出部分自动截断。',
+                    'cover' => '', 'author' => '示例作者',
+                    'meta' => '示例作者 · ' . date('Y-m-d') . ' · 128 阅读 · 6 评论',
+                    'url' => site_base() . '/archives/1',
+                ];
+            }
+        }
+        if ($rec !== null && !empty($rec['url'])) {
+            $link = (string) $rec['url'];
+        }
         $site = (string) setting('site_name', '探索者笔记');
         $ttlDemo = max(5, (int) ($t['ttl'] ?? (int) setting('mail_reset_ttl', '30')));
         $vars = [
@@ -1443,7 +1467,79 @@ class Admin extends BaseController
             'device'   => 'Windows · Chrome',
             'location' => '广东 · 珠海',
         ];
+        if ($rec !== null) {
+            $vars['rec_item'] = $rec;
+        }
         return mail_compose($t, $vars, ['link' => $link])['html'];
+    }
+
+    /** 推荐内容搜索：文章 / 帖子 */
+    public function mailContentSearch()
+    {
+        $type = (string) $this->request->param('type', 'article');
+        $kw   = trim((string) $this->request->param('kw', ''));
+        if (!in_array($type, ['article', 'topic'], true)) {
+            $type = 'article';
+        }
+        $list = [];
+        try {
+            if ($type === 'topic') {
+                $q = Db::name('topics')->alias('t')
+                    ->leftJoin('users u', 'u.id = t.user_id')
+                    ->field('t.id,t.title,t.content,t.views,t.replies,t.created_at,u.nickname,u.username')
+                    ->where('t.status', 1);
+                if ($kw !== '') {
+                    $q->where('t.title', 'like', '%' . $kw . '%');
+                }
+                foreach ($q->order('t.id desc')->limit(20)->select()->toArray() as $r) {
+                    $author = (string) (($r['nickname'] ?? '') ?: ($r['username'] ?? '匿名'));
+                    $list[] = [
+                        'type'       => 'topic',
+                        'type_label' => '帖子',
+                        'id'         => (int) $r['id'],
+                        'title'      => (string) $r['title'],
+                        'excerpt'    => excerpt_of((string) $r['content'], 60),
+                        'cover'      => '',
+                        'meta'       => $author . ' · ' . mb_substr((string) $r['created_at'], 0, 10)
+                            . ' · ' . (int) $r['views'] . ' 阅读 · ' . (int) $r['replies'] . ' 回复',
+                        'url'        => site_base() . '/bbs/d/' . (int) $r['id'],
+                    ];
+                }
+            } else {
+                $q = Db::name('articles')->alias('a')
+                    ->leftJoin('users u', 'u.id = a.user_id')
+                    ->field('a.id,a.title,a.excerpt,a.content,a.cover,a.views,a.comments,a.created_at,u.nickname,u.username')
+                    ->where('a.status', 1);
+                if ($kw !== '') {
+                    $q->where('a.title', 'like', '%' . $kw . '%');
+                }
+                foreach ($q->order('a.id desc')->limit(20)->select()->toArray() as $r) {
+                    $author = (string) (($r['nickname'] ?? '') ?: ($r['username'] ?? '匿名'));
+                    $excerpt = trim((string) $r['excerpt']);
+                    if ($excerpt === '') {
+                        $excerpt = excerpt_of((string) $r['content'], 60);
+                    }
+                    $cover = trim((string) $r['cover']);
+                    if ($cover !== '' && !preg_match('#^https?://#i', $cover) && strpos($cover, '//') !== 0) {
+                        $cover = site_base() . '/' . ltrim($cover, '/');
+                    }
+                    $list[] = [
+                        'type'       => 'article',
+                        'type_label' => '文章',
+                        'id'         => (int) $r['id'],
+                        'title'      => (string) $r['title'],
+                        'excerpt'    => $excerpt,
+                        'cover'      => $cover,
+                        'meta'       => $author . ' · ' . mb_substr((string) $r['created_at'], 0, 10)
+                            . ' · ' . (int) $r['views'] . ' 阅读 · ' . (int) $r['comments'] . ' 评论',
+                        'url'        => site_base() . '/archives/' . (int) $r['id'],
+                    ];
+                }
+            }
+        } catch (\Throwable $e) {
+            return json(['code' => 1, 'msg' => '查询失败：' . $e->getMessage()]);
+        }
+        return json(['code' => 0, 'list' => $list]);
     }
 
     /** 预览接口：返回整封邮件的 HTML */
@@ -1458,7 +1554,12 @@ class Admin extends BaseController
         if ($ttl > 0) {
             $t['ttl'] = max(5, min(10080, $ttl));
         }
-        return json(['code' => 0, 'html' => $this->mailPreviewHtml($t)]);
+        $rec = null;
+        $recId = (int) $this->request->post('rec_id', 0);
+        if ($recId > 0) {
+            $rec = mail_pick_content((string) $this->request->post('rec_type', 'article'), $recId);
+        }
+        return json(['code' => 0, 'html' => $this->mailPreviewHtml($t, $rec)]);
     }
 
     /** 新建 / 编辑模板（弹窗提交） */
@@ -1564,6 +1665,17 @@ class Admin extends BaseController
         $ttl      = max(5, min(10080, (int) $this->request->post('ttl', (int) ($tpl['ttl'] ?? 30))));
         $siteName = (string) setting('site_name', '探索者笔记');
 
+        // 推荐内容（内容推荐类模板必须选）
+        $recType = (string) $this->request->post('rec_type', 'article');
+        $recId   = (int) $this->request->post('rec_id', 0);
+        $rec = $recId > 0 ? mail_pick_content($recType, $recId) : null;
+        if ($scene === 'recommend' && !$rec) {
+            return json(['code' => 1, 'msg' => '请先选择要推荐的文章或帖子']);
+        }
+        if ($recId > 0 && !$rec) {
+            return json(['code' => 1, 'msg' => '推荐内容不存在，请重新选择']);
+        }
+
         $build = function () use ($roleId, $verified) {
             $q = Db::name('users')->where('status', 1)->where('email', '<>', '');
             if ($roleId > 0) {
@@ -1623,6 +1735,12 @@ class Admin extends BaseController
                 'actor'    => $siteName,
                 'excerpt'  => '',
             ];
+            if ($rec) {
+                $vars['rec_item'] = $rec;
+                if ($link === '') {
+                    $link = (string) ($rec['url'] ?? '');
+                }
+            }
 
             $mail = mail_compose($tpl, $vars, ['link' => $link]);
 

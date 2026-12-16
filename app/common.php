@@ -790,6 +790,7 @@ if (!function_exists('mail_scenes')) {
             'report'   => '举报处理结果',
             'security' => '账号安全提醒',
             'login'    => '异地登录提醒',
+            'recommend' => '内容推荐 / 精选推送',
             'notice'   => '自定义通知',
         ];
     }
@@ -905,6 +906,16 @@ if (!function_exists('mail_default_tpl')) {
                     . $p('如果这是你本人操作，可以忽略这封邮件。', 'color:#475569;')
                     . $p('如果不是你本人操作，请立即修改密码，并检查账号的绑定邮箱是否被更换。', 'color:#b42318;')
                     . $hint('为保护账号安全，异地登录提醒无法关闭。修改密码后系统还会再发一条站内消息确认。'),
+            ],
+            'recommend' => [
+                'subject'  => '【{site}】为你精选：{rec_title}',
+                'btn_text' => '阅读全文',
+                'body' => $p('{nickname}，你好：')
+                    . $p('这期我们在站里挑了一篇值得一读的内容，觉得你可能喜欢：')
+                    . '{rec_card}'
+                    . $p('点上面的标题或下方按钮都能直接打开原文。', 'color:#475569;')
+                    . $p('—— {site} 编辑部', 'color:#475569;margin-bottom:0;')
+                    . $hint('不想再收到这类推荐？可以在「个人中心 → 通知设置」里关闭推荐邮件。'),
             ],
         ];
         $t = $map[$scene] ?? ['subject' => '', 'btn_text' => '', 'body' => ''];
@@ -1175,6 +1186,9 @@ if (!function_exists('mail_render')) {
     {
         $map = ['{date}' => date('Y-m-d H:i:s')];
         foreach ($vars as $k => $v) {
+            if (!is_scalar($v) && $v !== null) {
+                continue;
+            }
             $map['{' . $k . '}'] = (string) $v;
         }
         return strtr($tpl, $map);
@@ -1282,6 +1296,15 @@ if (!function_exists('mail_scene_vars')) {
             'report'   => ['actor' => '处理人', 'excerpt' => '举报结果说明'],
             'security' => ['excerpt' => '变动说明'],
             'login'    => ['ip' => '登录 IP', 'device' => '登录设备', 'location' => '登录地点', 'excerpt' => '登录摘要'],
+            'recommend' => [
+                'rec_card'    => '推荐卡片（自动生成，不用手写）',
+                'rec_title'   => '内容标题',
+                'rec_excerpt' => '内容摘要',
+                'rec_url'     => '内容链接',
+                'rec_type'    => '内容类型（文章 / 帖子）',
+                'rec_author'  => '作者',
+                'rec_meta'    => '作者 · 时间 · 数据',
+            ],
             'notice'   => ['actor' => '发送人', 'excerpt' => '内容摘要'],
         ];
         if ($scene === '') {
@@ -1296,16 +1319,127 @@ if (!function_exists('mail_scene_vars')) {
 }
 
 if (!function_exists('mail_render_html')) {
-    /** HTML 正文里的变量替换（变量值做转义，避免注入） */
-    function mail_render_html(string $html, array $vars): string
+    /**
+     * HTML 正文里的变量替换（变量值做转义，避免注入）
+     * @param array $raw 需要原样输出的 HTML 片段 key => html
+     */
+    function mail_render_html(string $html, array $vars, array $raw = []): string
     {
+        foreach ($raw as $k => $v) {
+            $html = str_replace('{' . $k . '}', (string) $v, $html);
+        }
         $safe = [];
         foreach ($vars as $k => $v) {
+            if (isset($raw[$k])) {
+                continue;
+            }
             $safe['{' . $k . '}'] = e((string) $v);
         }
         $html = str_replace(array_keys($safe), array_values($safe), $html);
         // 没有对应值的占位符直接清掉，别把 {ip} 这种原样发出去
         return (string) preg_replace('/\{[a-z][a-z0-9_]{0,19}\}/i', '', $html);
+    }
+}
+
+if (!function_exists('mail_pick_content')) {
+    /**
+     * 取一篇可推荐的文章 / 帖子
+     * @param string $type article|topic
+     */
+    function mail_pick_content(string $type, int $id): ?array
+    {
+        if ($id <= 0) {
+            return null;
+        }
+        try {
+            if ($type === 'topic') {
+                $r = Db::name('topics')->alias('t')
+                    ->leftJoin('users u', 'u.id = t.user_id')
+                    ->field('t.id,t.title,t.content,t.views,t.replies,t.created_at,u.nickname,u.username')
+                    ->where('t.id', $id)->find();
+                if (!$r) {
+                    return null;
+                }
+                $author = (string) (($r['nickname'] ?? '') ?: ($r['username'] ?? '匿名'));
+                return [
+                    'type'       => 'topic',
+                    'type_label' => '帖子',
+                    'id'         => (int) $r['id'],
+                    'title'      => (string) $r['title'],
+                    'excerpt'    => excerpt_of((string) $r['content'], 64),
+                    'cover'      => '',
+                    'author'     => $author,
+                    'meta'       => $author . ' · ' . mb_substr((string) $r['created_at'], 0, 10)
+                        . ' · ' . (int) $r['views'] . ' 阅读 · ' . (int) $r['replies'] . ' 回复',
+                    'url'        => site_base() . '/bbs/d/' . (int) $r['id'],
+                ];
+            }
+
+            $r = Db::name('articles')->alias('a')
+                ->leftJoin('users u', 'u.id = a.user_id')
+                ->field('a.id,a.title,a.excerpt,a.content,a.cover,a.views,a.comments,a.created_at,u.nickname,u.username')
+                ->where('a.id', $id)->find();
+            if (!$r) {
+                return null;
+            }
+            $author = (string) (($r['nickname'] ?? '') ?: ($r['username'] ?? '匿名'));
+            $excerpt = trim((string) $r['excerpt']);
+            if ($excerpt === '') {
+                $excerpt = excerpt_of((string) $r['content'], 64);
+            } elseif (mb_strlen($excerpt) > 64) {
+                $excerpt = mb_substr($excerpt, 0, 64) . '…';
+            }
+            $cover = trim((string) $r['cover']);
+            if ($cover !== '' && !preg_match('#^https?://#i', $cover) && strpos($cover, '//') !== 0) {
+                $cover = site_base() . '/' . ltrim($cover, '/');
+            }
+            return [
+                'type'       => 'article',
+                'type_label' => '文章',
+                'id'         => (int) $r['id'],
+                'title'      => (string) $r['title'],
+                'excerpt'    => $excerpt,
+                'cover'      => $cover,
+                'author'     => $author,
+                'meta'       => $author . ' · ' . mb_substr((string) $r['created_at'], 0, 10)
+                    . ' · ' . (int) $r['views'] . ' 阅读 · ' . (int) $r['comments'] . ' 评论',
+                'url'        => site_base() . '/archives/' . (int) $r['id'],
+            ];
+        } catch (\Throwable $e) {
+            return null;
+        }
+    }
+}
+
+if (!function_exists('mail_pick_card')) {
+    /** 推荐内容卡片（邮件里用的表格布局，兼容各邮件客户端） */
+    function mail_pick_card(array $item): string
+    {
+        $title   = e((string) ($item['title'] ?? ''));
+        $excerpt = e((string) ($item['excerpt'] ?? ''));
+        $url     = e((string) ($item['url'] ?? ''));
+        $cover   = (string) ($item['cover'] ?? '');
+        $badge   = e((string) ($item['type_label'] ?? '内容'));
+        $meta    = e((string) ($item['meta'] ?? ''));
+
+        $img = '';
+        if ($cover !== '') {
+            $img = '<tr><td style="padding:0;line-height:0;font-size:0;">'
+                . '<a href="' . $url . '" target="_blank" style="text-decoration:none;">'
+                . '<img src="' . e($cover) . '" alt="' . $title . '" width="100%" '
+                . 'style="display:block;width:100%;max-height:300px;border:0;object-fit:cover;">'
+                . '</a></td></tr>';
+        }
+
+        return '<table role="presentation" cellpadding="0" cellspacing="0" border="0" width="100%" '
+            . 'style="margin:0 0 22px;border:1px solid #e3ebf7;border-radius:14px;overflow:hidden;background:#ffffff;">'
+            . $img
+            . '<tr><td style="padding:20px 22px 22px;">'
+            . '<span style="display:inline-block;padding:3px 10px;border-radius:999px;background:#eef4ff;color:#2563eb;font-size:11.5px;font-weight:600;letter-spacing:.5px;">' . $badge . '</span>'
+            . '<a href="' . $url . '" target="_blank" style="display:block;margin:10px 0;font-size:18px;font-weight:700;line-height:1.5;color:#0f172a;text-decoration:none;">' . $title . '</a>'
+            . ($excerpt !== '' ? '<p style="margin:0 0 16px;font-size:14px;line-height:1.9;color:#5a6679;">' . $excerpt . '</p>' : '')
+            . '<p style="margin:0;font-size:12.5px;line-height:1.7;color:#93a1b5;">' . $meta . '</p>'
+            . '</td></tr></table>';
     }
 }
 
@@ -1322,18 +1456,37 @@ if (!function_exists('mail_compose')) {
         $vars['date'] = $vars['date'] ?? date('Y-m-d H:i:s');
         $vars['site'] = $vars['site'] ?? (string) setting('site_name', '探索者笔记');
 
-        $subject = mail_render((string) ($tpl['subject'] ?? ''), $vars);
         $body = (string) ($tpl['body'] ?? '');
         $format = (string) ($tpl['format'] ?? 'html');
 
+        // 推荐内容：卡片整块原样输出，其余字段按变量替换（必须在渲染主题前赋值）
+        $rawHtml = [];
+        if (!empty($vars['rec_item']) && is_array($vars['rec_item'])) {
+            $item = $vars['rec_item'];
+            $rawHtml['rec_card'] = mail_pick_card($item);
+            $vars['rec_title']   = (string) ($item['title'] ?? '');
+            $vars['rec_excerpt'] = (string) ($item['excerpt'] ?? '');
+            $vars['rec_url']     = (string) ($item['url'] ?? '');
+            $vars['rec_type']    = (string) ($item['type_label'] ?? '');
+            $vars['rec_author']  = (string) ($item['author'] ?? '');
+            $vars['rec_meta']    = (string) ($item['meta'] ?? '');
+        }
+        unset($vars['rec_item']);
+
+        $subject = mail_render((string) ($tpl['subject'] ?? ''), $vars);
+
         if ($format === 'html') {
-            $bodyHtml = mail_render_html($body, $vars);
+            $bodyHtml = mail_render_html($body, $vars, $rawHtml);
         } else {
             $bodyHtml = mail_body_to_html(mail_render($body, $vars));
         }
 
         $btnText = trim((string) ($opt['btn'] ?? ($tpl['btn_text'] ?? '')));
         $btnUrl  = trim((string) ($opt['link'] ?? ($vars['link'] ?? '')));
+        // 推荐类模板没填按钮链接时，自动指向被推荐内容
+        if ($btnUrl === '' && !empty($vars['rec_url'])) {
+            $btnUrl = (string) $vars['rec_url'];
+        }
         // 链接为空时不显示按钮（避免出现死按钮）
         if ($btnUrl === '' || str_starts_with($btnUrl, '/')) {
             if ($btnUrl !== '') {
