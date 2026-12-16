@@ -2167,7 +2167,16 @@ class Admin extends BaseController
 
         return view('admin/navs', [
             'list'  => $list,
-            'icons' => ['', 'home', 'user', 'users', 'search', 'chat', 'heart', 'shield', 'compass', 'tag', 'grid', 'edit', 'login', 'settings', 'image', 'flask', 'camera', 'list', 'file', 'calendar', 'thumb', 'share'],
+            'icons' => [
+                '', 'home', 'dashboard', 'user', 'users', 'login', 'logout', 'settings', 'search', 'grid',
+                'male', 'female', 'gender', 'heart', 'smile', 'medical', 'flask', 'leaf', 'seedling',
+                'link', 'chat', 'forum', 'reply', 'bell', 'mail',
+                'book', 'bookmark', 'file', 'list', 'tag', 'star', 'fire', 'thumb',
+                'compass', 'globe', 'pin', 'calendar', 'clock', 'award', 'shield', 'lock', 'key',
+                'image', 'camera', 'video', 'music', 'code', 'chart', 'layers', 'rocket', 'bulb',
+                'gift', 'flag', 'coffee', 'moon', 'sun', 'zap', 'share', 'download', 'upload', 'trash', 'filter', 'cloud',
+                'edit', 'plus', 'minus', 'refresh', 'check', 'help', 'eye',
+            ],
             'roles' => ['all' => '所有人', 'guest' => '仅游客', 'user' => '仅登录用户', 'admin' => '仅管理员'],
             'menu'  => 'navs',
         ]);
