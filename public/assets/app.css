@@ -2309,7 +2309,7 @@ body.page-forum .site-footer { background: #f7f8fa; border-top: 1px solid #eef1f
 }
 
 /* ---------- 附件库弹窗 ---------- */
-.media-modal { position: fixed; inset: 0; z-index: 400; display: none; }
+.media-modal { position: fixed; inset: 0; z-index: 900; display: none; }
 .media-modal.is-open { display: block; }
 .media-mask { position: absolute; inset: 0; background: rgba(20, 26, 34, .55); }
 .media-card {
@@ -2373,6 +2373,69 @@ body.page-forum .site-footer { background: #f7f8fa; border-top: 1px solid #eef1f
     background: rgba(20, 26, 34, .72); color: #fff;
     font-size: 10px; line-height: 1.5;
     overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+}
+.media-upload { height: 30px; font-size: 13px; }
+.media-grid { min-height: 0; -webkit-overflow-scrolling: touch; overscroll-behavior: contain; }
+/* 文件已丢失（404）的附件：明确标出来，且不允许插入 */
+.media-cell.is-broken { background: #fdf3f3; border-color: #f0c9c9; cursor: default; }
+.media-cell.is-broken img { visibility: hidden; }
+.media-broken {
+    position: absolute; inset: 0; z-index: 3;
+    display: flex; align-items: center; justify-content: center;
+    color: #b32d2d; font-size: 12px; text-align: center; padding: 4px;
+}
+
+/* ---------- 附件库弹窗：移动端 ---------- */
+@media (max-width: 720px) {
+    .media-card {
+        left: 0; top: 0; transform: none;
+        width: 100vw; height: 100vh; height: 100dvh;
+        max-height: none; border-radius: 0;
+    }
+    .media-head { padding: 10px 12px; gap: 8px; flex-wrap: wrap; }
+    .media-head b { font-size: 16px; }
+    .media-tip { font-size: 11px; line-height: 1.35; flex: 1 1 100%; order: 3; }
+    .media-x { width: 40px; height: 40px; font-size: 24px; margin-left: auto; }
+    .media-bar { padding: 10px 12px; gap: 8px; flex-wrap: wrap; }
+    .media-upload { height: 36px; font-size: 14px; padding: 0 14px; }
+    .media-scope { font-size: 13px; }
+    .media-status { font-size: 12px; }
+    .media-grid {
+        grid-template-columns: repeat(auto-fill, minmax(84px, 1fr));
+        gap: 8px; padding: 12px;
+        padding-bottom: calc(12px + env(safe-area-inset-bottom));
+    }
+    .media-cell { border-radius: 8px; }
+    .media-card.is-drop::after { font-size: 13px; }
+}
+/* 拖拽在触屏上没意义，隐藏提示 */
+.media-modal.is-touch .media-card.is-drop::after { content: '松开即可上传'; }
+
+/* ---------- 编辑器：移动端 ---------- */
+@media (max-width: 720px) {
+    .rte-toolbar {
+        flex-wrap: nowrap; overflow-x: auto; overflow-y: hidden;
+        -webkit-overflow-scrolling: touch;
+        gap: 3px; padding: 6px;
+    }
+    .rte-toolbar::-webkit-scrollbar { height: 0; }
+    .rte-btn { flex: 0 0 auto; min-width: 34px; height: 34px; padding: 0 9px; font-size: 14px; }
+    .rte-btn-code { margin-left: 0; }
+    .rte-body { min-height: 200px; max-height: none; padding: 12px 12px; font-size: 16px; line-height: 1.8; }
+    .rte-code { min-height: 200px; font-size: 13px; }
+    /* 弹层编辑器（文章/主题编辑）占满屏幕，方便手机输入 */
+    .ui-modal:has(.ui-card-wide) { padding: 0; align-items: stretch; }
+    .ui-modal .ui-card-wide {
+        width: 100vw; height: 100vh; height: 100dvh;
+        max-height: none; border-radius: 0;
+    }
+    .ui-head { padding: 14px 14px 8px; }
+    .ui-body { padding: 2px 14px 6px; }
+    .ui-foot {
+        padding: 12px 14px calc(12px + env(safe-area-inset-bottom));
+        position: sticky; bottom: 0; background: #fff;
+    }
+    .ui-btn { height: 42px; font-size: 15px; }
 }
 
 /* ---------- 仅登录可见 ---------- */

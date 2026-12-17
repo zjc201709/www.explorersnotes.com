@@ -30,10 +30,10 @@
       mediaModal.innerHTML =
         '<div class="media-mask" data-close></div>' +
         '<div class="media-card">' +
-        '  <div class="media-head"><b>附件库</b><span class="media-tip">点击图片插入正文，也可以把图片直接拖进来</span>' +
+        '  <div class="media-head"><b>附件库</b><span class="media-tip">点击图片插入正文，也可以拖进来或粘贴</span>' +
         '    <button type="button" class="media-x" data-close>×</button></div>' +
         '  <div class="media-bar">' +
-        '    <label class="btn btn-primary" style="height:30px;font-size:13px;">上传新图片' +
+        '    <label class="btn btn-primary media-upload">上传新图片' +
         '      <input type="file" accept="image/*" multiple hidden data-media-upload></label>' +
         '    <label class="media-scope" hidden><input type="checkbox" data-media-mine> 只看我的</label>' +
         '    <span class="media-status"></span>' +
@@ -41,6 +41,12 @@
         '  <div class="media-grid" data-grid></div>' +
         '</div>';
       document.body.appendChild(mediaModal);
+      // 触屏设备：改写提示并隐藏用不上的拖拽说明
+      if (('ontouchstart' in window) || (navigator.maxTouchPoints > 0)) {
+        mediaModal.classList.add('is-touch');
+        var tip0 = mediaModal.querySelector('.media-tip');
+        if (tip0) tip0.textContent = '点击图片插入正文，也可以点「上传新图片」选相册或拍照';
+      }
       mediaModal.addEventListener('click', function (e) {
         if (e.target.hasAttribute('data-close')) mediaModal.classList.remove('is-open');
       });
@@ -87,6 +93,23 @@
       document.addEventListener('drop', function (e) {
         if (mediaModal.classList.contains('is-open') && hasFiles(e)) e.preventDefault();
       });
+      // Ctrl+V / 长按粘贴：剪贴板里的截图直接进附件库
+      document.addEventListener('paste', function (e) {
+        if (!mediaModal.classList.contains('is-open')) return;
+        var cd = e.clipboardData;
+        if (!cd || !cd.items) return;
+        var files = [];
+        for (var i = 0; i < cd.items.length; i++) {
+          var it = cd.items[i];
+          if (it.kind === 'file' && /^image\//.test(it.type)) {
+            var f = it.getAsFile();
+            if (f) files.push(f);
+          }
+        }
+        if (!files.length) return;
+        e.preventDefault();
+        uploadFiles(mediaModal, mediaModal._cb, files);
+      });
     }
     mediaModal.dataset.pick = '1';
     mediaModal._cb = cb;
@@ -94,11 +117,22 @@
     loadMedia(mediaModal, cb);
   }
 
-  /** 逐个上传所选/拖入的图片，全部结束后刷新列表 */
+  /** 逐个上传所选/拖入/粘贴的图片，全部结束后刷新列表 */
   function uploadFiles(modal, cb, files) {
+    // 粘贴来的截图可能没有文件名，补一个合法名字，否则服务端识别不了格式
+    var named = function (f) {
+      if (f.name && /\.[a-z0-9]+$/i.test(f.name)) return f;
+      var t = f.type || 'image/png';
+      var ext = /jpe?g/.test(t) ? 'jpg' : (t.split('/')[1] || 'png').replace(/[^a-z0-9]/gi, '') || 'png';
+      try {
+        return new File([f], 'paste-' + Date.now() + '.' + ext, { type: t });
+      } catch (err) {
+        return f;
+      }
+    };
     var list = Array.prototype.slice.call(files || []).filter(function (f) {
       return /^image\//.test(f.type || '') || /\.(jpe?g|png|gif|webp)$/i.test(f.name || '');
-    });
+    }).map(named);
     var status = modal.querySelector('.media-status');
     if (!list.length) {
       if (status) status.textContent = '只支持 jpg / png / gif / webp';
@@ -176,7 +210,25 @@
           cell.type = 'button';
           cell.innerHTML = '<img src="' + item.url + '" alt="" loading="lazy">' +
             (item.owner ? '<span class="media-owner">' + item.owner + '</span>' : '');
+          // 文件已不在服务器上（404）时给出明确提示，避免插入坏图
+          var img = cell.querySelector('img');
+          if (img) {
+            img.addEventListener('error', function () {
+              cell.classList.add('is-broken');
+              cell.title = '这张图片已丢失，请重新上传';
+              if (!cell.querySelector('.media-broken')) {
+                var b = el('span', 'media-broken');
+                b.textContent = '图片已丢失';
+                cell.appendChild(b);
+              }
+            });
+          }
           cell.addEventListener('click', function () {
+            if (cell.classList.contains('is-broken')) {
+              var st = modal.querySelector('.media-status');
+              if (st) st.textContent = '这张图片文件已丢失，请重新上传';
+              return;
+            }
             modal.classList.remove('is-open');
             if (cb) cb(item);
           });
