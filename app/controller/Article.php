@@ -21,7 +21,10 @@ class Article extends BaseController
             abort(404, '文章不存在或已下线');
         }
 
-        Db::name('articles')->where('id', $article['id'])->inc('views')->update();
+        // 阅读数按后台规则去重（每天/每小时/每12小时一次，或每次都记）
+        if (view_should_count('articles', (int) $article['id'])) {
+            Db::name('articles')->where('id', $article['id'])->inc('views')->update();
+        }
 
         $comments = Db::name('comments')->alias('c')
             ->leftJoin('users u', 'u.id = c.user_id')

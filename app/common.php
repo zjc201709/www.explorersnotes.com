@@ -264,6 +264,126 @@ if (!function_exists('setting')) {
     }
 }
 
+if (!function_exists('view_rule')) {
+    /** 阅读数统计规则：every 每次都记 / day 每天一次 / hour 每小时一次 / h12 每12小时一次 */
+    function view_rule(): string
+    {
+        $r = setting('view_rule', 'day');
+        return in_array($r, ['every', 'day', 'hour', 'h12'], true) ? $r : 'day';
+    }
+}
+
+if (!function_exists('view_rule_seconds')) {
+    /** 规则对应的去重时间窗（秒），every 返回 0 */
+    function view_rule_seconds(string $rule): int
+    {
+        switch ($rule) {
+            case 'hour': return 3600;
+            case 'h12':  return 43200;
+            case 'day':  return 86400;
+            default:     return 0;
+        }
+    }
+}
+
+if (!function_exists('view_visitor_key')) {
+    /** 阅读去重用的访客标识：登录用户按账号，游客按 cookie 访客号，兜底 IP+UA */
+    function view_visitor_key(): string
+    {
+        if ($me = current_user()) {
+            return 'u' . (int) $me['id'];
+        }
+        $vid = (string) ($_COOKIE['syr_vid'] ?? '');
+        if (!preg_match('/^[a-f0-9]{16,64}$/', $vid)) {
+            $vid = bin2hex(random_bytes(8));
+            if (!headers_sent()) {
+                setcookie('syr_vid', $vid, [
+                    'expires'  => time() + 86400 * 365,
+                    'path'     => '/',
+                    'httponly' => true,
+                    'samesite' => 'Lax',
+                ]);
+            }
+            $_COOKIE['syr_vid'] = $vid;
+        }
+        return 'v' . $vid;
+    }
+}
+
+if (!function_exists('view_hits_ensure')) {
+    function view_hits_ensure(): void
+    {
+        static $done = false;
+        if ($done) {
+            return;
+        }
+        $done = true;
+        try {
+            Db::execute("CREATE TABLE IF NOT EXISTS `view_hits` (
+                `id` INT UNSIGNED NOT NULL AUTO_INCREMENT,
+                `kind` VARCHAR(16) NOT NULL DEFAULT '',
+                `target_id` INT UNSIGNED NOT NULL DEFAULT 0,
+                `visitor` VARCHAR(64) NOT NULL DEFAULT '',
+                `last_at` INT UNSIGNED NOT NULL DEFAULT 0,
+                PRIMARY KEY (`id`),
+                UNIQUE KEY `uk_hit` (`kind`, `target_id`, `visitor`),
+                KEY `idx_last` (`last_at`)
+            ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4");
+        } catch (\Throwable $e) {
+            // 建表失败不阻断浏览
+        }
+    }
+}
+
+if (!function_exists('view_should_count')) {
+    /**
+     * 按后台规则判断这次浏览是否计入阅读数
+     * @param string $kind  articles / topics
+     */
+    function view_should_count(string $kind, int $targetId): bool
+    {
+        if ($targetId <= 0) {
+            return false;
+        }
+        $rule = view_rule();
+        if ($rule === 'every') {
+            return true;
+        }
+
+        $window  = view_rule_seconds($rule);
+        $visitor = view_visitor_key();
+        $now     = time();
+        view_hits_ensure();
+
+        try {
+            $row = Db::name('view_hits')
+                ->where('kind', $kind)->where('target_id', $targetId)->where('visitor', $visitor)
+                ->find();
+
+            if ($row) {
+                if ($now - (int) $row['last_at'] < $window) {
+                    return false;
+                }
+                Db::name('view_hits')->where('id', $row['id'])->update(['last_at' => $now]);
+            } else {
+                Db::name('view_hits')->insert([
+                    'kind' => $kind, 'target_id' => $targetId, 'visitor' => $visitor, 'last_at' => $now,
+                ]);
+            }
+
+            // 偶尔清理 180 天前的记录，避免表无限增长
+            if (random_int(1, 500) === 1) {
+                Db::name('view_hits')->where('last_at', '<', $now - 86400 * 180)->delete();
+            }
+        } catch (\Throwable $e) {
+            // 表异常时按"计入"处理，宁可多记也不漏记
+            return true;
+        }
+
+        return true;
+    }
+}
+
 if (!function_exists('pwd_params')) {
     /** 密码哈希参数：Argon2id（内存困难型），PHP 不支持时退回 bcrypt cost=12 */
     function pwd_params(): array

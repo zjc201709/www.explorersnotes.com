@@ -1285,6 +1285,15 @@ class Admin extends BaseController
             }
         }
 
+        // 阅读数统计规则：每次 / 每小时 / 每 12 小时 / 每天
+        $viewRule = (string) $this->request->post('view_rule', 'day');
+        $viewRule = in_array($viewRule, ['every', 'hour', 'h12', 'day'], true) ? $viewRule : 'day';
+        if (Db::name('settings')->where('name', 'view_rule')->find()) {
+            Db::name('settings')->where('name', 'view_rule')->update(['value' => $viewRule]);
+        } else {
+            Db::name('settings')->insert(['name' => 'view_rule', 'value' => $viewRule]);
+        }
+
         // 首页顶部公告：开关 + 重新显示频率
         $noticeEnable   = $this->request->post('notice_modal_enable') ? '1' : '0';
         $freq           = (string) $this->request->post('notice_modal_freq', 'day');

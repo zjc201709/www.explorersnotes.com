@@ -141,6 +141,20 @@
             </div>
         </div>
 
+        <div class="setting-group">
+            <div class="setting-group-head">阅读数统计</div>
+            <div class="form-row">
+                <label>阅读数统计规则 <span class="tip">同一个人反复访问同一篇文章/主题时，按此规则决定是否再计入一次阅读</span></label>
+                <select class="input" name="view_rule">
+                    <option value="day" {if $settings.view_rule == 'day' || !$settings.view_rule}selected{/if}>每人每天只记一次</option>
+                    <option value="hour" {if $settings.view_rule == 'hour'}selected{/if}>每人每小时记一次</option>
+                    <option value="h12" {if $settings.view_rule == 'h12'}selected{/if}>每人每 12 小时记一次</option>
+                    <option value="every" {if $settings.view_rule == 'every'}selected{/if}>每次访问都记（不去重）</option>
+                </select>
+                <div class="tip" style="margin-top:6px;">已登录用户按账号判断；游客按浏览器访客标识判断，同一浏览器反复刷新只算一次（除非选"每次访问都记"）。</div>
+            </div>
+        </div>
+
         <div class="form-actions">
             <button class="btn btn-primary" type="submit">保存设置</button>
         </div>

@@ -208,7 +208,9 @@ class Forum extends BaseController
             abort(404, '主题不存在或已删除');
         }
 
-        Db::name('topics')->where('id', $topic['id'])->inc('views')->update();
+        if (view_should_count('topics', (int) $topic['id'])) {
+            Db::name('topics')->where('id', $topic['id'])->inc('views')->update();
+        }
         if ($viewer = current_user()) {
             recent_touch((int) $viewer['id'], (int) $topic['user_id'], 'visit');
             topic_mark_read((int) $viewer['id'], (int) $topic['id']);
