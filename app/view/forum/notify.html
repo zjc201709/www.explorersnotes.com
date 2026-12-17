@@ -20,14 +20,19 @@
         {else /}
         <div class="notify-list" id="notify-list">
             {volist name="rows" id="n"}
+            {php}
+            // 没有触发者（actor_id 为 0）的一律按系统通知展示，不要显示成「某位用户」
+            $__sysTypes = ['deleted', 'report', 'security', 'login', 'audit', 'notice', 'system'];
+            $__sys = empty($n['actor_id']) || in_array($n['type'], $__sysTypes, true);
+            {/php}
             <div class="notify-item{if !$n.is_read} is-unread{/if}" data-id="{$n.id}" data-url="{$n.url|default=''}">
-                {if in_array($n.type, ['deleted','report','security','login'])}
+                {if $__sys}
                 <span class="notify-sys">{:icon('bell')}</span>
                 {else /}
                 <a href="{:author_url($n.username, $n.actor_id)}">{:avatar_html($n['avatar'] ?? '', $n['nickname'] ?? '', $n['username'] ?? '', 'notify-av')}</a>
                 {/if}
                 <div class="notify-body">
-                    {if in_array($n.type, ['deleted','report','security','login'])}
+                    {if $__sys}
                     <b>系统通知</b>
                     {else /}
                     <a href="{:author_url($n.username, $n.actor_id)}">{$n.nickname|default='某位用户'}</a>
@@ -41,8 +46,10 @@
                     {case value="report"} 你举报的内容已处理{/case}
                     {case value="security"} 你的账号有安全变动{/case}
                     {case value="login"} 你的账号在新设备上登录{/case}
-                    {default /} 给你发了条消息
-                    {/switch}
+                    {case value="audit"} 你的资料修改已审核{/case}
+                    {case value="notice"} 站点公告{/case}
+                    {case value="system"} 系统消息{/case}
+                    {default /}{if !$__sys} 给你发了条消息{/if}{/switch}
                     {if $n.excerpt}<div class="notify-excerpt">{$n.excerpt}</div>{/if}
                     <div class="notify-meta">
                         {if $n.board_name}<span class="n-board" style="background:{$n.board_color|default='#3b5bdb'};">{$n.board_name}</span>{/if}
