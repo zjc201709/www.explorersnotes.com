@@ -24,7 +24,7 @@
   /* ---------------- 媒体库弹窗 ---------------- */
   var mediaModal = null;
 
-  function openMedia(cb) {
+  function openMedia(cb, tipText) {
     if (!mediaModal) {
       mediaModal = el('div', 'media-modal');
       mediaModal.innerHTML =
@@ -113,9 +113,17 @@
     }
     mediaModal.dataset.pick = '1';
     mediaModal._cb = cb;
+    var tipEl = mediaModal.querySelector('.media-tip');
+    if (tipEl) {
+      if (!mediaModal.dataset.tipDefault) mediaModal.dataset.tipDefault = tipEl.textContent;
+      tipEl.textContent = tipText || mediaModal.dataset.tipDefault;
+    }
     mediaModal.classList.add('is-open');
     loadMedia(mediaModal, cb);
   }
+
+  // 供其它页面复用附件库：只取地址，不往正文里插图（如文章特色图）
+  window.syrMediaPicker = openMedia;
 
   /** 逐个上传所选/拖入/粘贴的图片，全部结束后刷新列表 */
   function uploadFiles(modal, cb, files) {

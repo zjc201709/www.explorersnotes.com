@@ -219,6 +219,7 @@
 
                 <input type="hidden" name="cover" id="cover" value="{$article.cover|default=''}">
                 <div class="wp-cover-actions">
+                    <button class="btn btn-ghost" type="button" id="cover-lib">从附件库选择</button>
                     <button class="btn btn-ghost" type="button" id="cover-remove">移除特色图片</button>
                 </div>
             </div>
@@ -361,6 +362,17 @@
 
   var rm = document.getElementById('cover-remove');
   if (rm) rm.addEventListener('click', function () { setCover(''); });
+
+  // 从附件库选特色图：只记录封面地址，绝不往正文里插图
+  var libBtn = document.getElementById('cover-lib');
+  if (libBtn) {
+    libBtn.addEventListener('click', function () {
+      if (typeof window.syrMediaPicker !== 'function') { alert('附件库加载中，稍后再试'); return; }
+      window.syrMediaPicker(function (item) {
+        setCover(item && item.url ? item.url : '');
+      }, '点击图片设为特色图，不会插入正文');
+    });
+  }
 
   renderThumbs();
   setInterval(renderThumbs, 1200);
