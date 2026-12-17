@@ -1406,6 +1406,10 @@ class Admin extends BaseController
                    'notice_modal_body',
                    'list_mode_blog', 'list_mode_forum', 'forum_sort_style', 'reply_depth_max'];
         foreach ($fields as $f) {
+            // 只更新本次表单真正提交上来的字段，没提交的原样保留
+            if (!$this->request->has($f, 'post')) {
+                continue;
+            }
             $value = trim((string) $this->request->post($f, ''));
             $exists = Db::name('settings')->where('name', $f)->find();
             if ($exists) {
@@ -1415,17 +1419,22 @@ class Admin extends BaseController
             }
         }
 
-        // 关于我们正文：保留换行和 HTML，单独取出
-        $aboutContent = (string) $this->request->post('about_content', '');
-        if (Db::name('settings')->where('name', 'about_content')->find()) {
-            Db::name('settings')->where('name', 'about_content')->update(['value' => $aboutContent]);
-        } else {
-            Db::name('settings')->insert(['name' => 'about_content', 'value' => $aboutContent]);
+        // 关于我们正文：保留 HTML，不 trim（编辑器会产出完整标签）
+        if ($this->request->has('about_content', 'post')) {
+            $aboutContent = (string) $this->request->post('about_content', '');
+            if (Db::name('settings')->where('name', 'about_content')->find()) {
+                Db::name('settings')->where('name', 'about_content')->update(['value' => $aboutContent]);
+            } else {
+                Db::name('settings')->insert(['name' => 'about_content', 'value' => $aboutContent]);
+            }
         }
 
         // 前台开关：面包屑、文章目录页（默认都开）
-        foreach (['breadcrumb_on' => 'breadcrumb_on', 'archives_on' => 'archives_on'] as $f => $postName) {
-            $value = $this->request->post($postName) ? '1' : '0';
+        foreach (['breadcrumb_on', 'archives_on'] as $f) {
+            if (!$this->request->has($f, 'post')) {
+                continue;
+            }
+            $value = $this->request->post($f) ? '1' : '0';
             if (Db::name('settings')->where('name', $f)->find()) {
                 Db::name('settings')->where('name', $f)->update(['value' => $value]);
             } else {
@@ -1442,40 +1451,44 @@ class Admin extends BaseController
             Db::name('settings')->insert(['name' => 'view_rule', 'value' => $viewRule]);
         }
 
-        // 图片水印配置
-        $wmPos = (string) $this->request->post('watermark_pos', 'br');
+        // 图片水印配置（仅当本次表单带水印字段时才写，避免别的表单把它清空）
+        if ($this->request->has('watermark_enable', 'post')) {
+            $wmPos = (string) $this->request->post('watermark_pos', 'br');
         $wmPos = in_array($wmPos, ['tl', 'tc', 'tr', 'ml', 'mc', 'mr', 'bl', 'bc', 'br'], true) ? $wmPos : 'br';
-        $wmType = (string) $this->request->post('watermark_type', 'text') === 'image' ? 'image' : 'text';
-        $wmSize = max(10, min(96, (int) $this->request->post('watermark_size', 24)));
-        $wmOpacity = max(10, min(100, (int) $this->request->post('watermark_opacity', 60)));
-        $wmMap = [
-            'watermark_enable'  => $this->request->post('watermark_enable') ? '1' : '0',
-            'watermark_type'    => $wmType,
-            'watermark_pos'     => $wmPos,
-            'watermark_size'    => (string) $wmSize,
-            'watermark_opacity' => (string) $wmOpacity,
-            'watermark_text'    => trim((string) $this->request->post('watermark_text', '')),
-            'watermark_image'   => trim((string) $this->request->post('watermark_image', '')),
-            'watermark_font'    => trim((string) $this->request->post('watermark_font', '')),
-        ];
-        foreach ($wmMap as $f => $value) {
-            if (Db::name('settings')->where('name', $f)->find()) {
-                Db::name('settings')->where('name', $f)->update(['value' => $value]);
-            } else {
-                Db::name('settings')->insert(['name' => $f, 'value' => $value]);
+            $wmType = (string) $this->request->post('watermark_type', 'text') === 'image' ? 'image' : 'text';
+            $wmSize = max(10, min(96, (int) $this->request->post('watermark_size', 24)));
+            $wmOpacity = max(10, min(100, (int) $this->request->post('watermark_opacity', 60)));
+            $wmMap = [
+                'watermark_enable'  => $this->request->post('watermark_enable') ? '1' : '0',
+                'watermark_type'    => $wmType,
+                'watermark_pos'     => $wmPos,
+                'watermark_size'    => (string) $wmSize,
+                'watermark_opacity' => (string) $wmOpacity,
+                'watermark_text'    => trim((string) $this->request->post('watermark_text', '')),
+                'watermark_image'   => trim((string) $this->request->post('watermark_image', '')),
+                'watermark_font'    => trim((string) $this->request->post('watermark_font', '')),
+            ];
+            foreach ($wmMap as $f => $value) {
+                if (Db::name('settings')->where('name', $f)->find()) {
+                    Db::name('settings')->where('name', $f)->update(['value' => $value]);
+                } else {
+                    Db::name('settings')->insert(['name' => $f, 'value' => $value]);
+                }
             }
         }
 
-        // 首页顶部公告：开关 + 重新显示频率
-        $noticeEnable   = $this->request->post('notice_modal_enable') ? '1' : '0';
-        $freq           = (string) $this->request->post('notice_modal_freq', 'day');
-        $freq           = in_array($freq, ['day', 'month', 'year', 'once'], true) ? $freq : 'day';
-        foreach (['notice_modal_enable' => $noticeEnable, 'notice_modal_freq' => $freq] as $f => $value) {
-            $exists = Db::name('settings')->where('name', $f)->find();
-            if ($exists) {
-                Db::name('settings')->where('name', $f)->update(['value' => $value]);
-            } else {
-                Db::name('settings')->insert(['name' => $f, 'value' => $value]);
+        // 首页顶部公告：开关 + 重新显示频率（同样只在带这些字段的表单里写）
+        if ($this->request->has('notice_modal_enable', 'post')) {
+            $noticeEnable   = $this->request->post('notice_modal_enable') ? '1' : '0';
+            $freq           = (string) $this->request->post('notice_modal_freq', 'day');
+            $freq           = in_array($freq, ['day', 'month', 'year', 'once'], true) ? $freq : 'day';
+            foreach (['notice_modal_enable' => $noticeEnable, 'notice_modal_freq' => $freq] as $f => $value) {
+                $exists = Db::name('settings')->where('name', $f)->find();
+                if ($exists) {
+                    Db::name('settings')->where('name', $f)->update(['value' => $value]);
+                } else {
+                    Db::name('settings')->insert(['name' => $f, 'value' => $value]);
+                }
             }
         }
 
@@ -1483,15 +1496,17 @@ class Admin extends BaseController
         // 这里不能再写 mail_*：站点设置页没有这些输入框，会把已有配置覆盖成空。
 
         // 登录失败次数限制
-        $enable  = $this->request->post('login_limit_enable') ? '1' : '0';
-        $times   = max(1, min(50, (int) $this->request->post('login_limit_times', 5)));
-        $minutes = max(1, min(1440, (int) $this->request->post('login_limit_minutes', 5)));
-        foreach (['login_limit_enable' => $enable, 'login_limit_times' => (string) $times, 'login_limit_minutes' => (string) $minutes] as $f => $value) {
-            $exists = Db::name('settings')->where('name', $f)->find();
-            if ($exists) {
-                Db::name('settings')->where('name', $f)->update(['value' => $value]);
-            } else {
-                Db::name('settings')->insert(['name' => $f, 'value' => $value]);
+        if ($this->request->has('login_limit_enable', 'post')) {
+            $enable  = $this->request->post('login_limit_enable') ? '1' : '0';
+            $times   = max(1, min(50, (int) $this->request->post('login_limit_times', 5)));
+            $minutes = max(1, min(1440, (int) $this->request->post('login_limit_minutes', 5)));
+            foreach (['login_limit_enable' => $enable, 'login_limit_times' => (string) $times, 'login_limit_minutes' => (string) $minutes] as $f => $value) {
+                $exists = Db::name('settings')->where('name', $f)->find();
+                if ($exists) {
+                    Db::name('settings')->where('name', $f)->update(['value' => $value]);
+                } else {
+                    Db::name('settings')->insert(['name' => $f, 'value' => $value]);
+                }
             }
         }
 

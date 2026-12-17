@@ -71,14 +71,14 @@
             <div class="form-row">
                 <label>面包屑导航 <span class="tip">文章页 / 分类页顶部「首页 / 博客 / 分类」那行</span></label>
                 <label class="switch-row">
-                    <input type="checkbox" name="breadcrumb_on" value="1" {if $settings.breadcrumb_on == '1'}checked{/if}>
+                    <input type="hidden" name="breadcrumb_on" value="0"><input type="checkbox" name="breadcrumb_on" value="1" {if $settings.breadcrumb_on == '1'}checked{/if}>
                     <span>前台显示面包屑 <em>默认开启</em></span>
                 </label>
             </div>
             <div class="form-row">
                 <label>文章目录页 <span class="tip">/archives 全部文章列表，带分类筛选</span></label>
                 <label class="switch-row">
-                    <input type="checkbox" name="archives_on" value="1" {if $settings.archives_on == '1'}checked{/if}>
+                    <input type="hidden" name="archives_on" value="0"><input type="checkbox" name="archives_on" value="1" {if $settings.archives_on == '1'}checked{/if}>
                     <span>开启全部文章列表页 <em>默认开启</em></span>
                 </label>
             </div>
@@ -160,7 +160,7 @@
         <div class="setting-group">
             <div class="setting-group-head">登录安全</div>
             <label class="switch-row">
-                <input type="checkbox" name="login_limit_enable" value="1" {if $settings.login_limit_enable == '1'}checked{/if}>
+                <input type="hidden" name="login_limit_enable" value="0"><input type="checkbox" name="login_limit_enable" value="1" {if $settings.login_limit_enable == '1'}checked{/if}>
                 <span>开启登录失败次数限制 <em>关闭时不限制尝试次数（默认关闭）</em></span>
             </label>
             <div class="two-col">
@@ -179,7 +179,7 @@
         <div class="setting-group">
             <div class="setting-group-head">首页顶部公告</div>
             <label class="switch-row">
-                <input type="checkbox" name="notice_modal_enable" value="1" {if $settings.notice_modal_enable == '1'}checked{/if}>
+                <input type="hidden" name="notice_modal_enable" value="0"><input type="checkbox" name="notice_modal_enable" value="1" {if $settings.notice_modal_enable == '1'}checked{/if}>
                 <span>显示首页顶部公告 <em>显示在论坛首页顶部固定栏下方，访客可手动关闭</em></span>
             </label>
             <div class="form-row">
@@ -214,7 +214,7 @@
         <div class="setting-group">
             <div class="setting-group-head">图片水印</div>
             <label class="switch-row">
-                <input type="checkbox" name="watermark_enable" value="1" {if $settings.watermark_enable == '1'}checked{/if}>
+                <input type="hidden" name="watermark_enable" value="0"><input type="checkbox" name="watermark_enable" value="1" {if $settings.watermark_enable == '1'}checked{/if}>
                 <span>新上传的图片自动加水印 <em>上传后直接烧进图片，仅对 jpg / png / webp 生效，小于 160px 的小图不加</em></span>
             </label>
             <div class="form-row">

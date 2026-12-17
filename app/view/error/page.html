@@ -1,0 +1,101 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex,nofollow">
+<title>{$code} · {$title} · {$site.name}</title>
+<style>
+:root{--bg:#0b1220;--ink:#e8eef8;--sub:#8fa0b8;--line:rgba(255,255,255,.08);--pri:#4d8dff;--pri2:#7c5cff;}
+*{box-sizing:border-box;margin:0;padding:0;}
+html,body{height:100%;}
+body{
+  font-family:-apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Hiragino Sans GB","Microsoft YaHei",sans-serif;
+  background:var(--bg);color:var(--ink);-webkit-font-smoothing:antialiased;
+  min-height:100vh;display:flex;flex-direction:column;overflow-x:hidden;
+}
+body::before{
+  content:"";position:fixed;inset:0;pointer-events:none;
+  background:
+    radial-gradient(680px 420px at 12% -8%, rgba(77,141,255,.30), transparent 62%),
+    radial-gradient(600px 460px at 92% 6%, rgba(124,92,255,.26), transparent 60%),
+    radial-gradient(720px 520px at 50% 112%, rgba(24,196,178,.18), transparent 62%);
+}
+body::after{
+  content:"";position:fixed;inset:0;pointer-events:none;opacity:.5;
+  background-image:linear-gradient(rgba(255,255,255,.045) 1px,transparent 1px),
+                   linear-gradient(90deg,rgba(255,255,255,.045) 1px,transparent 1px);
+  background-size:56px 56px;
+  mask-image:radial-gradient(circle at 50% 40%,#000 10%,transparent 78%);
+  -webkit-mask-image:radial-gradient(circle at 50% 40%,#000 10%,transparent 78%);
+}
+.wrap{position:relative;z-index:2;flex:1;display:flex;align-items:center;justify-content:center;padding:48px 20px;}
+.card{
+  width:100%;max-width:720px;text-align:center;
+  background:linear-gradient(180deg,rgba(24,33,52,.82),rgba(15,22,38,.9));
+  border:1px solid var(--line);border-radius:24px;
+  padding:56px 44px 44px;
+  box-shadow:0 40px 120px -30px rgba(0,0,0,.85),inset 0 1px 0 rgba(255,255,255,.06);
+  backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);
+  animation:rise .5s cubic-bezier(.2,.7,.3,1) both;
+}
+@keyframes rise{from{opacity:0;transform:translateY(18px) scale(.985);}to{opacity:1;transform:none;}}
+.brand{display:inline-flex;align-items:center;gap:10px;font-size:13px;letter-spacing:.16em;text-transform:uppercase;color:var(--sub);margin-bottom:34px;}
+.dot{width:7px;height:7px;border-radius:50%;background:linear-gradient(135deg,var(--pri),var(--pri2));box-shadow:0 0 14px rgba(77,141,255,.9);}
+.code{
+  font-size:clamp(84px,17vw,132px);line-height:.92;font-weight:800;letter-spacing:-.045em;
+  background:linear-gradient(135deg,#ffffff 6%,#9fc0ff 46%,#8f7bff 96%);
+  -webkit-background-clip:text;background-clip:text;color:transparent;
+  filter:drop-shadow(0 18px 46px rgba(77,141,255,.28));
+}
+h1{font-size:clamp(20px,3.2vw,25px);font-weight:600;margin:22px 0 12px;letter-spacing:.01em;}
+p.msg{color:var(--sub);font-size:14.5px;line-height:1.85;max-width:520px;margin:0 auto;}
+.actions{display:flex;flex-wrap:wrap;gap:12px;justify-content:center;margin-top:34px;}
+.btn{
+  display:inline-flex;align-items:center;gap:8px;height:44px;padding:0 24px;border-radius:12px;
+  font-size:14px;text-decoration:none;transition:.22s ease;border:1px solid transparent;white-space:nowrap;
+}
+.btn-pri{background:linear-gradient(135deg,var(--pri),var(--pri2));color:#fff;box-shadow:0 14px 34px -16px rgba(77,141,255,.95);}
+.btn-pri:hover{transform:translateY(-1px);box-shadow:0 18px 40px -16px rgba(124,92,255,.95);}
+.btn-gho{color:#c7d4e8;border-color:rgba(255,255,255,.14);background:rgba(255,255,255,.04);}
+.btn-gho:hover{border-color:rgba(255,255,255,.3);color:#fff;background:rgba(255,255,255,.08);}
+.detail{
+  margin-top:30px;text-align:left;background:rgba(0,0,0,.34);border:1px solid var(--line);
+  border-radius:12px;padding:14px 16px;color:#93a6c0;font-size:12.5px;line-height:1.7;
+  font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;max-height:220px;overflow:auto;white-space:pre-wrap;word-break:break-word;
+}
+.foot{position:relative;z-index:2;text-align:center;color:#5f7189;font-size:12.5px;padding:0 20px 26px;}
+.foot a{color:#7f92ab;text-decoration:none;}
+.foot a:hover{color:#c7d4e8;}
+@media (max-width:560px){
+  .card{padding:42px 22px 34px;border-radius:18px;}
+  .actions{flex-direction:column;}
+  .btn{width:100%;justify-content:center;height:46px;}
+  .brand{margin-bottom:26px;}
+}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="card">
+    <div class="brand"><span class="dot"></span>{$site.name}</div>
+    <div class="code">{$code}</div>
+    <h1>{$title}</h1>
+    <p class="msg">{$msg}</p>
+
+    {if !empty($detail)}
+    <pre class="detail">{$detail}</pre>
+    {/if}
+
+    <div class="actions">
+      <a class="btn btn-pri" href="/">返回首页</a>
+      <a class="btn btn-gho" href="/archives">浏览全部文章</a>
+      <a class="btn btn-gho" href="/bbs">进入论坛</a>
+    </div>
+  </div>
+</div>
+<div class="foot">
+  © {$site.name}{if $site.icp} · {$site.icp}{/if} · <a href="/sitemap">网站地图</a>
+</div>
+</body>
+</html>

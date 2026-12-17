@@ -181,3 +181,12 @@ Route::post('mail/test', 'Admin/mailTest');
     Route::post('identity/add', 'Admin/identityAdd');
     Route::post('identity/delete', 'Admin/identityDelete');
 });
+
+// ------------------ 未知地址 ------------------
+// 找不到的路由一律显示首页（URL 保持不变），不抛 404 错误页
+Route::miss(function (\think\Request $request) {
+    if ($request->isPost()) {
+        return redirect('/');
+    }
+    return app(\app\controller\Index::class)->index();
+});
