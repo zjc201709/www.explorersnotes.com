@@ -1,0 +1,151 @@
+/* ========== 后台外壳（layui 布局 + FreeAdmin / EasyAdmin 风格） ========== */
+
+:root {
+    --syr-head: #23262e;
+    --syr-head-top: #191b20;
+    --syr-side: #23262e;
+    --syr-side-hover: #2d313b;
+    --syr-body-bg: #f4f5f7;
+    --syr-panel: #fff;
+    --syr-border: #e6e8ea;
+    --syr-text: #24292f;
+    --syr-muted: #8a9199;
+    --syr-accent: #16baaa;
+    --syr-head-h: 60px;
+    --syr-side-w: 200px;
+}
+
+html[data-theme="dark"] {
+    --syr-head: #16181d;
+    --syr-head-top: #101216;
+    --syr-side: #16181d;
+    --syr-side-hover: #21252c;
+    --syr-body-bg: #14181c;
+    --syr-panel: #1b2127;
+    --syr-border: #2b333b;
+    --syr-text: #e6edf3;
+    --syr-muted: #9aa3b2;
+}
+
+html, body.page-admin { height: 100%; }
+body.page-admin { background: var(--syr-body-bg); color: var(--syr-text); }
+
+/* ---------- 顶栏 ---------- */
+.syr-head {
+    display: flex; align-items: center;
+    height: var(--syr-head-h); padding: 0 10px 0 0;
+    background: var(--syr-head); box-shadow: 0 1px 0 rgba(0,0,0,.25);
+    z-index: 1002;
+}
+.syr-logo {
+    flex: 0 0 var(--syr-side-w); width: var(--syr-side-w);
+    height: var(--syr-head-h); line-height: var(--syr-head-h);
+    text-align: center; color: #fff; font-size: 15px; font-weight: 600;
+    text-decoration: none; white-space: nowrap; overflow: hidden;
+}
+.syr-logo small { font-size: 10px; font-weight: 400; color: #9aa3b2; margin-left: 6px; letter-spacing: 1px; }
+
+.syr-topnav { flex: 1 1 auto; min-width: 0; height: var(--syr-head-h); background: none; overflow: hidden; }
+.syr-topnav .layui-nav-item { height: var(--syr-head-h); }
+.syr-topnav .layui-nav-item > a { height: var(--syr-head-h); line-height: var(--syr-head-h); padding: 0 16px; color: #c9ced6; font-size: 13.5px; }
+.syr-topnav .layui-nav-item > a:hover { color: #fff; }
+.syr-topnav .layui-nav-item.is-active > a { color: #fff; background: var(--syr-accent); }
+.syr-topnav .layui-nav-item.is-active > a::after { display: none; }
+
+.syr-topright { float: right; height: var(--syr-head-h); background: none; margin-right: 4px; }
+.syr-topright .layui-nav-item > a { height: var(--syr-head-h); line-height: var(--syr-head-h); color: #c9ced6; font-size: 13.5px; padding: 0 12px; }
+.syr-topright .layui-nav-item > a:hover { color: #fff; }
+.syr-topright .layui-nav-child { top: 56px; }
+
+/* ---------- 左侧菜单 ---------- */
+.syr-side {
+    width: var(--syr-side-w); top: var(--syr-head-h);
+    background: var(--syr-side); box-shadow: 1px 0 0 rgba(0,0,0,.06);
+}
+.syr-side .layui-side-scroll { width: calc(var(--syr-side-w) + 17px); }
+.syr-side-nav { padding: 8px 0 40px; }
+.syr-side-nav .fa-side-group { padding: 2px 0; }
+.syr-side-nav .fa-side-group[hidden] { display: none; }
+.syr-side-nav .fa-side-title {
+    padding: 12px 18px 6px; font-size: 11px; letter-spacing: .8px;
+    color: #868e9b; text-transform: uppercase;
+}
+.syr-side-nav a {
+    display: flex; align-items: center; gap: 8px;
+    height: 40px; padding: 0 18px; margin: 2px 8px;
+    border-radius: 4px; color: #c9ced6; font-size: 13.5px; text-decoration: none;
+    white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+.syr-side-nav a .layui-icon { font-size: 14px; width: 16px; text-align: center; color: #99a1ad; }
+.syr-side-nav a:hover { background: var(--syr-side-hover); color: #fff; }
+.syr-side-nav a:hover .layui-icon { color: #fff; }
+.syr-side-nav a.is-active { background: var(--syr-accent); color: #fff; }
+.syr-side-nav a.is-active .layui-icon { color: #fff; }
+.syr-side-nav .side-badge {
+    margin-left: auto; min-width: 18px; height: 18px; padding: 0 5px;
+    border-radius: 9px; background: #ff5722; color: #fff;
+    font-size: 11px; line-height: 18px; text-align: center;
+}
+.syr-side-foot { margin-top: 6px; border-top: 1px solid rgba(255,255,255,.06); padding-top: 6px; }
+
+html.shell-collapsed .syr-side { display: none; }
+html.shell-collapsed .layui-body.syr-body { left: 0; }
+html.shell-collapsed .syr-logo { flex-basis: 70px; width: 70px; font-size: 0; }
+html.shell-collapsed .syr-logo::before { content: "后台"; font-size: 14px; }
+
+/* ---------- 内容区 ---------- */
+.layui-body.syr-body {
+    left: var(--syr-side-w); top: var(--syr-head-h); bottom: 0;
+    overflow: hidden; background: var(--syr-body-bg);
+}
+.syr-body .admin-main {
+    height: 100%; padding: 0; margin: 0;
+    display: flex; flex-direction: column; overflow: hidden;
+}
+.admin-main.is-frag { padding: 16px 20px 40px; height: auto; overflow: auto; }
+
+/* 标签栏贴在内容区顶部 */
+.admin-tabs { position: relative; top: 0; right: auto; margin: 0; flex: 0 0 auto; }
+.admin-frames { flex: 1 1 auto; overflow: hidden; }
+.admin-frames iframe { width: 100%; height: 100%; border: 0; display: block; }
+.admin-page { flex: 1 1 auto; overflow: auto; padding: 18px 22px 48px; }
+
+/* 提示条 */
+.page-admin .flash { border-radius: 4px; }
+
+/* ---------- 夜间 ---------- */
+html[data-theme="dark"] .syr-shell { background: var(--syr-body-bg); }
+html[data-theme="dark"] .syr-topright .layui-nav-child { background: #1b2127; border: 1px solid var(--syr-border); }
+html[data-theme="dark"] .syr-topright .layui-nav-child dd a { color: #c9d1d9; }
+
+/* ---------- 移动端 ---------- */
+@media (max-width: 900px) {
+    .syr-logo { flex: 0 0 104px; width: 104px; font-size: 13px; }
+    .syr-logo small { display: none; }
+    .syr-topnav { overflow-x: auto; scrollbar-width: none; }
+    .syr-topnav::-webkit-scrollbar { display: none; }
+    .syr-topnav .layui-nav-item > a { padding: 0 10px; font-size: 13px; }
+    .syr-topright .layui-nav-item:first-child { display: none; }
+    .syr-side { display: none; }
+    .layui-body.syr-body { left: 0; }
+    .admin-tabs-act { display: none; }
+    html.nav-open .syr-side {
+        display: block; position: fixed; top: var(--syr-head-h); left: 0; bottom: 0;
+        width: 220px; z-index: 1001; height: auto;
+        box-shadow: 2px 0 14px rgba(0,0,0,.35);
+    }
+    html.nav-open .syr-side .layui-side-scroll { width: 236px; }
+    html.nav-open::after {
+        content: ""; position: fixed; inset: var(--syr-head-h) 0 0 0;
+        background: rgba(0,0,0,.35); z-index: 1000;
+    }
+    .admin-page { padding: 12px 12px 40px; }
+}
+
+/* ---------- layui 元素微调，贴合后台 ---------- */
+.layui-table-view { margin: 0; }
+.layui-form-label { width: 96px; }
+.layui-btn.syr-btn-sm { height: 28px; line-height: 28px; padding: 0 10px; font-size: 12.5px; }
+.syr-toolbar { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin-bottom: 12px; }
+.syr-toolbar .layui-input, .syr-toolbar .layui-select { height: 32px; }
+.syr-toolbar .layui-form-select dl { top: 34px; }

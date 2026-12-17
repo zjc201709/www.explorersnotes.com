@@ -1041,6 +1041,60 @@ class Admin extends BaseController
         ]);
     }
 
+    /** 用户列表数据（layui table 用） */
+    public function usersData()
+    {
+        $page  = max(1, (int) $this->request->param('page', 1));
+        $limit = (int) $this->request->param('limit', 20);
+        $limit = min(100, max(5, $limit));
+
+        $kw     = trim((string) $this->request->param('kw', ''));
+        $roleId = (int) $this->request->param('role_id', 0);
+        $status = $this->request->param('status', '');
+        $status = ($status === '0' || $status === '1' || $status === 0 || $status === 1) && $status !== '' ? (int) $status : null;
+
+        $build = function () use ($kw, $roleId, $status) {
+            $q = Db::name('users');
+            if ($kw !== '') {
+                $q->where(function ($w) use ($kw) {
+                    $w->whereLike('nickname', '%' . $kw . '%')
+                      ->whereOr('username', 'like', '%' . $kw . '%')
+                      ->whereOr('email', 'like', '%' . $kw . '%');
+                });
+            }
+            if ($roleId > 0) {
+                $q->where('role_id', $roleId);
+            }
+            if ($status !== null) {
+                $q->where('status', $status);
+            }
+            return $q;
+        };
+
+        $total = (int) $build()->count();
+        $list  = $build()->field('id,username,nickname,email,email_verified,avatar,role,role_id,status,created_at')
+            ->order('id desc')->page($page, $limit)->select()->toArray();
+
+        $roleMap = [];
+        foreach (Db::name('roles')->order('sort asc,id asc')->select()->toArray() as $r) {
+            $roleMap[$r['id']] = $r['name'];
+        }
+        foreach ($list as &$u) {
+            $u['role_name']      = $roleMap[$u['role_id']] ?? ($u['role'] === 'admin' ? '管理员' : '普通用户');
+            $u['n_articles']     = (int) Db::name('articles')->where('user_id', $u['id'])->count();
+            $u['n_comments']     = (int) Db::name('comments')->where('user_id', $u['id'])->count();
+            $u['n_topics']       = (int) Db::name('topics')->where('user_id', $u['id'])->count();
+            $u['n_replies']      = (int) Db::name('replies')->where('user_id', $u['id'])->count();
+            $u['avatar']         = $u['avatar'] ?: '/assets/img/avatar.svg';
+            $u['email_verified'] = (int) $u['email_verified'];
+            $u['status']         = (int) $u['status'];
+            $u['created_at']     = substr((string) $u['created_at'], 0, 10);
+        }
+        unset($u);
+
+        return json(['code' => 0, 'msg' => '', 'count' => $total, 'data' => $list]);
+    }
+
     /** 资料审核：用户提交的昵称 / 头像修改 */
     public function audits()
     {

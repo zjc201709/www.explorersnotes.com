@@ -96,15 +96,27 @@
   // 启动阶段以服务端渲染的 data-active 为准，只有它为空时才用当前标签地址兜底
   if (!initial && window.syrWantNav) applyByUrl(window.syrWantNav);
 
-  /* 侧栏收起 */
+  /* 侧栏收起（窄屏时改成抽屉开合） */
   var collapseBtn = document.getElementById('fa-collapse');
   if (collapseBtn) {
     collapseBtn.addEventListener('click', function () {
+      if (window.innerWidth <= 900) {
+        document.documentElement.classList.toggle('nav-open');
+        return;
+      }
       var on = document.documentElement.classList.toggle('shell-collapsed');
       try { localStorage.setItem('syr.admin.collapsed', on ? '1' : '0'); } catch (e) {}
       window.dispatchEvent(new Event('resize'));
     });
   }
+  // 窄屏抽屉：点遮罩或菜单项后收起
+  document.addEventListener('click', function (e) {
+    if (window.innerWidth > 900) return;
+    var html = document.documentElement;
+    if (!html.classList.contains('nav-open')) return;
+    if (e.target.closest('.syr-side') && !e.target.closest('a[href]')) return;
+    html.classList.remove('nav-open');
+  });
 
   /* 白天 / 夜间 */
   var themeBtn = document.getElementById('fa-theme');

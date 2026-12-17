@@ -111,6 +111,7 @@ Route::group('admin', function () {
     Route::post('comment/delete', 'Admin/commentDelete');
 
     Route::get('users', 'Admin/users');
+    Route::get('users/data', 'Admin/usersData');
     Route::post('user/save', 'Admin/userSave');
     Route::post('user/verify', 'Admin/userVerify');
 

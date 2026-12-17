@@ -4,356 +4,254 @@
 
 {block name="content"}
 <style>
-.usr-filter { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin-bottom: 14px; }
-.usr-filter .input, .usr-filter .select { height: 32px; font-size: 13px; }
-.usr-cell { display: flex; align-items: center; gap: 10px; }
-.usr-cell .avatar { width: 34px; height: 34px; border-radius: 50%; object-fit: cover; background: #f0f0f1; }
-.usr-name { font-size: 13.5px; font-weight: 600; color: #2271b1; text-decoration: none; }
-.usr-name:hover { color: #135e96; text-decoration: underline; }
-.usr-sub { font-size: 12px; color: #8c8f94; margin-top: 2px; }
-.usr-chip { display: inline-block; padding: 1px 8px; border-radius: 10px; font-size: 11.5px; line-height: 18px; white-space: nowrap; }
-.usr-chip.ok { background: #edfaef; color: #1a7f37; }
-.usr-chip.off { background: #fdecec; color: #b32d2e; }
-.usr-chip.role { background: #eef4fb; color: #2271b1; }
-.usr-chip.warn { background: #fdf3e7; color: #b25c00; }
-.usr-empty { padding: 34px 0; text-align: center; color: #8c8f94; font-size: 13px; }
+.syr-toolbar .layui-input { width: 210px; }
+.syr-toolbar .layui-form-select { width: 100%; }
+.syr-toolbar .layui-btn { height: 32px; line-height: 32px; padding: 0 14px; font-size: 13px; }
+.syr-toolbar .syr-count { margin-left: auto; font-size: 12.5px; color: #8a9199; }
+.usr-cell { display: flex; align-items: center; gap: 9px; min-width: 0; }
+.usr-cell img { width: 32px; height: 32px; border-radius: 50%; object-fit: cover; background: #f0f0f1; flex: 0 0 32px; }
+.usr-cell b { display: block; font-size: 13.5px; font-weight: 600; color: #24292f; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.usr-cell span { display: block; font-size: 12px; color: #8a9199; }
+.syr-chip { display: inline-block; padding: 0 8px; height: 20px; line-height: 20px; border-radius: 10px; font-size: 12px; white-space: nowrap; }
+.syr-chip.ok { background: #e8f8f2; color: #16a97a; }
+.syr-chip.off { background: #fdecec; color: #d93026; }
+.syr-chip.role { background: #eaf4fe; color: #1677ff; }
+.syr-chip.warn { background: #fff5e6; color: #d97706; margin-left: 6px; }
+.syr-num { font-variant-numeric: tabular-nums; color: #4e5969; }
+.syr-num.zero { color: #c9cdd4; }
 
-.u-edit { position: fixed; inset: 0; z-index: 900; display: flex; align-items: center; justify-content: center; padding: 20px; }
-.u-edit[hidden] { display: none; }
-.u-edit-mask { position: absolute; inset: 0; background: rgba(15,23,42,.45); }
-.u-edit-card { position: relative; width: 560px; max-width: 100%; max-height: 92vh; overflow-y: auto; background: #fff; border-radius: 10px; box-shadow: 0 24px 60px rgba(15,23,42,.26); }
-.u-edit-head { display: flex; align-items: center; gap: 10px; padding: 14px 20px; border-bottom: 1px solid #e8eaed; position: sticky; top: 0; background: #fff; border-radius: 10px 10px 0 0; }
-.u-edit-head img { width: 34px; height: 34px; border-radius: 50%; object-fit: cover; background: #f0f0f1; }
-.u-edit-head b { font-size: 14.5px; color: #1d2327; }
-.u-edit-head span { font-size: 12px; color: #8c8f94; }
-.u-edit-x { margin-left: auto; border: 0; background: none; font-size: 20px; line-height: 1; color: #8c8f94; cursor: pointer; }
-.u-edit-x:hover { color: #1d2327; }
-.u-edit-body { padding: 16px 20px 2px; display: grid; grid-template-columns: 1fr 1fr; gap: 12px 14px; }
-.u-edit-body > div.full { grid-column: 1 / -1; }
-.u-edit-body label { display: block; font-size: 12px; color: #646970; margin-bottom: 5px; }
-.u-edit-body .input, .u-edit-body .select { width: 100%; box-sizing: border-box; }
-.u-edit-body .hint { font-size: 11.5px; color: #a7aaad; margin-top: 4px; }
-.u-edit-foot { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 14px 20px; border-top: 1px solid #e8eaed; margin-top: 14px; }
-.usr-num { font-size: 13px; font-variant-numeric: tabular-nums; color: #3c434a; text-align: center; }
-.usr-num.is-zero { color: #c3c4c7; }
-.usr-mail-t { display: block; font-size: 13px; color: #2c3338; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.usr-mail .usr-chip { margin-top: 4px; }
-.wp-list td:has(> .usr-chip.role), .wp-list td > .usr-chip.role { white-space: nowrap; }
+/* 编辑弹层 */
+.u-form { padding: 20px 24px 4px; }
+.u-form .layui-form-label { width: 84px; padding: 9px 10px; }
+.u-form .layui-input-block { margin-left: 114px; }
+.u-form .layui-form-item { margin-bottom: 12px; }
+.u-form .u-hint { font-size: 12px; color: #8a9199; line-height: 1.6; padding: 0 0 6px 114px; margin-top: -4px; }
 </style>
 
-<div class="admin-head">
-    <div>
-        <h1>用户管理</h1>
-        <p>共 <b>{$total}</b> 位用户 · 可编辑昵称、角色与状态{if can('user.edit_account')}，以及用户名与邮箱{/if}</p>
+<div class="layui-form syr-toolbar">
+    <input type="text" class="layui-input" id="kw" placeholder="搜昵称 / 用户名 / 邮箱" value="{$kw}" autocomplete="off">
+    <div class="layui-inline" style="width:150px;">
+        <select id="role_id" lay-filter="role_id">
+            <option value="0">全部角色</option>
+            {foreach $roles as $role}
+            <option value="{$role.id}">{$role.name}</option>
+            {/foreach}
+        </select>
     </div>
-</div>
-
-<form class="usr-filter" action="/admin/users" method="get">
-    <input class="input" style="width:210px;" type="search" name="kw" value="{$kw}" placeholder="搜昵称 / 用户名 / 邮箱">
-    <select class="select" name="role_id" style="width:130px;">
-        <option value="0">全部角色</option>
-        {foreach $roles as $role}
-        <option value="{$role.id}" {if $roleId == $role.id}selected{/if}>{$role.name}</option>
-        {/foreach}
-    </select>
-    <select class="select" name="status" style="width:110px;">
-        <option value="">全部状态</option>
-        <option value="1" {if $status === 1}selected{/if}>正常</option>
-        <option value="0" {if $status === 0}selected{/if}>禁用</option>
-    </select>
-    <button class="btn btn-primary" type="submit">筛选</button>
-    {if $kw || $roleId || $status !== null}<a class="btn btn-ghost" href="/admin/users">重置</a>{/if}
-</form>
-
-<div class="wp-list">
-    <table>
-        <colgroup>
-            <col style="width:20%">
-            <col style="width:22%">
-            <col style="width:8%">
-            <col style="width:7%">
-            <col style="width:6%">
-            <col style="width:6%">
-            <col style="width:6%">
-            <col style="width:6%">
-            <col style="width:19%">
-        </colgroup>
-        <thead>
-        <tr>
-            <th>用户</th>
-            <th>邮箱</th>
-            <th>角色</th>
-            <th>状态</th>
-            <th title="博客文章数">博客</th>
-            <th title="文章评论数">评论</th>
-            <th title="论坛主题数">帖子</th>
-            <th title="论坛回帖数">回帖</th>
-            <th>注册时间 / 操作</th>
-        </tr>
-        </thead>
-        <tbody>
-        {volist name="list" id="u"}
-        <tr data-row="{$u.id}">
-            <td>
-                <div class="usr-cell">
-                    <img class="avatar" src="{$u.avatar|default='/assets/img/avatar.svg'}" alt="">
-                    <div>
-                        <a class="usr-name" href="{:author_url($u)}" target="_blank">{$u.nickname}</a>
-                        <div class="usr-sub">@{$u.username} · ID {$u.id}</div>
-                    </div>
-                </div>
-            </td>
-            <td class="usr-mail" title="{$u.email}">
-                <span class="usr-mail-t">{$u.email|default='—'}</span>
-                {if $u.email && !$u.email_verified}<span class="usr-chip warn">未激活</span>{/if}
-            </td>
-            <td><span class="usr-chip role usr-role">{$u.role_name}</span></td>
-            <td>
-                {if $u.status == 1}<span class="usr-chip ok usr-state">正常</span>{else}<span class="usr-chip off usr-state">禁用</span>{/if}
-            </td>
-            <td class="usr-num{if $u.n_articles == 0} is-zero{/if}">{$u.n_articles}</td>
-            <td class="usr-num{if $u.n_comments == 0} is-zero{/if}">{$u.n_comments}</td>
-            <td class="usr-num{if $u.n_topics == 0} is-zero{/if}">{$u.n_topics}</td>
-            <td class="usr-num{if $u.n_replies == 0} is-zero{/if}">{$u.n_replies}</td>
-            <td>
-                <div style="font-size:12.5px;color:#646970;">{$u.created_at|substr=0,10}</div>
-                <div class="row-actions">
-                    <a href="#" class="u-open"
-                        data-id="{$u.id}" data-avatar="{$u.avatar|default='/assets/img/avatar.svg'}"
-                        data-nickname="{$u.nickname}" data-username="{$u.username}"
-                        data-email="{$u.email}" data-role="{$u.role_id}" data-status="{$u.status}"
-                        data-verified="{$u.email_verified}">编辑</a>
-                    {if !$u.email_verified}
-                    <form action="/admin/user/verify" method="post" style="display:inline;margin:0;">
-                        {:csrf_field()}
-                        <input type="hidden" name="id" value="{$u.id}">
-                        <button type="submit" class="linklike">激活邮箱</button>
-                    </form>
-                    {/if}
-                </div>
-            </td>
-        </tr>
-        {/volist}
-        {empty name="list"}<tr><td colspan="6"><div class="usr-empty">没有匹配的用户</div></td></tr>{/empty}
-        </tbody>
-    </table>
-</div>
-
-{$pager|raw}
-
-<div class="u-edit" id="u-edit" hidden>
-    <div class="u-edit-mask" data-u-close></div>
-    <div class="u-edit-card">
-        <div class="u-edit-head">
-            <img src="/assets/img/avatar.svg" id="u-avatar" alt="">
-            <div>
-                <b id="u-head-name">编辑用户</b>
-                <span id="u-head-sub" style="display:block;"></span>
-            </div>
-            <button type="button" class="u-edit-x" data-u-close>×</button>
-        </div>
-        <form action="/admin/user/save" method="post" id="u-form">
-            {:csrf_field()}
-            <input type="hidden" name="id" id="u-id">
-            <div class="u-edit-body">
-                <div class="full">
-                    <label>昵称</label>
-                    <input class="input" type="text" name="nickname" id="u-nickname" maxlength="20">
-                    <div class="hint">前台显示的名字，不能与其他人的昵称或用户名重复。</div>
-                </div>
-
-                {if can('user.edit_account')}
-                <div>
-                    <label>用户名</label>
-                    <input class="input" type="text" name="username" id="u-username">
-                </div>
-                <div>
-                    <label>邮箱</label>
-                    <input class="input" type="email" name="email" id="u-email">
-                </div>
-                {else /}
-                <div>
-                    <label>用户名</label>
-                    <input class="input" type="text" id="u-username" readonly style="background:#f6f7f9;color:#8c8f94;cursor:not-allowed;">
-                </div>
-                <div>
-                    <label>邮箱</label>
-                    <input class="input" type="text" id="u-email" readonly style="background:#f6f7f9;color:#8c8f94;cursor:not-allowed;">
-                </div>
-                <div class="full hint" style="margin-top:-4px;">你没有「修改用户的用户名 / 邮箱」权限，这两项只读。</div>
-                {/if}
-
-                <div>
-                    <label>角色</label>
-                    <select class="select" name="role_id" id="u-role">
-                        {foreach $roles as $role}
-                        <option value="{$role.id}">{$role.name}</option>
-                        {/foreach}
-                    </select>
-                </div>
-                <div>
-                    <label>状态</label>
-                    <select class="select" name="status" id="u-status">
-                        <option value="1">正常</option>
-                        <option value="0">禁用</option>
-                    </select>
-                </div>
-                <div class="full">
-                    <label>重置密码</label>
-                    <input class="input" type="text" name="password" id="u-password" placeholder="留空则不修改，至少 6 位" autocomplete="new-password">
-                </div>
-            </div>
-            <div class="u-edit-foot">
-                <div class="u-msg" id="u-msg"></div>
-                <div style="margin-left:auto;display:flex;gap:10px;">
-                    <button type="button" class="btn btn-ghost" data-u-close>取消</button>
-                    <button type="submit" class="btn btn-primary" id="u-save">保存</button>
-                </div>
-            </div>
-        </form>
-        <form action="/admin/user/verify" method="post" id="u-verify" style="display:none;margin:0;padding:0 20px 14px;">
-            {:csrf_field()}
-            <input type="hidden" name="id" id="u-verify-id">
-            <button class="btn btn-ghost" type="submit" style="padding:6px 12px;font-size:12.5px;">手动激活该用户邮箱</button>
-        </form>
+    <div class="layui-inline" style="width:130px;">
+        <select id="status" lay-filter="status">
+            <option value="">全部状态</option>
+            <option value="1">正常</option>
+            <option value="0">禁用</option>
+        </select>
     </div>
+    <button type="button" class="layui-btn" id="btn-search"><i class="layui-icon layui-icon-search"></i> 搜索</button>
+    <button type="button" class="layui-btn layui-btn-primary" id="btn-reset">重置</button>
+    <span class="syr-count">共 <b id="user-total">{$total}</b> 位用户</span>
 </div>
+
+<table id="user-table" lay-filter="user-table"></table>
 {/block}
 
 {block name="script"}
-<style>
-.linklike { border: 0; background: none; padding: 0; color: #2271b1; font-size: 12.5px; cursor: pointer; font-family: inherit; }
-.linklike:hover { color: #135e96; text-decoration: underline; }
-</style>
-<script>
-(function () {
-  var box = document.getElementById('u-edit');
-  var verify = document.getElementById('u-verify');
-  var msg = document.getElementById('u-msg');
-  var saveBtn = document.getElementById('u-save');
-  function $(id) { return document.getElementById(id); }
-  function csrf() {
-    var m = document.querySelector('meta[name="csrf-token"]');
-    return m ? m.getAttribute('content') : '';
-  }
-  function say(text, bad) {
-    if (!msg) return;
-    msg.textContent = text || '';
-    msg.className = 'u-msg' + (bad ? ' is-bad' : ' is-ok');
-  }
-  function row(id) { return document.querySelector('tr[data-row="' + id + '"]'); }
-
-  document.addEventListener('click', function (e) {
-    var open = e.target.closest('.u-open');
-    if (open && open.tagName === 'A') {
-      e.preventDefault();
-      var d = open.dataset;
-      $('u-id').value = d.id;
-      $('u-nickname').value = d.nickname || '';
-      var un = $('u-username'), em = $('u-email');
-      if (un) un.value = d.username || '';
-      if (em) em.value = d.email || '';
-      $('u-role').value = d.role;
-      $('u-status').value = d.status;
-      $('u-password').value = '';
-      $('u-avatar').src = d.avatar || '/assets/img/avatar.svg';
-      $('u-head-name').textContent = d.nickname || '编辑用户';
-      $('u-head-sub').textContent = '@' + (d.username || '') + ' · ID ' + d.id;
-      say('');
-      if (d.verified === '1') {
-        verify.style.display = 'none';
-      } else {
-        verify.style.display = 'block';
-        $('u-verify-id').value = d.id;
-      }
-      box.hidden = false;
-      return;
-    }
-    if (e.target.closest('[data-u-close]')) { box.hidden = true; }
-  });
-  document.addEventListener('keydown', function (e) { if (e.key === 'Escape') box.hidden = true; });
-
-  // 保存：弹窗内 AJAX 提交，不跳转、不刷新页面
-  $('u-form').addEventListener('submit', function (e) {
-    e.preventDefault();
-    var id = $('u-id').value;
-    if (!id) return;
-    var fd = new FormData(this);
-    fd.append('_ajax', '1');
-    saveBtn.disabled = true;
-    say('保存中…');
-    fetch('/admin/user/save', {
-      method: 'POST', body: fd, credentials: 'same-origin',
-      headers: { 'X-CSRF-Token': csrf(), 'X-Requested-With': 'XMLHttpRequest' }
-    }).then(function (r) {
-      return r.text().then(function (t) {
-        var res = null;
-        try { res = JSON.parse(t); } catch (err) { res = null; }
-        if (!res) return { code: -1, msg: '服务器返回异常（HTTP ' + r.status + '）' };
-        if (res.code === 419) return { code: 419, msg: '页面已过期，请刷新后重试' };
-        return res;
-      });
-    }).then(function (res) {
-      saveBtn.disabled = false;
-      if (res.code !== 0) {
-        say(res.msg || '保存失败', true);
-        if (res.code === 419) setTimeout(function () { location.reload(); }, 1200);
-        return;
-      }
-      var d = res.data || {};
-      var tr = row(id);
-      if (tr) {
-        var name = tr.querySelector('.usr-name');
-        if (name && d.nickname) name.textContent = d.nickname;
-        var sub = tr.querySelector('.usr-sub');
-        if (sub) sub.textContent = '@' + (d.username || '') + ' · ID ' + d.id;
-        var mail = tr.querySelector('.usr-mail-t');
-        if (mail) mail.textContent = d.email || '—';
-        var mailTd = tr.querySelector('.usr-mail');
-        if (mailTd) mailTd.title = d.email || '';
-        var role = tr.querySelector('.usr-role');
-        if (role && d.role_name) role.textContent = d.role_name;
-        var st = tr.querySelector('.usr-state');
-        if (st) {
-          st.textContent = d.status === 1 ? '正常' : '禁用';
-          st.className = 'usr-chip usr-state ' + (d.status === 1 ? 'ok' : 'off');
-        }
-        var unv = tr.querySelector('.usr-chip.warn');
-        if (unv) unv.style.display = d.email_verified ? 'none' : '';
-        if (d.nickname) $('u-head-name').textContent = d.nickname;
-        if (d.username) $('u-head-sub').textContent = '@' + d.username + ' · ID ' + d.id;
-      }
-      say('已保存');
-      setTimeout(function () { box.hidden = true; say(''); }, 700);
-    }).catch(function () {
-      saveBtn.disabled = false;
-      say('网络错误，请重试', true);
-    });
-  });
-
-  // 激活邮箱：同样 AJAX，不跳页
-  verify.addEventListener('submit', function (e) {
-    e.preventDefault();
-    var fd = new FormData(this);
-    fd.append('_ajax', '1');
-    say('处理中…');
-    fetch('/admin/user/verify', {
-      method: 'POST', body: fd, credentials: 'same-origin',
-      headers: { 'X-CSRF-Token': csrf(), 'X-Requested-With': 'XMLHttpRequest' }
-    }).then(function (r) { return r.json(); }).then(function (res) {
-      if (res.code !== 0) { say(res.msg || '操作失败', true); return; }
-      var tr = row($('u-verify-id').value);
-      var unv = tr ? tr.querySelector('.usr-chip.warn') : null;
-      if (unv) unv.style.display = 'none';
-      verify.style.display = 'none';
-      say('邮箱已激活');
-    }).catch(function () { say('网络错误，请重试', true); });
-  });
-})();
+<script id="tpl-edit" type="text/html">
+    <form class="layui-form u-form" lay-filter="u-form">
+        <input type="hidden" name="id" id="u-id">
+        <div class="layui-form-item">
+            <label class="layui-form-label">昵称</label>
+            <div class="layui-input-block">
+                <input type="text" name="nickname" id="u-nickname" class="layui-input" maxlength="20" placeholder="前台显示的名字">
+            </div>
+        </div>
+        <div class="u-hint">不能与其他人的昵称或用户名重复。</div>
+        <div class="layui-form-item">
+            <label class="layui-form-label">用户名</label>
+            <div class="layui-input-block">
+                <input type="text" name="username" id="u-username" class="layui-input"{if !can('user.edit_account')} readonly{/if}>
+            </div>
+        </div>
+        <div class="layui-form-item">
+            <label class="layui-form-label">邮箱</label>
+            <div class="layui-input-block">
+                <input type="text" name="email" id="u-email" class="layui-input"{if !can('user.edit_account')} readonly{/if}>
+            </div>
+        </div>
+        {if !can('user.edit_account')}<div class="u-hint">你没有「修改用户名 / 邮箱」权限，这两项只读。</div>{/if}
+        <div class="layui-form-item">
+            <label class="layui-form-label">角色</label>
+            <div class="layui-input-block">
+                <select name="role_id" id="u-role">
+                    {foreach $roles as $role}
+                    <option value="{$role.id}">{$role.name}</option>
+                    {/foreach}
+                </select>
+            </div>
+        </div>
+        <div class="layui-form-item">
+            <label class="layui-form-label">状态</label>
+            <div class="layui-input-block">
+                <select name="status" id="u-status">
+                    <option value="1">正常</option>
+                    <option value="0">禁用</option>
+                </select>
+            </div>
+        </div>
+        <div class="layui-form-item">
+            <label class="layui-form-label">重置密码</label>
+            <div class="layui-input-block">
+                <input type="text" name="password" id="u-password" class="layui-input" placeholder="留空则不修改，至少 6 位" autocomplete="new-password">
+            </div>
+        </div>
+    </form>
 </script>
-<style>
-.u-msg { font-size: 12.5px; color: #646970; }
-.u-msg.is-ok { color: #1a7f37; }
-.u-msg.is-bad { color: #b32d2e; }
-</style>
+
+<script>
+syrOnReady(function (UI) {
+  var table = UI.table, layer = UI.layer, form = UI.form;
+  form.render();
+
+  function esc(s) { return layui.util.escape(String(s == null ? '' : s)); }
+
+  var where = { kw: '{$kw}', role_id: '', status: '' };
+
+  function numTpl(v) {
+    return '<span class="syr-num ' + (Number(v) === 0 ? 'zero' : '') + '">' + (v == null ? 0 : v) + '</span>';
+  }
+
+  table.render({
+    elem: '#user-table',
+    url: '/admin/users/data',
+    where: where,
+    page: true,
+    limit: 20,
+    limits: [20, 50, 100],
+    cellMinWidth: 80,
+    text: { none: '没有匹配的用户' },
+    cols: [[
+      {
+        field: 'nickname', title: '用户', minWidth: 210,
+        templet: function (d) {
+          return '<div class="usr-cell"><img src="' + esc(d.avatar) + '" alt=""><div style="min-width:0;">' +
+            '<b>' + esc(d.nickname) + '</b><span>@' + esc(d.username) + ' · ID ' + d.id + '</span></div></div>';
+        }
+      },
+      {
+        field: 'email', title: '邮箱', minWidth: 200,
+        templet: function (d) {
+          return '<span>' + esc(d.email || '—') + '</span>' +
+            (d.email && !d.email_verified ? '<span class="syr-chip warn">未激活</span>' : '');
+        }
+      },
+      {
+        field: 'role_name', title: '角色', width: 110,
+        templet: function (d) { return '<span class="syr-chip role">' + esc(d.role_name) + '</span>'; }
+      },
+      {
+        field: 'status', title: '状态', width: 90,
+        templet: function (d) {
+          return d.status === 1 ? '<span class="syr-chip ok">正常</span>' : '<span class="syr-chip off">禁用</span>';
+        }
+      },
+      { field: 'n_articles', title: '博客', width: 80, align: 'center', templet: function (d) { return numTpl(d.n_articles); } },
+      { field: 'n_comments', title: '评论', width: 80, align: 'center', templet: function (d) { return numTpl(d.n_comments); } },
+      { field: 'n_topics', title: '帖子', width: 80, align: 'center', templet: function (d) { return numTpl(d.n_topics); } },
+      { field: 'n_replies', title: '回帖', width: 80, align: 'center', templet: function (d) { return numTpl(d.n_replies); } },
+      { field: 'created_at', title: '注册时间', width: 115 },
+      {
+        title: '操作', width: 168, fixed: 'right', align: 'center',
+        templet: function (d) {
+          var html = '<a class="layui-btn layui-btn-xs" lay-event="edit">编辑</a>';
+          if (d.email && !d.email_verified) {
+            html += '<a class="layui-btn layui-btn-xs layui-btn-primary" lay-event="verify">激活邮箱</a>';
+          }
+          return html;
+        }
+      }
+    ]],
+    done: function (res) {
+      var el = document.getElementById('user-total');
+      if (el) el.textContent = res.count || 0;
+    }
+  });
+
+  function reload() {
+    table.reload('user-table', { where: where, page: { curr: 1 } });
+  }
+
+  document.getElementById('btn-search').addEventListener('click', function () {
+    where = {
+      kw: document.getElementById('kw').value.trim(),
+      role_id: document.getElementById('role_id').value,
+      status: document.getElementById('status').value
+    };
+    reload();
+  });
+  document.getElementById('kw').addEventListener('keydown', function (e) {
+    if (e.key === 'Enter') { e.preventDefault(); document.getElementById('btn-search').click(); }
+  });
+  document.getElementById('btn-reset').addEventListener('click', function () {
+    document.getElementById('kw').value = '';
+    document.getElementById('role_id').value = '0';
+    document.getElementById('status').value = '';
+    form.render('select');
+    where = { kw: '', role_id: '', status: '' };
+    reload();
+  });
+
+  /* ---------- 编辑弹层（layer + 表单，不跳页） ---------- */
+  function openEdit(d) {
+    var index = layer.open({
+      type: 1,
+      title: '编辑用户 · ' + (d.nickname || ''),
+      content: document.getElementById('tpl-edit').innerHTML,
+      area: ['600px', 'auto'],
+      btn: ['保存', '取消'],
+      btnAlign: 'r',
+      success: function (layero) {
+        layero.find('#u-id').val(d.id);
+        layero.find('#u-nickname').val(d.nickname || '');
+        layero.find('#u-username').val(d.username || '');
+        layero.find('#u-email').val(d.email || '');
+        layero.find('#u-password').val('');
+        form.render('select', 'u-form');
+        layero.find('#u-role').val(String(d.role_id));
+        layero.find('#u-status').val(String(d.status));
+        form.render('select', 'u-form');
+        layero.find('form').on('submit', function (e) { e.preventDefault(); });
+      },
+      yes: function (i, layero) {
+        var data = {
+          id: layero.find('#u-id').val(),
+          nickname: layero.find('#u-nickname').val().trim(),
+          username: layero.find('#u-username').val().trim(),
+          email: layero.find('#u-email').val().trim(),
+          role_id: layero.find('#u-role').val(),
+          status: layero.find('#u-status').val(),
+          password: layero.find('#u-password').val()
+        };
+        UI.post('/admin/user/save', data, function (res) {
+          layer.close(i);
+          UI.ok(res.msg || '已保存');
+          table.reload('user-table', { where: where });
+        }, function (res) {
+          UI.err(res.msg || '保存失败');
+        });
+      }
+    });
+  }
+
+  table.on('tool(user-table)', function (obj) {
+    var d = obj.data;
+    if (obj.event === 'edit') { openEdit(d); return; }
+    if (obj.event === 'verify') {
+      UI.confirm('确定手动激活「' + (d.nickname || d.username) + '」的邮箱吗？', function () {
+        UI.post('/admin/user/verify', { id: d.id }, function (res) {
+          UI.ok(res.msg || '已激活');
+          table.reload('user-table', { where: where });
+        });
+      });
+    }
+  });
+});
+</script>
 {/block}
