@@ -37,7 +37,19 @@
             </div>
         </div>
 
-        {if $article.cover}
+        {php}
+        // 特色图和正文里的图是同一张时不再重复展示，只在正文没有这张图时才显示封面
+        $__cover = trim((string) ($article['cover'] ?? ''));
+        $__showCover = $__cover !== '';
+        if ($__showCover) {
+            $__path = parse_url($__cover, PHP_URL_PATH);
+            $__base = $__path ? basename($__path) : '';
+            if ($__base !== '' && strpos((string) ($article['content'] ?? ''), $__base) !== false) {
+                $__showCover = false;
+            }
+        }
+        {/php}
+        {if $__showCover}
         <div class="article-cover"><img src="{$article.cover}" alt="{$article.title}"></div>
         {/if}
 
