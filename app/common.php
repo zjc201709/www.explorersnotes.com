@@ -1210,6 +1210,46 @@ if (!function_exists('human_seconds')) {
     }
 }
 
+if (!function_exists('seo_desc')) {
+    /**
+     * 生成 80~155 字的 meta description：基准句开头，用标题/摘要补足长度
+     */
+    function seo_desc(string $base, $parts = [], int $min = 90, int $max = 155): string
+    {
+        $base = trim(preg_replace('/\s+/u', ' ', (string) $base));
+        $out  = $base;
+
+        $push = static function (string $t) use (&$out): void {
+            $t = trim(preg_replace('/\s+/u', ' ', $t));
+            if ($t === '' || mb_strpos($out, $t) !== false) {
+                return;
+            }
+            $out = rtrim($out, '，,。 ') . '，' . $t;
+        };
+
+        if (is_string($parts)) {
+            $parts = [$parts];
+        }
+        foreach ((array) $parts as $p) {
+            if (mb_strlen($out) >= $min) {
+                break;
+            }
+            if (is_array($p)) {
+                $p = (string) ($p['title'] ?? $p['name'] ?? '');
+            }
+            if ((string) $p === '') {
+                continue;
+            }
+            $push((string) $p);
+        }
+
+        if (mb_strlen($out) > $max) {
+            $out = mb_substr($out, 0, $max - 1) . '…';
+        }
+        return $out;
+    }
+}
+
 if (!function_exists('human_minutes')) {
     /**
      * 分钟数 → 自然时长文本，避免出现「3000 分钟」这种长数字

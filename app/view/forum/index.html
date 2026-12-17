@@ -2,6 +2,8 @@
 
 {block name="title"}{$pageTitle} · {$site.forum}{/block}
 
+{block name="desc"}{$seoDesc|default=$site.slogan}{/block}
+
 {block name="content"}
 {if $noticeModal.on && ($noticeModal.title || $noticeModal.body)}
 <section class="forum-hero notice-bar" id="notice-bar" data-freq="{$noticeModal.freq}" hidden>

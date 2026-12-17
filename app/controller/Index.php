@@ -47,8 +47,19 @@ class Index extends BaseController
             ]);
         }
 
+        $catNames = (array) Db::name('categories')->order('sort asc,id asc')->limit(5)->column('name');
+        $seoDesc = seo_desc(
+            setting('site_name', '探索者笔记') . '（explorersnotes.com）'
+            . (setting('site_slogan', '') !== '' ? '，' . setting('site_slogan', '') : '')
+            . '。'
+            . ($catNames ? '栏目涵盖' . implode('、', $catNames) . '，' : '')
+            . '提供手艺人作品、实操教程与问答讨论',
+            ['网站内容持续更新，欢迎参与讨论与投稿']
+        );
+
         return view('index/index', [
             'list'           => $list,
+            'seoDesc'        => $seoDesc,
             'total'          => $total,
             'page'           => $page,
             'per'            => $per,
@@ -93,8 +104,19 @@ class Index extends BaseController
             ]);
         }
 
+        $catDesc = trim((string) ($category['description'] ?? ''));
+        $seoDesc = seo_desc(
+            '「' . $category['name'] . '」分类'
+            . ($catDesc !== '' ? '：' . rtrim($catDesc, '。，, ') : '')
+            . '。共 ' . $total . ' 篇，来自 ' . setting('site_name', '探索者笔记'),
+            ['这里汇总同主题的实操记录、经验分享与读者讨论，可按发布时间浏览最新内容',
+                '想加入讨论可在站内注册账号，或在论坛对应板块发帖交流'],
+            90
+        );
+
         return view('index/index', [
             'list'           => $list,
+            'seoDesc'        => $seoDesc,
             'total'          => $total,
             'page'           => $page,
             'per'            => $per,

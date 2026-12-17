@@ -155,7 +155,16 @@ class Forum extends BaseController
             ]);
         }
 
+        $pageTitle = $kw !== '' ? '搜索：' . $kw : ($following ? '我的关注' : ($activeTag ? '#' . $activeTag['name'] : ($boardRow ? $boardRow['name'] : '全部主题')));
+        $seoDesc = seo_desc(
+            setting('site_name', '探索者笔记') . '论坛，' . $pageTitle . '（共 ' . $total . ' 个主题）',
+            ['这里是站内公开讨论区，可以提问、分享经验、查看他人回复；发帖支持富文本与图片上传',
+                '帖子按最新回复排序，也可切换到最新发布浏览'],
+            95
+        );
+
         return view('forum/index', [
+            'seoDesc'       => $seoDesc,
             'topics'        => $topics,
             'pinned'        => $pinned,
             'boards'        => $this->boardsWithCount(),
@@ -182,7 +191,7 @@ class Forum extends BaseController
                 : ($activeTag
                     ? '/bbs/tag/' . $activeTag['slug']
                     : ('/bbs' . ($boardRow ? '/t/' . $boardRow['slug'] : ''))),
-            'pageTitle'     => $kw !== '' ? '搜索：' . $kw : ($following ? '我的关注' : ($activeTag ? '#' . $activeTag['name'] : ($boardRow ? $boardRow['name'] : '全部主题'))),
+            'pageTitle'     => $pageTitle,
         ]);
     }
 

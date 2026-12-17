@@ -2,7 +2,10 @@
 
 {block name="title"}{if $category}{$category.name} · {/if}{$site.name} · {$site.slogan}{/block}
 
+{block name="desc"}{$seoDesc|default=$site.slogan}{/block}
+
 {block name="content"}
+<h1 class="sr-only" style="position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap;border:0;">{if $category}{$category.name} · {/if}{$site.name}{if $site.slogan} · {$site.slogan}{/if}</h1>
 <div class="wrap layout">
     <div class="main-col">
         <div class="post-list" id="post-list">
