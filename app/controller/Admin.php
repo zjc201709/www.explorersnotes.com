@@ -1392,6 +1392,9 @@ class Admin extends BaseController
             'ttlDefault' => (int) setting('mail_reset_ttl', '30'),
             'blockSuffix' => mail_block_suffixes(),
             'blockSuffixText' => implode('、', mail_block_suffixes()),
+            'autoUrl'    => rtrim((string) site_base(), '/') . '/mailtask/auto?key=' . \app\controller\MailTick::autoKey(
+                strtolower((string) (parse_url((string) site_base(), PHP_URL_HOST) ?: ''))
+            ),
             'menu'      => 'mail_send',
         ]);
     }
@@ -1976,6 +1979,270 @@ class Admin extends BaseController
             return json(['code' => 1, 'msg' => '清理失败：' . $e->getMessage()]);
         }
         return json(['code' => 0, 'msg' => '已清理']);
+    }
+
+    /** 新建发送任务（发起后即为后台任务，前端不必守着） */
+    public function mailTaskCreate()
+    {
+        if (!mail_enabled()) {
+            return json(['code' => 1, 'msg' => '邮件功能未开启，或 SMTP 配置不完整']);
+        }
+        $tpl = mail_template((int) $this->request->post('template_id', 0));
+        if (!$tpl) {
+            return json(['code' => 1, 'msg' => '请先选择邮件模板']);
+        }
+        $scene = (string) ($tpl['scene'] ?? 'notice');
+        if (!isset(mail_scenes()[$scene])) {
+            $scene = 'notice';
+        }
+
+        $recType = (string) $this->request->post('rec_type', 'article');
+        $recId   = (int) $this->request->post('rec_id', 0);
+        if ($recId > 0 && !mail_pick_content($recType, $recId)) {
+            return json(['code' => 1, 'msg' => '推荐内容不存在，请重新选择']);
+        }
+        if ($scene === 'recommend' && $recId <= 0) {
+            return json(['code' => 1, 'msg' => '内容推荐类模板必须选择推荐内容']);
+        }
+
+        $roleId   = (int) $this->request->post('role_id', 0);
+        $verified = (string) $this->request->post('verified', 'all');
+        $ttl      = max(5, min(10080, (int) $this->request->post('ttl', (int) ($tpl['ttl'] ?? 30))));
+        $interval = (int) round(((float) $this->request->post('interval', 1.2)) * 1000);
+        $interval = max(300, min(60000, $interval));
+
+        $onlyFailed = (int) $this->request->post('only_failed', 0);
+        if ($onlyFailed) {
+            mail_log_ensure();
+            $emails = [];
+            try {
+                $rows = Db::query(
+                    "SELECT l.`email` FROM `mail_logs` l
+                     JOIN (SELECT `email`, MAX(`id`) AS mid FROM `mail_logs` WHERE `created_at` >= ? GROUP BY `email`) x ON x.mid = l.`id`
+                     WHERE l.`status` = 0 ORDER BY l.`id` ASC LIMIT 5000",
+                    [date('Y-m-d H:i:s', time() - 86400 * 30)]
+                );
+                $byEmail = [];
+                foreach (Db::name('users')->field('id,email')->select()->toArray() as $u) {
+                    $byEmail[strtolower((string) $u['email'])] = (int) $u['id'];
+                }
+                foreach ($rows as $r) {
+                    $e = (string) $r['email'];
+                    if ($e === '' || mail_blocked($e)) {
+                        continue;
+                    }
+                    $emails[] = ['user_id' => $byEmail[strtolower($e)] ?? 0, 'email' => $e];
+                }
+            } catch (\Throwable $ex) {
+            }
+            $opt = ['emails' => $emails];
+        } else {
+            $opt = ['role_id' => $roleId, 'verified' => $verified];
+        }
+
+        $opt += [
+            'name'        => trim((string) $this->request->post('name', '')) ?: ('群发 ' . date('m-d H:i')),
+            'template_id' => (int) $tpl['id'],
+            'scene'       => $scene,
+            'rec_type'    => $recType,
+            'rec_id'      => $recId,
+            'role_id'     => $roleId,
+            'verified'    => $verified,
+            'ttl'         => $ttl,
+            'interval_ms' => $interval,
+        ];
+        [$ok, $ret] = \app\service\MailTask::create($opt);
+        if (!$ok) {
+            return json(['code' => 1, 'msg' => (string) $ret]);
+        }
+        return json(['code' => 0, 'id' => (int) $ret, 'msg' => '任务已创建']);
+    }
+
+    /** 任务列表（页面手动刷新时拉） */
+    public function mailTasks()
+    {
+        return json(['code' => 0, 'data' => \app\service\MailTask::list(20)]);
+    }
+
+    /**
+     * 任务执行入口（登录态点「开始/继续」时调用）：
+     * 先把响应返回给浏览器并断开，再在后台跑完这一轮，然后带 secret 链式触发下一轮。
+     */
+    public function mailTaskTick()
+    {
+        $id   = (int) $this->request->param('id', 0);
+        $task = $id > 0 ? Db::name('mail_tasks')->where('id', $id)->find() : null;
+        if (!$task) {
+            return json(['code' => 1, 'msg' => '任务不存在']);
+        }
+
+        ignore_user_abort(true);
+        @set_time_limit(300);
+        if (function_exists('fastcgi_finish_request')) {
+            $out = json_encode(['code' => 0, 'id' => $id, 'msg' => '已在后台执行']);
+            header('Content-Type: application/json; charset=utf-8');
+            header('Content-Length: ' . strlen($out));
+            echo $out;
+            fastcgi_finish_request();
+        }
+        \app\service\MailTask::run($id, 50);
+        $fresh = Db::name('mail_tasks')->where('id', $id)->find();
+        if ($fresh && (int) $fresh['status'] === 0) {
+            $this->selfTick($id, (string) $fresh['secret']);
+        }
+        if (function_exists('fastcgi_finish_request')) {
+            exit;
+        }
+        return json(['code' => 0, 'id' => $id]);
+    }
+
+    /** 自触发下一轮（非阻塞，走免登录的 secret 端点） */
+    private function selfTick(int $id, string $secret): void
+    {
+        $url  = rtrim(site_base(), '/') . '/mailtask/tick';
+        $body = http_build_query(['id' => $id, 'key' => $secret]);
+        try {
+            if (function_exists('curl_init')) {
+                $ch = curl_init($url);
+                curl_setopt_array($ch, [
+                    CURLOPT_POST              => true,
+                    CURLOPT_POSTFIELDS        => $body,
+                    CURLOPT_RETURNTRANSFER    => true,
+                    CURLOPT_TIMEOUT_MS        => 800,
+                    CURLOPT_CONNECTTIMEOUT_MS => 800,
+                    CURLOPT_SSL_VERIFYPEER    => false,
+                    CURLOPT_SSL_VERIFYHOST    => false,
+                ]);
+                @curl_exec($ch);
+                @curl_close($ch);
+            }
+        } catch (\Throwable $e) {
+        }
+    }
+
+    /** 暂停 / 继续 / 终止任务 */
+    public function mailTaskAction()
+    {
+        $id  = (int) $this->request->post('id', 0);
+        $act = (string) $this->request->post('act', '');
+        $map = ['pause' => 2, 'resume' => 1, 'stop' => 4];
+        if (!isset($map[$act])) {
+            return json(['code' => 1, 'msg' => '参数错误']);
+        }
+        if (!\app\service\MailTask::setStatus($id, $map[$act])) {
+            return json(['code' => 1, 'msg' => '任务不存在']);
+        }
+        if ($act === 'resume') {
+            // 继续时立刻在后台跑起来
+            $task = Db::name('mail_tasks')->where('id', $id)->find();
+            if ($task) {
+                $this->selfTick($id, (string) $task['secret']);
+            }
+        }
+        return json(['code' => 0, 'msg' => '已' . ['pause' => '暂停', 'resume' => '继续', 'stop' => '终止'][$act]]);
+    }
+
+    /** 任务报告页：每封结果、筛选、多选重发、一键补发 */
+    public function mailTaskView($id = 0)
+    {
+        $id = (int) $id;
+        $task = \app\service\MailTask::find($id);
+        if (!$task) {
+            abort(404, '任务不存在');
+        }
+        $status = (string) $this->request->param('status', 'all');
+        if (!in_array($status, ['all', 'ok', 'fail', 'skip', 'pending'], true)) {
+            $status = 'all';
+        }
+        $page = max(1, (int) $this->request->param('page', 1));
+        $res  = \app\service\MailTask::items($id, $status, $page, 50);
+        $cnt  = \app\service\MailTask::counts($id);
+        $cnt['bad'] = $cnt['fail'] + $cnt['skip'];
+        $tpl  = mail_template((int) $task['template_id']);
+
+        return view('admin/mail_task', [
+            'task'   => $task,
+            'tpl'    => $tpl,
+            'rows'   => $res['rows'],
+            'total'  => $res['total'],
+            'page'   => $page,
+            'last'   => $res['last'],
+            'status' => $status,
+            'cnt'    => $cnt,
+            'menu'   => 'mail_send',
+        ]);
+    }
+
+    /** 一键补发：失败 / 未发送 / 两者 */
+    public function mailTaskRetry()
+    {
+        $id    = (int) $this->request->post('id', 0);
+        $which = (string) $this->request->post('which', 'fail');
+        if (!in_array($which, ['fail', 'skip', 'both'], true)) {
+            $which = 'fail';
+        }
+        $emails = \app\service\MailTask::emailsByStatus($id, $which);
+        if (!$emails) {
+            return json(['code' => 1, 'msg' => '没有需要补发的收件人']);
+        }
+        $label = ['fail' => '补发失败', 'skip' => '补发未发送', 'both' => '补发未成功'][$which] ?? '补发';
+        [$ok, $ret] = \app\service\MailTask::cloneTo($id, $emails, $label);
+        if (!$ok) {
+            return json(['code' => 1, 'msg' => (string) $ret]);
+        }
+        $task = Db::name('mail_tasks')->where('id', (int) $ret)->find();
+        if ($task) {
+            $this->selfTick((int) $ret, (string) $task['secret']);
+        }
+        return json(['code' => 0, 'id' => (int) $ret, 'count' => count($emails), 'msg' => '已创建补发任务']);
+    }
+
+    /** 选中若干条（或多封）重发 */
+    public function mailTaskResend()
+    {
+        $ids = $this->request->post('ids/a', []);
+        $src = (int) $this->request->post('src', 0);
+        $emails = \app\service\MailTask::emailsByIds(is_array($ids) ? $ids : []);
+        if (!$emails) {
+            return json(['code' => 1, 'msg' => '没有可重发的收件人']);
+        }
+        if ($src > 0) {
+            [$ok, $ret] = \app\service\MailTask::cloneTo($src, $emails, '选中重发');
+        } else {
+            [$ok, $ret] = \app\service\MailTask::create(['name' => '选中重发 ' . date('m-d H:i'), 'emails' => $emails]);
+        }
+        if (!$ok) {
+            return json(['code' => 1, 'msg' => (string) $ret]);
+        }
+        $task = Db::name('mail_tasks')->where('id', (int) $ret)->find();
+        if ($task) {
+            $this->selfTick((int) $ret, (string) $task['secret']);
+        }
+        return json(['code' => 0, 'id' => (int) $ret, 'count' => count($emails), 'msg' => '已创建重发任务']);
+    }
+
+    /** 任务明细导出 CSV */
+    public function mailTaskExport($id = 0)
+    {
+        $id   = (int) $id;
+        $task = Db::name('mail_tasks')->where('id', $id)->find();
+        if (!$task) {
+            abort(404, '任务不存在');
+        }
+        $rows = Db::name('mail_task_items')->where('task_id', $id)->order('id asc')->limit(20000)->select()->toArray();
+        $labels = [0 => '待发送', 1 => '成功', 2 => '失败', 3 => '未发送'];
+        $out = "\xEF\xBB\xBF" . "邮箱,状态,失败原因,发送时间\n";
+        foreach ($rows as $r) {
+            $out .= '"' . str_replace('"', '""', (string) $r['email']) . '",'
+                . ($labels[(int) $r['status']] ?? '未知') . ','
+                . '"' . str_replace('"', '""', (string) $r['error']) . '",'
+                . '"' . (string) $r['sent_at'] . '"' . "\n";
+        }
+        $name = 'mail-task-' . $id . '-' . date('Ymd-His') . '.csv';
+        return response($out, 200, [
+            'Content-Type'        => 'text/csv; charset=utf-8',
+            'Content-Disposition' => 'attachment; filename="' . $name . '"',
+        ]);
     }
 
     /** 保存一组 settings（写入或更新） */

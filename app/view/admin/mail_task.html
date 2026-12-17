@@ -1,0 +1,192 @@
+{extend name="admin/layout" /}
+
+{block name="title"}发送报告 · 任务 #{$task.id}{/block}
+
+{block name="content"}
+<div class="admin-head">
+    <h1>发送报告 · 任务 #{$task.id}</h1>
+    <p>{$task.name} · 创建于 {$task.created_at}</p>
+</div>
+
+<div hidden>{:csrf_field()}</div>
+
+<div class="panel">
+    <div class="panel-head">概况</div>
+    <div class="panel-body">
+        <div style="display:flex;gap:26px;flex-wrap:wrap;align-items:center;">
+            <div>状态 <b style="color:{if $task.status == 3}#00a32a{elseif $task.status == 2}#d63638{else /}#2271b1{/if};">{$task.status_text}</b></div>
+            <div>进度 <b>{$task.done} / {$task.total}</b>（{$task.pct}%）</div>
+            <div>成功 <b style="color:#00a32a;">{$cnt.ok}</b></div>
+            <div>失败 <b style="color:#d63638;">{$cnt.fail}</b></div>
+            <div>未发送 <b style="color:#b26a00;">{$cnt.skip}</b></div>
+            <div>间隔 <b>{$task.interval_text}</b></div>
+            {if $task.note}<div class="tip">{$task.note}</div>{/if}
+        </div>
+        <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:14px;">
+            {if $task.status == 1 || $task.status == 0}
+            <button class="btn btn-ghost" type="button" data-act="pause">暂停</button>
+            {/if}
+            {if $task.status == 2}
+            <button class="btn btn-primary" type="button" data-act="resume">继续发送</button>
+            {/if}
+            {if $task.status != 3 && $task.status != 4}
+            <button class="btn btn-ghost" type="button" data-act="stop">终止任务</button>
+            {/if}
+            {if $cnt.fail > 0}
+            <button class="btn btn-primary" type="button" data-retry="fail">补发失败的 {$cnt.fail} 封</button>
+            {/if}
+            {if $cnt.skip > 0}
+            <button class="btn btn-primary" type="button" data-retry="skip">补发未发送的 {$cnt.skip} 封</button>
+            {/if}
+            {if $cnt.fail > 0 && $cnt.skip > 0}
+            <button class="btn btn-ghost" type="button" data-retry="both">补发全部未成功的 {$cnt.bad} 封</button>
+            {/if}
+            <a class="btn btn-ghost" href="/admin/mail/task/{$task.id}/export">导出 CSV</a>
+            <a class="btn btn-ghost" href="/admin/mail/send">返回发送页</a>
+        </div>
+        <p class="tip" id="task-state" style="margin:10px 0 0;"></p>
+    </div>
+</div>
+
+<div class="panel" style="margin-top:16px;">
+    <div class="panel-head" style="display:flex;justify-content:space-between;align-items:center;">
+        <span>明细（共 {$total} 条）</span>
+        <span style="display:flex;gap:8px;">
+            <button class="btn btn-ghost" type="button" id="tk-resend" style="font-size:12.5px;padding:3px 12px;">重发选中</button>
+            <button class="btn btn-ghost" type="button" id="tk-refresh" style="font-size:12.5px;padding:3px 12px;">刷新</button>
+        </span>
+    </div>
+    <div class="panel-body">
+        <div style="display:flex;gap:10px;flex-wrap:wrap;margin-bottom:12px;">
+            <a class="btn {if $status == 'all'}btn-primary{else /}btn-ghost{/if}" href="/admin/mail/task/{$task.id}?status=all">全部 {$cnt.total}</a>
+            <a class="btn {if $status == 'ok'}btn-primary{else /}btn-ghost{/if}" href="/admin/mail/task/{$task.id}?status=ok">成功 {$cnt.ok}</a>
+            <a class="btn {if $status == 'fail'}btn-primary{else /}btn-ghost{/if}" href="/admin/mail/task/{$task.id}?status=fail">失败 {$cnt.fail}</a>
+            <a class="btn {if $status == 'skip'}btn-primary{else /}btn-ghost{/if}" href="/admin/mail/task/{$task.id}?status=skip">未发送 {$cnt.skip}</a>
+        </div>
+
+        <table class="table">
+            <thead>
+                <tr>
+                    <th style="width:36px;"><input type="checkbox" id="tk-all" style="margin:0;"></th>
+                    <th>邮箱</th>
+                    <th>状态</th>
+                    <th>原因</th>
+                    <th>时间</th>
+                </tr>
+            </thead>
+            <tbody id="tb-items">
+            {if $rows}
+            {foreach $rows as $r}
+            <tr>
+                <td><input type="checkbox" class="tk-ck" value="{$r.id}" data-email="{$r.email}" style="margin:0;"></td>
+                <td>{$r.email}</td>
+                <td>
+                    {if $r.status == 1}<span style="color:#00a32a;">成功</span>
+                    {elseif $r.status == 2}<span style="color:#d63638;">失败</span>
+                    {elseif $r.status == 3}<span style="color:#b26a00;">未发送</span>
+                    {else /}<span class="tip">待发送</span>{/if}
+                </td>
+                <td class="tip" style="font-size:12.5px;">{$r.error|default='—'}</td>
+                <td class="tip nowrap" style="font-size:12.5px;">{$r.sent_at|default='—'}</td>
+            </tr>
+            {/foreach}
+            {else /}
+            <tr><td colspan="5" class="tip">没有记录</td></tr>
+            {/if}
+            </tbody>
+        </table>
+
+        {if $last > 1}
+        <div style="display:flex;gap:8px;align-items:center;margin-top:14px;">
+            {if $page > 1}
+            <a class="btn btn-ghost" href="/admin/mail/task/{$task.id}?status={$status}&page={:max(1, $page-1)}">上一页</a>
+            {/if}
+            <span class="tip">第 {$page} / {$last} 页</span>
+            {if $page < $last}
+            <a class="btn btn-ghost" href="/admin/mail/task/{$task.id}?status={$status}&page={:min($last, $page+1)}">下一页</a>
+            {/if}
+        </div>
+        {/if}
+    </div>
+</div>
+{/block}
+
+{block name="script"}
+<script>
+(function () {
+    var taskId = {$task.id};
+    var stateEl = document.getElementById('task-state');
+    var token = (document.querySelector('input[name="_token"]') || {}).value || '';
+
+    function post(url, data) {
+        var fd = new FormData();
+        if (token) fd.append('_token', token);
+        Object.keys(data).forEach(function (k) {
+            if (Array.isArray(data[k])) {
+                data[k].forEach(function (v) { fd.append(k + '[]', v); });
+            } else {
+                fd.append(k, data[k]);
+            }
+        });
+        return fetch(url, { method: 'POST', body: fd, credentials: 'same-origin' }).then(function (r) { return r.json(); });
+    }
+    function say(msg, bad) {
+        if (!stateEl) return;
+        stateEl.style.color = bad ? '#d63638' : '#00a32a';
+        stateEl.textContent = msg;
+        if (!bad) { setTimeout(function () { location.reload(); }, 1200); }
+    }
+
+    document.querySelectorAll('[data-act]').forEach(function (btn) {
+        btn.addEventListener('click', function () {
+            var act = btn.getAttribute('data-act');
+            if (act === 'stop' && !confirm('终止后剩余收件人会标为「未发送」，可以在报告里补发。确认终止？')) return;
+            post('/admin/mail/task/action', { id: taskId, act: act }).then(function (res) {
+                say(res.msg || '已操作', res.code !== 0);
+            });
+        });
+    });
+
+    document.querySelectorAll('[data-retry]').forEach(function (btn) {
+        btn.addEventListener('click', function () {
+            var which = btn.getAttribute('data-retry');
+            if (!confirm('会把对应收件人创建成一个新的发送任务，确认？')) return;
+            post('/admin/mail/task/retry', { id: taskId, which: which }).then(function (res) {
+                if (res.code === 0) {
+                    say('已创建补发任务 #' + res.id + '（' + res.count + ' 封），后台开始发送');
+                } else {
+                    say(res.msg || '补发失败', true);
+                }
+            });
+        });
+    });
+
+    var all = document.getElementById('tk-all');
+    if (all) {
+        all.addEventListener('change', function () {
+            document.querySelectorAll('.tk-ck').forEach(function (c) { c.checked = all.checked; });
+        });
+    }
+
+    var resendBtn = document.getElementById('tk-resend');
+    if (resendBtn) {
+        resendBtn.addEventListener('click', function () {
+            var ids = [];
+            document.querySelectorAll('.tk-ck:checked').forEach(function (c) { ids.push(c.value); });
+            if (!ids.length) { alert('先勾选要重发的收件人（可跨页分别勾选后一起提交）'); return; }
+            if (!confirm('重发选中的 ' + ids.length + ' 封？')) return;
+            post('/admin/mail/task/resend', { ids: ids, src: taskId }).then(function (res) {
+                if (res.code === 0) {
+                    say('已创建重发任务 #' + res.id + '（' + res.count + ' 封），后台开始发送');
+                } else {
+                    say(res.msg || '重发失败', true);
+                }
+            });
+        });
+    }
+
+    var refreshBtn = document.getElementById('tk-refresh');
+    if (refreshBtn) refreshBtn.addEventListener('click', function () { location.reload(); });
+})();
+</script>
+{/block}

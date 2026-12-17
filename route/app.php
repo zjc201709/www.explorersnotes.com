@@ -72,6 +72,11 @@ Route::post('upload/image', 'Upload/image');
 // ------------------ 举报 ------------------
 Route::post('report', 'Report/submit');
 
+// 邮件任务内部执行端点（secret 校验，免登录，供链式自触发）
+Route::post('mailtask/tick', 'MailTick/tick');
+    Route::get('mailtask/auto', 'MailTick/auto');
+    Route::post('mailtask/auto', 'MailTick/auto');
+
 // ------------------ 后台 ------------------
 Route::group('admin', function () {
     Route::get('/', 'Admin/index');
@@ -129,6 +134,14 @@ Route::post('mail/test', 'Admin/mailTest');
     Route::post('mail/tpl', 'Admin/mailTplSave');
     Route::post('mail/tpl/delete', 'Admin/mailTplDelete');
     Route::post('mail/batch', 'Admin/mailBatch');
+    Route::post('mail/task/create', 'Admin/mailTaskCreate');
+    Route::get('mail/tasks', 'Admin/mailTasks');
+    Route::post('mail/task/tick', 'Admin/mailTaskTick');
+    Route::post('mail/task/action', 'Admin/mailTaskAction');
+    Route::get('mail/task/:id', 'Admin/mailTaskView');
+    Route::get('mail/task/:id/export', 'Admin/mailTaskExport');
+    Route::post('mail/task/retry', 'Admin/mailTaskRetry');
+    Route::post('mail/task/resend', 'Admin/mailTaskResend');
     Route::get('mail/logs', 'Admin/mailLogs');
     Route::get('mail/logs/export', 'Admin/mailLogsExport');
     Route::post('mail/logs/clear', 'Admin/mailLogsClear');

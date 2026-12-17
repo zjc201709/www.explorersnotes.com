@@ -93,18 +93,17 @@
             <input class="input" type="number" id="bt-ttl" min="5" max="10080" value="{$ttlDefault}" style="max-width:180px;">
         </div>
 
-        <p class="tip" style="margin:0 0 12px;">按每批 10 封依次发出，发送期间请不要关闭页面。</p>
+        <p class="tip" style="margin:0 0 12px;">发起后即成为后台任务，浏览器关掉也会继续发，可随时看进度、暂停或终止。</p>
         {if $blockSuffix}
         <p class="tip" style="margin:0 0 12px;">已屏蔽的邮箱后缀：<b>{$blockSuffixText}</b> —— 这些后缀的收件人不会收到邮件，可在「邮件设置」里修改。</p>
         {/if}
 
         <div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap;">
-            <button class="btn btn-primary" type="button" id="bt-start">开始批量发送</button>
-            <button class="btn btn-ghost" type="button" id="bt-stop" hidden>停止</button>
+            <button class="btn btn-primary" type="button" id="bt-start">创建发送任务</button>
             <label class="tip" style="display:flex;align-items:center;gap:6px;">
-                每批间隔
-                <input type="number" id="bt-gap" value="3" min="1" max="60" step="0.5" style="width:64px;padding:3px 6px;">
-                秒
+                单条间隔
+                <input type="number" id="bt-gap" value="1.2" min="0.3" max="60" step="0.1" style="width:70px;padding:3px 6px;">
+                秒/封
             </label>
             <label class="tip" style="display:flex;align-items:center;gap:6px;">
                 <input type="checkbox" id="bt-retry" style="margin:0;"> 只重发失败过的邮箱
@@ -112,15 +111,28 @@
             <a class="btn btn-ghost" href="/admin/mail/logs">发信日志</a>
             <span class="tip" id="bt-state"></span>
         </div>
-        <p class="tip" style="margin:8px 0 0;">每批 5 封、批内单封间隔 0.3 秒。263/QQ/阿里等对新域名群发限流很严，失败成批出现就说明发快了，把间隔调到 5～10 秒再继续。</p>
+        <p class="tip" style="margin:8px 0 0;">间隔按服务商限额来：Zoho 免费版一天只有 50 封，配额满了整轮会被自动暂停；换通道后一般 1～2 秒/封即可。</p>
 
-        <div id="bt-progress" hidden style="margin-top:14px;">
-            <div style="height:8px;background:#eef0f3;border-radius:4px;overflow:hidden;">
-                <div id="bt-bar" style="height:100%;width:0;background:#2271b1;transition:width .25s;"></div>
+        <div class="panel" style="margin-top:16px;">
+            <div class="panel-head" style="display:flex;justify-content:space-between;align-items:center;">
+                <span>发送任务</span>
+                <button class="btn btn-ghost" type="button" id="bt-refresh" style="font-size:12.5px;padding:3px 12px;">刷新进度</button>
             </div>
-            <p class="tip" id="bt-count" style="margin:8px 0 0;"></p>
+            <div class="panel-body" style="padding:0;">
+                <p class="tip" style="margin:10px 14px 0;font-size:12.5px;line-height:1.7;">
+                    任务创建后由服务器在后台静默发送，关掉浏览器也会继续，中途可在下方暂停/终止，发完点「报告」看每封结果并补发。<br>
+                    建议在宝塔面板加一条<strong>每分钟</strong>的计划任务（脚本：<code style="font-size:12px;">curl -s "{$autoUrl}"</code>），这样即使某一轮被打断也会自动续上。
+                </p>
+                <table class="table">
+                    <thead>
+                        <tr><th>任务</th><th>状态</th><th>进度</th><th class="num">成功</th><th class="num">失败</th><th>间隔</th><th>剩余</th><th>操作</th></tr>
+                    </thead>
+                    <tbody id="tb-tasks">
+                        <tr><td colspan="8" class="tip">还没有任务，选好模板点「创建发送任务」</td></tr>
+                    </tbody>
+                </table>
+            </div>
         </div>
-        <pre id="bt-log" hidden style="margin:12px 0 0;padding:12px;background:#f6f7f7;border:1px solid #e5e7eb;border-radius:6px;font-size:12.5px;line-height:1.8;max-height:220px;overflow:auto;"></pre>
     </div>
 </div>
 </div><!-- /ms-col -->
@@ -565,145 +577,143 @@
     });
 
     // 批量发送
+    // 发送任务：发起后由后台跑，页面只管展示与控速
     var startBtn = document.getElementById('bt-start');
-    var stopBtn = document.getElementById('bt-stop');
-    var running = false, offset = 0, sent = 0, failed = 0, total = 0;
-    var logEl = document.getElementById('bt-log');
-    var bar = document.getElementById('bt-bar');
-    var countEl = document.getElementById('bt-count');
-    var stateEl = document.getElementById('bt-state');
-
+    var refreshBtn = document.getElementById('bt-refresh');
     var gapEl = document.getElementById('bt-gap');
     var retryEl = document.getElementById('bt-retry');
-    var failStreak = 0, paused = false;
-    var batchNo = 'B' + Date.now();
+    var stateEl = document.getElementById('bt-state');
+    var tbTasks = document.getElementById('tb-tasks');
 
-    function gapMs() {
-        var s = parseFloat(gapEl && gapEl.value || '3');
-        if (!(s > 0)) s = 3;
-        return Math.max(1000, Math.min(60000, s * 1000));
+    function taskRow(t) {
+        var color = t.status === 3 ? '#00a32a' : (t.status === 2 ? '#d63638' : (t.status === 1 ? '#2271b1' : '#646970'));
+        var ops = '';
+        if (t.status === 1 || t.status === 0) {
+            ops = '<button class="btn btn-ghost" type="button" data-task="' + t.id + '" data-act="pause" style="font-size:12px;padding:2px 10px;">暂停</button>' +
+                  '<button class="btn btn-ghost" type="button" data-task="' + t.id + '" data-act="stop" style="font-size:12px;padding:2px 10px;">终止</button>';
+        } else if (t.status === 2) {
+            ops = '<button class="btn btn-ghost" type="button" data-task="' + t.id + '" data-act="resume" style="font-size:12px;padding:2px 10px;">继续</button>' +
+                  '<button class="btn btn-ghost" type="button" data-task="' + t.id + '" data-act="stop" style="font-size:12px;padding:2px 10px;">终止</button>';
+        }
+        ops = '<a class="btn btn-ghost" href="/admin/mail/task/' + t.id + '" style="font-size:12px;padding:2px 10px;">报告</a> ' + ops;
+        var bar = '<div style="height:6px;background:#eef0f3;border-radius:3px;overflow:hidden;min-width:90px;"><div style="height:100%;width:' + t.pct + '%;background:#2271b1;"></div></div>' +
+            '<div class="tip" style="font-size:12px;margin-top:3px;">' + t.done + ' / ' + t.total + '（' + t.pct + '%）</div>';
+        return '<tr>' +
+            '<td>' + esc(t.name) + '<div class="tip" style="font-size:12px;">#' + t.id + ' · ' + esc(t.created_at || '') + '</div></td>' +
+            '<td style="color:' + color + ';">' + esc(t.status_text) + (t.note ? '<div class="tip" style="font-size:12px;">' + esc(t.note) + '</div>' : '') + '</td>' +
+            '<td>' + bar + '</td>' +
+            '<td class="num" style="color:#00a32a;">' + t.sent + '</td>' +
+            '<td class="num" style="color:#d63638;">' + t.failed + '</td>' +
+            '<td class="tip" style="font-size:12.5px;">' + esc(t.interval_text) + '</td>' +
+            '<td class="num">' + t.left + (t.eta ? '<div class="tip" style="font-size:12px;">约 ' + human2(t.eta) + '</div>' : '') + '</td>' +
+            '<td style="white-space:nowrap;">' + ops + '</td>' +
+            '</tr>';
+    }
+    function human2(s) {
+        if (s < 60) return s + ' 秒';
+        if (s < 3600) return Math.floor(s / 60) + ' 分钟';
+        return Math.floor(s / 3600) + ' 小时 ' + Math.floor((s % 3600) / 60) + ' 分';
+    }
+    function esc(s) {
+        return String(s == null ? '' : s).replace(/[&<>"]/g, function (c) {
+            return {'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;'}[c];
+        });
     }
 
-    function log(line) {
-        logEl.hidden = false;
-        logEl.textContent += line + '\n';
-        logEl.scrollTop = logEl.scrollHeight;
-    }
-
-    function stop() {
-        running = false;
-        startBtn.disabled = false;
-        startBtn.textContent = (offset > 0 && offset < total) ? '继续发送' : '开始批量发送';
-        stopBtn.hidden = true;
-    }
-
-    function step() {
-        if (!running) return;
-        var fd = new FormData();
-        if (token) fd.append('_token', token);
-        fd.append('template_id', sel.value);
-        fd.append('role_id', document.getElementById('bt-role').value);
-        fd.append('verified', document.getElementById('bt-verified').value);
-        fd.append('ttl', document.getElementById('bt-ttl').value);
-        fd.append('offset', String(offset));
-        fd.append('limit', '5');
-        fd.append('batch_no', batchNo);
-        if (retryEl && retryEl.checked) fd.append('retry', '1');
-        if (recItem && isRecScene()) { fd.append('rec_type', recItem.type); fd.append('rec_id', String(recItem.id)); }
-        fetch('/admin/mail/batch', { method: 'POST', body: fd, credentials: 'same-origin' })
+    function loadTasks() {
+        if (refreshBtn) { refreshBtn.disabled = true; refreshBtn.textContent = '刷新中…'; }
+        fetch('/admin/mail/tasks', { credentials: 'same-origin' })
             .then(function (r) { return r.json(); })
             .then(function (res) {
-                if (res.code !== 0) {
-                    stateEl.style.color = '#d63638';
-                    stateEl.textContent = res.msg || '发送失败';
-                    log('✗ ' + (res.msg || '发送失败'));
-                    stop();
+                if (refreshBtn) { refreshBtn.disabled = false; refreshBtn.textContent = '刷新进度'; }
+                var rows = (res && res.data) || [];
+                if (!rows.length) {
+                    tbTasks.innerHTML = '<tr><td colspan="8" class="tip">还没有任务，选好模板点「创建发送任务」</td></tr>';
                     return;
                 }
-                total = res.total;
-                offset = res.done;
-                sent += res.sent;
-                failed += res.failed;
-                var pct = total > 0 ? Math.round(offset / total * 100) : 0;
-                bar.style.width = pct + '%';
-                countEl.textContent = '进度 ' + offset + ' / ' + total + '（成功 ' + sent + '，失败 ' + failed + '）';
-                if (res.sent || res.failed) {
-                    log('批次：成功 ' + res.sent + '，失败 ' + res.failed + (res.errors && res.errors.length ? '（' + res.errors.join('、') + '）' : ''));
-                    if (res.error) log('　原因：' + res.error);
-                }
-                if (res.end) {
-                    stateEl.style.color = failed ? '#d63638' : '#00a32a';
-                    stateEl.textContent = '发送完成：成功 ' + sent + ' 封' + (failed ? '，失败 ' + failed + ' 封' : '');
-                    log('== 完成 ==');
-                    stop();
-                    return;
-                }
-                if (res.sent === 0 && res.failed > 0) { failStreak++; } else { failStreak = 0; }
-                if (failStreak >= 2) {
-                    paused = true;
-                    stateEl.style.color = '#d63638';
-                    stateEl.textContent = '连续 2 批全部失败，疑似被 SMTP 限流，已自动暂停（把间隔调大后点「继续发送」）';
-                    log('!! 连续多批 0 成功，已自动暂停，避免把剩余收件人全部打废');
-                    stopBtn.hidden = true;
-                    startBtn.disabled = false;
-                    startBtn.textContent = '继续发送';
-                    return;
-                }
-                if (res.stop) {
-                    paused = true;
-                    stateEl.style.color = '#d63638';
-                    stateEl.textContent = 'SMTP 配额或限流已满，已停止（' + (res.error || '服务端拒信') + '）';
-                    log('!! 服务端返回配额/限流拒绝，整轮已停止，避免继续打废收件人');
-                    stopBtn.hidden = true;
-                    startBtn.disabled = false;
-                    startBtn.textContent = '继续发送';
-                    return;
-                }
-                setTimeout(step, gapMs());
+                tbTasks.innerHTML = rows.map(taskRow).join('');
             })
             .catch(function () {
-                stateEl.style.color = '#d63638';
-                stateEl.textContent = '网络错误，已停止';
-                stop();
+                if (refreshBtn) { refreshBtn.disabled = false; refreshBtn.textContent = '刷新进度'; }
             });
     }
 
     startBtn.addEventListener('click', function () {
         var t = tplById(sel.value);
         if (!t) { alert('请先选择模板'); return; }
-        var resume = paused && offset > 0 && offset < total;
-        if (!resume) {
-            if (!confirm('确认用模板「' + t.name + '」开始批量发送？')) return;
-            offset = 0; sent = 0; failed = 0; total = 0;
-            batchNo = 'B' + Date.now();
-            logEl.textContent = '';
-            logEl.hidden = true;
-        } else {
-            log('== 从第 ' + (offset + 1) + ' 位继续 ==');
-        }
-        if (retryEl && retryEl.checked) log('== 仅重发失败邮箱（批次 ' + batchNo + '）==');
-        paused = false;
-        failStreak = 0;
-        running = true;
-        document.getElementById('bt-progress').hidden = false;
-        bar.style.width = (total > 0 ? Math.round(offset / total * 100) : 0) + '%';
-        countEl.textContent = total > 0
-            ? ('进度 ' + offset + ' / ' + total + '（成功 ' + sent + '，失败 ' + failed + '）')
-            : '准备中…';
-        stateEl.style.color = '#646970';
-        stateEl.textContent = '正在发送…';
+        var interval = parseFloat(gapEl && gapEl.value || '1.2');
+        if (!(interval >= 0.3)) interval = 1.2;
+        var only = retryEl && retryEl.checked;
+        var tip = only ? '只重发日志里失败的邮箱？' : '用模板「' + t.name + '」给筛选范围内的全部收件人创建任务？';
+        if (!confirm(tip + '\n单条间隔 ' + interval + ' 秒，发起后可在下方看进度。')) return;
+
+        var fd = new FormData();
+        if (token) fd.append('_token', token);
+        fd.append('template_id', sel.value);
+        fd.append('role_id', document.getElementById('bt-role').value);
+        fd.append('verified', document.getElementById('bt-verified').value);
+        fd.append('ttl', document.getElementById('bt-ttl').value);
+        fd.append('interval', String(interval));
+        if (only) fd.append('only_failed', '1');
+        if (recItem && isRecScene()) { fd.append('rec_type', recItem.type); fd.append('rec_id', String(recItem.id)); }
+
         startBtn.disabled = true;
-        startBtn.textContent = '发送中…';
-        stopBtn.hidden = false;
-        step();
+        startBtn.textContent = '创建中…';
+        stateEl.style.color = '#646970';
+        stateEl.textContent = '正在创建任务…';
+
+        fetch('/admin/mail/task/create', { method: 'POST', body: fd, credentials: 'same-origin' })
+            .then(function (r) { return r.json(); })
+            .then(function (res) {
+                startBtn.disabled = false;
+                startBtn.textContent = '创建发送任务';
+                if (res.code !== 0) {
+                    stateEl.style.color = '#d63638';
+                    stateEl.textContent = res.msg || '创建失败';
+                    return;
+                }
+                stateEl.style.color = '#00a32a';
+                stateEl.textContent = '任务 #' + res.id + ' 已创建，后台开始发送…';
+                // 触发后台执行（不等结果）
+                var tf = new FormData();
+                if (token) tf.append('_token', token);
+                tf.append('id', String(res.id));
+                fetch('/admin/mail/task/tick', { method: 'POST', body: tf, credentials: 'same-origin' }).catch(function () {});
+                loadTasks();
+                setTimeout(loadTasks, 4000);
+                setTimeout(loadTasks, 12000);
+            })
+            .catch(function () {
+                startBtn.disabled = false;
+                startBtn.textContent = '创建发送任务';
+                stateEl.style.color = '#d63638';
+                stateEl.textContent = '网络错误';
+            });
     });
 
-    stopBtn.addEventListener('click', function () {
-        running = false;
-        stateEl.style.color = '#646970';
-        stateEl.textContent = '已手动停止（成功 ' + sent + '，失败 ' + failed + '）';
-        stop();
-    });
+    if (refreshBtn) refreshBtn.addEventListener('click', loadTasks);
+
+    if (tbTasks) {
+        tbTasks.addEventListener('click', function (e) {
+            var btn = e.target.closest('button[data-task]');
+            if (!btn) return;
+            var id = btn.getAttribute('data-task');
+            var act = btn.getAttribute('data-act');
+            if (act === 'stop' && !confirm('终止后剩余收件人不会再发，确认？')) return;
+            var fd = new FormData();
+            if (token) fd.append('_token', token);
+            fd.append('id', id);
+            fd.append('act', act);
+            fetch('/admin/mail/task/action', { method: 'POST', body: fd, credentials: 'same-origin' })
+                .then(function (r) { return r.json(); })
+                .then(function (res) {
+                    if (res.code === 0) { loadTasks(); setTimeout(loadTasks, 3000); }
+                    else { alert(res.msg || '操作失败'); }
+                });
+        });
+    }
+
+    loadTasks();
 })();
 </script>
 {/block}
