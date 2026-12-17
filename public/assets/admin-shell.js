@@ -22,8 +22,9 @@
     var panels = Array.prototype.slice.call(side.querySelectorAll('.fa-side-group'));
     Array.prototype.slice.call(topnav.children).forEach(function (el) {
       var key = el.getAttribute('data-nav');
-      if (!name) { el.classList.toggle('is-active', key === 'dashboard'); return; }
-      el.classList.toggle('is-active', key === name);
+      var on = name ? key === name : key === 'dashboard';
+      el.classList.toggle('is-active', on);
+      el.classList.toggle('layui-this', on);
     });
     if (!name) { panels.forEach(function (p) { p.hidden = false; }); side.scrollTop = 0; return; }
     var hit = groupsOf(name).length > 0;

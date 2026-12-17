@@ -51,11 +51,14 @@ body.page-admin { background: var(--syr-body-bg); color: var(--syr-text); }
 .syr-topnav .layui-nav-item > a:hover { color: #fff; }
 .syr-topnav .layui-nav-item.is-active > a { color: #fff; background: var(--syr-accent); }
 .syr-topnav .layui-nav-item.is-active > a::after { display: none; }
+/* layui 自带的底部指示条是初始渲染时算位置的，手动切菜单时不会跟随，直接隐藏 */
+.syr-topnav .layui-nav-bar { display: none !important; }
 
 .syr-topright { float: right; height: var(--syr-head-h); background: none; margin-right: 4px; }
 .syr-topright .layui-nav-item > a { height: var(--syr-head-h); line-height: var(--syr-head-h); color: #c9ced6; font-size: 13.5px; padding: 0 12px; }
 .syr-topright .layui-nav-item > a:hover { color: #fff; }
 .syr-topright .layui-nav-child { top: 56px; }
+.syr-topright .layui-nav-bar { display: none !important; }
 
 /* ---------- 左侧菜单 ---------- */
 .syr-side {
