@@ -303,6 +303,10 @@ class Admin extends BaseController
         $id = (int) $this->request->post('id');
         Db::name('users')->where('id', $id)->update(['email_verified' => 1, 'verify_token' => '']);
 
+        if ($this->request->isAjax() || $this->request->post('_ajax') === '1') {
+            return json(['code' => 0, 'msg' => '已手动激活该用户邮箱']);
+        }
+
         return redirect(back_url('/admin/users'))->with('success', '已手动激活该用户邮箱');
     }
 
@@ -1108,14 +1112,19 @@ class Admin extends BaseController
 
     public function userSave()
     {
+        $ajax = $this->request->isAjax() || $this->request->post('_ajax') === '1';
+        $fail = function ($msg) use ($ajax) {
+            return $ajax ? json(['code' => 1, 'msg' => $msg]) : redirect(back_url())->with('error', $msg);
+        };
+
         $me   = current_user();
         $id   = (int) $this->request->post('id');
         $user = Db::name('users')->where('id', $id)->find();
         if (!$user) {
-            return redirect(back_url())->with('error', '用户不存在');
+            return $fail('用户不存在');
         }
         if ($id === (int) $me['id'] && (int) $this->request->post('status') === 0) {
-            return redirect(back_url())->with('error', '不能禁用当前登录账号');
+            return $fail('不能禁用当前登录账号');
         }
 
         $role   = (string) $this->request->post('role', 'user');
@@ -1133,13 +1142,13 @@ class Admin extends BaseController
         $nickname = trim((string) $this->request->post('nickname', ''));
         if ($nickname !== '') {
             if (mb_strlen($nickname) > 20) {
-                return redirect(back_url())->with('error', '昵称不超过 20 字');
+                return $fail('昵称不超过 20 字');
             }
             if (Db::name('users')->where('nickname', $nickname)->where('id', '<>', $id)->find()) {
-                return redirect(back_url())->with('error', '昵称「' . $nickname . '」已被其他用户使用');
+                return $fail('昵称「' . $nickname . '」已被其他用户使用');
             }
             if (Db::name('users')->where('username', $nickname)->where('id', '<>', $id)->find()) {
-                return redirect(back_url())->with('error', '昵称不能与已有用户名重复');
+                return $fail('昵称不能与已有用户名重复');
             }
             $data['nickname'] = $nickname;
         }
@@ -1147,13 +1156,13 @@ class Admin extends BaseController
         $username = trim((string) $this->request->post('username', ''));
         if ($username !== '' && can('user.edit_account')) {
             if (!preg_match('/^[A-Za-z0-9_.-]{2,20}$/', $username)) {
-                return redirect(back_url())->with('error', '用户名只能用字母、数字、下划线、点或短横，2-20 位');
+                return $fail('用户名只能用字母、数字、下划线、点或短横，2-20 位');
             }
             if (Db::name('users')->where('username', $username)->where('id', '<>', $id)->find()) {
-                return redirect(back_url())->with('error', '用户名「' . $username . '」已被占用');
+                return $fail('用户名「' . $username . '」已被占用');
             }
             if (Db::name('users')->where('nickname', $username)->where('id', '<>', $id)->find()) {
-                return redirect(back_url())->with('error', '用户名不能与已有昵称重复');
+                return $fail('用户名不能与已有昵称重复');
             }
             $data['username'] = $username;
         }
@@ -1161,10 +1170,10 @@ class Admin extends BaseController
         $email = trim((string) $this->request->post('email', ''));
         if ($email !== '' && can('user.edit_account')) {
             if (!filter_var($email, FILTER_VALIDATE_EMAIL)) {
-                return redirect(back_url())->with('error', '邮箱格式不正确');
+                return $fail('邮箱格式不正确');
             }
             if (Db::name('users')->where('email', $email)->where('id', '<>', $id)->find()) {
-                return redirect(back_url())->with('error', '邮箱「' . $email . '」已被其他账号使用');
+                return $fail('邮箱「' . $email . '」已被其他账号使用');
             }
             $data['email'] = $email;
         }
@@ -1173,12 +1182,37 @@ class Admin extends BaseController
         }
         if ($pwd !== '') {
             if (strlen($pwd) < 6) {
-                return redirect(back_url())->with('error', '密码至少 6 位');
+                return $fail('密码至少 6 位');
             }
             $data['password'] = pwd_hash($pwd);
         }
 
         Db::name('users')->where('id', $id)->update($data);
+
+        if ($ajax) {
+            $row = Db::name('users')->where('id', $id)->find();
+            $roleName = '普通用户';
+            if (!empty($row['role_id'])) {
+                $r = Db::name('roles')->where('id', (int) $row['role_id'])->find();
+                if ($r) {
+                    $roleName = $r['name'];
+                }
+            }
+            return json([
+                'code' => 0,
+                'msg'  => '已保存',
+                'data' => [
+                    'id'             => (int) $row['id'],
+                    'nickname'       => $row['nickname'],
+                    'username'       => $row['username'],
+                    'email'          => $row['email'],
+                    'email_verified' => (int) $row['email_verified'],
+                    'role_id'        => (int) $row['role_id'],
+                    'role_name'      => $roleName,
+                    'status'         => (int) $row['status'],
+                ],
+            ]);
+        }
 
         return redirect('/admin/users')->with('success', '已更新');
     }
