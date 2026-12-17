@@ -108,7 +108,7 @@
                             <span class="floor">#{$floorBase + $k}</span>
                         </div>
                         <div class="r-right">
-                            <span class="r-time">{$r.created_at|time_ago}</span>
+                            <span class="r-time" title="{$r.created_at}">{$r.created_text|default=$r.created_at}</span>
                             {if $me}
                             <div class="topic-more r-more">
                                 <button class="more-btn" type="button" data-more title="管理这条回复">⋮</button>

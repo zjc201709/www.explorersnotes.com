@@ -339,6 +339,7 @@ class Forum extends BaseController
 
         // 把被引用楼层的信息挂到回复上，便于模板直接渲染
         foreach ($replies as &$rr) {
+            $rr['created_text'] = reply_time_text($rr['created_at'] ?? '');
             $qid = (int) $rr['quote_id'];
             $rr['quote_nick'] = '';
             $rr['quote_text'] = '';

@@ -151,6 +151,13 @@
                         <option value="6" {if $settings.reply_depth_max == 6}selected{/if}>6 级</option>
                     </select>
                 </div>
+                <div class="form-row">
+                    <label>回帖时间显示 <span class="tip">回帖楼层上显示的时间详细程度</span></label>
+                    <select class="input" name="reply_time_format">
+                        <option value="datetime" {if !isset($settings.reply_time_format) || $settings.reply_time_format == 'datetime' || $settings.reply_time_format == ''}selected{/if}>日期时间（2026-12-18 09:30）</option>
+                        <option value="date" {if $settings.reply_time_format == 'date'}selected{/if}>仅日期（2026-12-18）</option>
+                    </select>
+                </div>
             </div>
             <div class="form-row">
                 <label class="tip" style="font-weight:400;">选「加载更多」时页面底部只显示一个按钮，点一次拉一页；选「分页页码」显示页码条。</label>

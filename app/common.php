@@ -49,6 +49,23 @@ if (!function_exists('is_admin')) {
     }
 }
 
+if (!function_exists('reply_time_text')) {
+    /**
+     * 回帖时间的显示文本，详细程度由后台「回帖时间显示」决定
+     * date     → 2026-12-18
+     * datetime → 2026-12-18 09:30
+     */
+    function reply_time_text($datetime): string
+    {
+        $t = trim((string) $datetime);
+        if ($t === '') {
+            return '';
+        }
+        $mode = (string) setting('reply_time_format', 'datetime');
+        return $mode === 'date' ? mb_substr($t, 0, 10) : mb_substr($t, 0, 16);
+    }
+}
+
 if (!function_exists('can_see_hidden')) {
     /**
      * 是否能看到被举报处理过的内容（软删除）

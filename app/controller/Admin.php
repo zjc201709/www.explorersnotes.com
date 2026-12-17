@@ -1404,7 +1404,7 @@ class Admin extends BaseController
                    'site_keywords', 'site_desc',
                    'about_title', 'about_contact', 'about_address', 'about_keywords', 'about_desc',
                    'notice_modal_body',
-                   'list_mode_blog', 'list_mode_forum', 'forum_sort_style', 'reply_depth_max'];
+                   'list_mode_blog', 'list_mode_forum', 'forum_sort_style', 'reply_depth_max', 'reply_time_format'];
         foreach ($fields as $f) {
             // 只更新本次表单真正提交上来的字段，没提交的原样保留
             if (!$this->request->has($f, 'post')) {
