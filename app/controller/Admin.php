@@ -1779,6 +1779,10 @@ class Admin extends BaseController
         if ($req->has('mail_block_suffix', 'post')) {
             $map['mail_block_suffix'] = mail_norm_suffixes((string) $req->post('mail_block_suffix', ''));
         }
+        if ($req->has('mail_hour_limit', 'post')) {
+            // 每小时最多发多少封：0 = 不限制；上限 500
+            $map['mail_hour_limit'] = (string) max(0, min(500, (int) $req->post('mail_hour_limit', 45)));
+        }
 
         $pass = (string) $req->post('mail_pass', '');
         if ($pass !== '') {
@@ -2477,6 +2481,8 @@ class Admin extends BaseController
             'last'   => $res['last'],
             'status' => $status,
             'cnt'    => $cnt,
+            'hourUsed'  => \app\service\MailTask::hourlyUsed(),
+            'hourLimit' => (int) setting('mail_hour_limit', '45'),
             'menu'   => 'mail_send',
         ]);
     }

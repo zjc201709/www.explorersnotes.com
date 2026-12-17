@@ -20,6 +20,7 @@
             <div>失败 <b style="color:#d63638;">{$cnt.fail}</b></div>
             <div>未发送 <b style="color:#b26a00;">{$cnt.skip}</b></div>
             <div>间隔 <b>{$task.interval_text}</b></div>
+            {if $hourLimit > 0}<div>本小时已发 <b style="color:{if $hourUsed >= $hourLimit}#d63638{else /}#2271b1{/if};">{$hourUsed} / {$hourLimit}</b></div>{/if}
             {if $task.retry_round > 0}<div>补发轮次 <b style="color:#2271b1;">第 {$task.retry_round} 轮</b></div>{/if}
             {if $task.note}<div class="tip">{$task.note}</div>{/if}
         </div>

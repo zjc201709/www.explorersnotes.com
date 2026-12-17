@@ -69,6 +69,13 @@
                 <textarea class="input" name="mail_block_suffix" rows="3" placeholder="explorersnotes.com">{$settings.mail_block_suffix|default=''}</textarea>
             </div>
             <div class="form-row">
+                <label>每小时最多发送 <span class="tip">所有发送任务合计，达到后自动暂停，下一个整点自动继续；填 0 表示不限制</span></label>
+                <div style="display:flex;align-items:center;gap:8px;">
+                    <input class="input" type="number" name="mail_hour_limit" min="0" max="500" value="{$settings.mail_hour_limit|default='45'}" style="max-width:140px;">
+                    <span class="tip">封 / 小时</span>
+                </div>
+            </div>
+            <div class="form-row">
                 <label>发送测试邮件 <span class="tip">先确认能发出去，再开启上面的开关</span></label>
                 <div style="display:flex;gap:8px;">
                     <input class="input" type="email" id="mail-test-to" placeholder="收件邮箱，例如你的 QQ 邮箱" style="flex:1;">

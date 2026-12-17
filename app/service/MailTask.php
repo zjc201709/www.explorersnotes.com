@@ -40,6 +40,7 @@ class MailTask
                   `created_at` datetime DEFAULT NULL,
                   `started_at` datetime DEFAULT NULL,
                   `retry_round` tinyint NOT NULL DEFAULT 0,
+                  `auto_resume_at` datetime DEFAULT NULL,
                   `updated_at` datetime DEFAULT NULL,
                   PRIMARY KEY (`id`),
                   KEY `idx_status` (`status`)
@@ -64,6 +65,7 @@ class MailTask
             foreach ([
                 ['mail_tasks', 'retry_round', "ALTER TABLE `mail_tasks` ADD COLUMN `retry_round` tinyint NOT NULL DEFAULT 0"],
                 ['mail_task_items', 'attempt', "ALTER TABLE `mail_task_items` ADD COLUMN `attempt` tinyint NOT NULL DEFAULT 0"],
+                ['mail_tasks', 'auto_resume_at', "ALTER TABLE `mail_tasks` ADD COLUMN `auto_resume_at` datetime DEFAULT NULL"],
             ] as $c) {
                 try {
                     $has = Db::query("SHOW COLUMNS FROM `{$c[0]}` LIKE '{$c[1]}'");
@@ -182,6 +184,8 @@ class MailTask
             return [0, '该任务正在发送中'];
         }
         try {
+            // 到点自动恢复：因每小时上限暂停的任务，过了整点自己继续
+            self::resumeDue($id);
             return self::runBody($id, $maxSeconds, $batch);
         } finally {
             try {
@@ -257,6 +261,18 @@ class MailTask
                 $live = (int) Db::name('mail_tasks')->where('id', $id)->value('status');
                 if (in_array($live, [2, 3, 4], true)) {
                     break 2;
+                }
+                // 每小时发送上限（全站合计）：到量就暂停，下个整点自动继续
+                $hourLimit = (int) setting('mail_hour_limit', '45');
+                if ($hourLimit > 0 && self::hourlyUsed() >= $hourLimit) {
+                    $nextHour = strtotime(date('Y-m-d H:00:00')) + 3600;
+                    Db::name('mail_tasks')->where('id', $id)->update([
+                        'status'         => 2,
+                        'auto_resume_at' => date('Y-m-d H:i:s', $nextHour),
+                        'note'           => '已达每小时上限 ' . $hourLimit . ' 封，' . date('H:00', $nextHour) . ' 自动继续',
+                        'updated_at'     => date('Y-m-d H:i:s'),
+                    ]);
+                    return [$done, '已达每小时上限 ' . $hourLimit . ' 封，' . date('H:00', $nextHour) . ' 后自动继续'];
                 }
                 if ($i > 0) {
                     usleep($interval * 1000);
@@ -399,6 +415,37 @@ class MailTask
         return send_mail_detail($email, $mail['subject'], $mail['html']);
     }
 
+    /** 本小时内已发送的封数（全站合计，成功+失败都算） */
+    public static function hourlyUsed(): int
+    {
+        $start = date('Y-m-d H:00:00');
+        try {
+            return (int) Db::name('mail_task_items')->where('sent_at', '>=', $start)
+                ->whereIn('status', [1, 2])->count();
+        } catch (\Throwable $e) {
+            return 0;
+        }
+    }
+
+    /** 到点自动恢复因每小时上限而暂停的任务 */
+    public static function resumeDue(?int $id = null): int
+    {
+        $q = Db::name('mail_tasks')->where('status', 2)
+            ->whereNotNull('auto_resume_at')->where('auto_resume_at', '<=', date('Y-m-d H:i:s'));
+        if ($id !== null) {
+            $q->where('id', $id);
+        }
+        $ids = $q->column('id');
+        foreach ($ids as $tid) {
+            Db::name('mail_tasks')->where('id', (int) $tid)->update([
+                'status'         => 0,
+                'auto_resume_at' => null,
+                'updated_at'     => date('Y-m-d H:i:s'),
+            ]);
+        }
+        return count($ids);
+    }
+
     /** 单任务详情 */
     public static function find(int $id): ?array
     {
@@ -433,9 +480,10 @@ class MailTask
             return false;
         }
         Db::name('mail_tasks')->where('id', $id)->update([
-            'status'     => $status,
-            'note'       => $status === 2 ? '手动暂停' : ($status === 4 ? '手动终止' : ''),
-            'updated_at' => date('Y-m-d H:i:s'),
+            'status'         => $status,
+            'auto_resume_at' => null, // 手动操作一律取消「整点自动继续」
+            'note'           => $status === 2 ? '手动暂停' : ($status === 4 ? '手动终止' : ''),
+            'updated_at'     => date('Y-m-d H:i:s'),
         ]);
         if ($status === 4) {
             // 终止：把没轮到的人标成「未发送」，报告里能单独列出来补发
@@ -634,6 +682,7 @@ class MailTask
             'failed'      => $failed,
             'retry_round' => $round,
             'status'      => 0,
+            'auto_resume_at' => null,
             'note'        => '第 ' . $round . ' 轮补发',
             'updated_at'  => date('Y-m-d H:i:s'),
         ]);

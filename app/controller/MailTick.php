@@ -32,7 +32,7 @@ class MailTick
         }
 
         ignore_user_abort(true);
-        @set_time_limit(300);
+        @set_time_limit(0); // 会在服务端守着跑到整点（最多约 1 小时），不能被超时砍断
 
         if (function_exists('fastcgi_finish_request')) {
             $out = json_encode(['code' => 0, 'id' => $id, 'msg' => '执行中']);
@@ -42,7 +42,48 @@ class MailTick
             fastcgi_finish_request();
         }
 
-        [$done, $note] = \app\service\MailTask::run($id, 50);
+        [$done, $note] = [0, ''];
+
+        // 服务器端自己守着跑：撞到每小时上限时在这里等到整点再继续，
+        // 不需要计划任务、也不需要浏览器一直开着。
+        $deadline = time() + 3540;
+        $idle = 0;
+        while (time() < $deadline) {
+            [$d, $note] = \app\service\MailTask::run($id, 50);
+            $done += $d;
+            $fresh = Db::name('mail_tasks')->where('id', $id)->field('status,auto_resume_at')->find();
+            if (!$fresh) {
+                break;
+            }
+            $st = (int) $fresh['status'];
+            if ($st === 2 && !empty($fresh['auto_resume_at'])) {
+                // 每小时上限暂停：等到 auto_resume_at（分片睡，用户手动暂停/终止能立即生效）
+                $due = (int) strtotime((string) $fresh['auto_resume_at']);
+                while (time() < $due && time() < $deadline) {
+                    sleep(max(1, min(30, $due - time())));
+                    $live = Db::name('mail_tasks')->where('id', $id)->field('status,auto_resume_at')->find();
+                    if (!$live || (int) $live['status'] !== 2 || empty($live['auto_resume_at'])) {
+                        break 2;
+                    }
+                }
+                if (time() >= $deadline) {
+                    break;
+                }
+                continue;
+            }
+            if ($st === 0 || $st === 1) {
+                if ($d === 0) {
+                    if (++$idle >= 3) {
+                        break;
+                    }
+                    sleep(2);
+                } else {
+                    $idle = 0;
+                }
+                continue;
+            }
+            break;
+        }
 
         $fresh = Db::name('mail_tasks')->where('id', $id)->find();
         if ($fresh && (int) $fresh['status'] === 0) {
@@ -101,6 +142,8 @@ class MailTick
         }
 
         \app\service\MailTask::ensureTables();
+        // 先看有没有因为每小时上限暂停、已经到点的任务
+        \app\service\MailTask::resumeDue();
         $ids = Db::name('mail_tasks')->whereIn('status', [0, 1])->order('id asc')->limit(3)->column('id');
         if (!$ids) {
             return json(['code' => 0, 'msg' => '没有待发送任务', 'count' => 0]);
