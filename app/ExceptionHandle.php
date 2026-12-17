@@ -84,6 +84,8 @@ class ExceptionHandle extends Handle
                     'forum'  => setting('forum_name', '探索论坛'),
                     'icp'    => setting('site_icp', ''),
                     'notice' => setting('site_notice', ''),
+                    'keywords' => trim((string) setting('site_keywords', '')),
+                    'desc'   => trim((string) setting('site_desc', '')),
                 ],
             ]);
 

@@ -1378,6 +1378,7 @@ class Admin extends BaseController
     public function settingsSave()
     {
         $fields = ['site_name', 'site_slogan', 'forum_name', 'site_notice', 'site_icp',
+                   'site_keywords', 'site_desc',
                    'notice_modal_body',
                    'list_mode_blog', 'list_mode_forum', 'forum_sort_style', 'reply_depth_max'];
         foreach ($fields as $f) {

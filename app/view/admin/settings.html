@@ -56,6 +56,14 @@
             </div>
         </div>
         <div class="form-row">
+            <label>网站关键词 <span class="tip">SEO 用，逗号分隔。文章 / 帖子没单独填关键词时就用这里的</span></label>
+            <input class="input" type="text" name="site_keywords" value="{$settings.site_keywords|default=''}" maxlength="255" placeholder="探索者笔记,户外探险,旅行攻略">
+        </div>
+        <div class="form-row">
+            <label>网站描述 <span class="tip">SEO 用，建议 80–155 字。文章 / 帖子没单独填介绍时就用这里的</span></label>
+            <textarea class="textarea" name="site_desc" maxlength="300" style="min-height:80px;" placeholder="探索者笔记是一个记录探险经历与旅行见闻的社区……">{$settings.site_desc|default=''}</textarea>
+        </div>
+        <div class="form-row">
             <label>首页公告 <span class="tip">显示在博客侧边栏，留空则不显示</span></label>
             <textarea class="textarea" name="site_notice" maxlength="200" style="min-height:90px;">{$settings.site_notice|default=''}</textarea>
         </div>

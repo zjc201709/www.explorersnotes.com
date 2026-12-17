@@ -2,7 +2,7 @@
 
 {block name="title"}{$pageTitle} · {$site.forum}{/block}
 
-{block name="desc"}{$seoDesc|default=$site.slogan}{/block}
+{block name="desc"}{if $seoDesc}{$seoDesc}{elseif $site.desc}{$site.desc}{else /}{$site.slogan}{/if}{/block}
 
 {block name="content"}
 {if $noticeModal.on && ($noticeModal.title || $noticeModal.body)}

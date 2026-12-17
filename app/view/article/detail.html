@@ -2,9 +2,9 @@
 
 {block name="title"}{$article.meta_title} · {$site.name}{/block}
 {block name="desc"}{$article.meta_desc}{/block}
+{block name="keywords"}{if $article.meta_keywords}<meta name="keywords" content="{$article.meta_keywords}">{/if}{/block}
 {block name="seo"}
     <link rel="canonical" href="{$article.canonical}">
-    {if $article.seo_keywords}<meta name="keywords" content="{$article.seo_keywords}">{/if}
     {if $article.seo_noindex}<meta name="robots" content="noindex,follow">{else /}<meta name="robots" content="index,follow">{/if}
     <meta property="og:type" content="article">
     <meta property="og:title" content="{$article.meta_title}">

@@ -62,8 +62,14 @@ class Article extends BaseController
         $article['read_min'] = max(1, (int) ceil($article['chars'] / 400));
 
         // SEO：标题 / 描述 / 关键词 / 是否禁止索引
-        $article['meta_title'] = trim((string) ($article['seo_title'] ?? '')) ?: $article['title'];
-        $article['meta_desc']  = trim((string) ($article['seo_desc'] ?? '')) ?: (trim((string) ($article['excerpt'] ?? '')) ?: excerpt_of($plain, 120));
+        // 文章没单独填关键词、介绍时，一律回落到后台「站点设置」里的网站关键词 / 网站描述
+        $siteKeywords = trim((string) setting('site_keywords', ''));
+        $siteDesc     = trim((string) setting('site_desc', ''));
+        $article['meta_title']    = trim((string) ($article['seo_title'] ?? '')) ?: $article['title'];
+        $article['meta_keywords'] = trim((string) ($article['seo_keywords'] ?? '')) ?: $siteKeywords;
+        // 优先用文章单独填的描述；没填就用网站描述；网站也没填才退回正文摘要
+        $article['meta_desc']     = trim((string) ($article['seo_desc'] ?? ''))
+            ?: ($siteDesc !== '' ? $siteDesc : (trim((string) ($article['excerpt'] ?? '')) ?: excerpt_of($plain, 120)));
         $article['meta_desc']  = excerpt_of($article['meta_desc'], 160);
         $article['canonical']  = (string) request()->domain() . '/archives/' . $article['id'];
 

@@ -1,13 +1,13 @@
 {extend name="layout/base" /}
 
 {block name="title"}{$topic.title} · {$site.forum}{/block}
-{block name="desc"}{$topic.content|excerpt_of=80}{/block}
+{block name="desc"}{if $site.desc}{$site.desc}{else /}{$topic.content|excerpt_of=80}{/if}{/block}
 {block name="seo"}
     <link rel="canonical" href="{:request()->domain()}/bbs/d/{$topic.id}">
     <meta name="robots" content="index,follow">
     <meta property="og:type" content="article">
     <meta property="og:title" content="{$topic.title}">
-    <meta property="og:description" content="{$topic.content|excerpt_of=80}">
+    <meta property="og:description" content="{if $site.desc}{$site.desc}{else /}{$topic.content|excerpt_of=80}{/if}">
     <meta property="og:url" content="{:request()->domain()}/bbs/d/{$topic.id}">
 {/block}
 

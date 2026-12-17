@@ -4,7 +4,8 @@
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <title>{block name="title"}{$site.name} · {$site.slogan}{/block}</title>
-    <meta name="description" content="{block name="desc"}{$site.slogan}{/block}">
+    <meta name="description" content="{block name="desc"}{if $site.desc}{$site.desc}{else /}{$site.slogan}{/if}{/block}">
+    {block name="keywords"}{if $site.keywords}<meta name="keywords" content="{$site.keywords}">{/if}{/block}
     {block name="seo"}{/block}
     <link rel="icon" href="{:site_favicon()}">
     <meta name="csrf-token" content="{:csrf_token()}">
