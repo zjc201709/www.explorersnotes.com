@@ -30,11 +30,11 @@
       mediaModal.innerHTML =
         '<div class="media-mask" data-close></div>' +
         '<div class="media-card">' +
-        '  <div class="media-head"><b>附件库</b><span class="media-tip">点击图片插入正文</span>' +
+        '  <div class="media-head"><b>附件库</b><span class="media-tip">点击图片插入正文，也可以把图片直接拖进来</span>' +
         '    <button type="button" class="media-x" data-close>×</button></div>' +
         '  <div class="media-bar">' +
         '    <label class="btn btn-primary" style="height:30px;font-size:13px;">上传新图片' +
-        '      <input type="file" accept="image/*" hidden data-media-upload></label>' +
+        '      <input type="file" accept="image/*" multiple hidden data-media-upload></label>' +
         '    <label class="media-scope" hidden><input type="checkbox" data-media-mine> 只看我的</label>' +
         '    <span class="media-status"></span>' +
         '  </div>' +
@@ -45,30 +45,96 @@
         if (e.target.hasAttribute('data-close')) mediaModal.classList.remove('is-open');
       });
       mediaModal.querySelector('[data-media-upload]').addEventListener('change', function (e) {
-        var file = e.target.files && e.target.files[0];
-        if (!file) return;
-        var status = mediaModal.querySelector('.media-status');
-        status.textContent = '上传中…';
-        var fd = new FormData();
-        fd.append('file', file);
-        fetch('/upload/image', {
-          method: 'POST', body: fd, credentials: 'same-origin',
-          headers: { 'X-CSRF-Token': csrf(), 'X-Requested-With': 'XMLHttpRequest' }
-        }).then(function (r) { return r.json(); }).then(function (res) {
-          if (res.code === 0 && res.data && res.data.url) {
-            status.textContent = '已上传';
-            loadMedia(mediaModal, cb);
-          } else {
-            status.textContent = res.msg || '上传失败';
+        uploadFiles(mediaModal, mediaModal._cb, e.target.files);
+        e.target.value = '';
+      });
+
+      // 拖拽上传：整个弹层面板都是投放区
+      var card = mediaModal.querySelector('.media-card');
+      var hasFiles = function (e) {
+        var dt = e.dataTransfer;
+        if (!dt) return false;
+        if (dt.types) {
+          for (var i = 0; i < dt.types.length; i++) {
+            if (dt.types[i] === 'Files') return true;
           }
-          e.target.value = '';
-        }).catch(function () { status.textContent = '上传失败'; e.target.value = ''; });
+        }
+        return false;
+      };
+      ['dragenter', 'dragover'].forEach(function (ev) {
+        card.addEventListener(ev, function (e) {
+          if (!hasFiles(e)) return;
+          e.preventDefault();
+          e.stopPropagation();
+          if (e.dataTransfer) e.dataTransfer.dropEffect = 'copy';
+          card.classList.add('is-drop');
+        });
+      });
+      card.addEventListener('dragleave', function (e) {
+        if (!card.contains(e.relatedTarget)) card.classList.remove('is-drop');
+      });
+      card.addEventListener('drop', function (e) {
+        if (!hasFiles(e)) return;
+        e.preventDefault();
+        e.stopPropagation();
+        card.classList.remove('is-drop');
+        uploadFiles(mediaModal, mediaModal._cb, e.dataTransfer.files);
+      });
+      // 弹层打开时，别让浏览器把图直接打开
+      document.addEventListener('dragover', function (e) {
+        if (mediaModal.classList.contains('is-open') && hasFiles(e)) e.preventDefault();
+      });
+      document.addEventListener('drop', function (e) {
+        if (mediaModal.classList.contains('is-open') && hasFiles(e)) e.preventDefault();
       });
     }
     mediaModal.dataset.pick = '1';
     mediaModal._cb = cb;
     mediaModal.classList.add('is-open');
     loadMedia(mediaModal, cb);
+  }
+
+  /** 逐个上传所选/拖入的图片，全部结束后刷新列表 */
+  function uploadFiles(modal, cb, files) {
+    var list = Array.prototype.slice.call(files || []).filter(function (f) {
+      return /^image\//.test(f.type || '') || /\.(jpe?g|png|gif|webp)$/i.test(f.name || '');
+    });
+    var status = modal.querySelector('.media-status');
+    if (!list.length) {
+      if (status) status.textContent = '只支持 jpg / png / gif / webp';
+      return;
+    }
+    var i = 0, ok = 0, fail = 0, firstMsg = '';
+    var step = function () {
+      if (i >= list.length) {
+        if (status) {
+          status.textContent = '已上传 ' + ok + ' 张' + (fail ? '，' + fail + ' 张失败' + (firstMsg ? '：' + firstMsg : '') : '');
+        }
+        loadMedia(modal, cb);
+        return;
+      }
+      var file = list[i++];
+      if (status) status.textContent = '上传中 ' + i + ' / ' + list.length + '…';
+      var fd = new FormData();
+      fd.append('file', file);
+      fetch('/upload/image', {
+        method: 'POST', body: fd, credentials: 'same-origin',
+        headers: { 'X-CSRF-Token': csrf(), 'X-Requested-With': 'XMLHttpRequest' }
+      }).then(function (r) { return r.json(); }).then(function (res) {
+        if (res.code === 0 && res.data && res.data.url) {
+          ok++;
+        } else {
+          fail++;
+          if (!firstMsg) firstMsg = res.msg || '上传失败';
+        }
+        step();
+      }).catch(function () {
+        fail++;
+        if (!firstMsg) firstMsg = '网络错误';
+        step();
+      });
+    };
+    step();
   }
 
   function loadMedia(modal, cb) {
