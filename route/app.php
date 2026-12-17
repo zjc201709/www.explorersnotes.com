@@ -185,6 +185,11 @@ Route::post('mail/test', 'Admin/mailTest');
 // ------------------ 未知地址 ------------------
 // 找不到的路由一律显示首页（URL 保持不变），不抛 404 错误页
 Route::miss(function (\think\Request $request) {
+    $path = '/' . trim((string) $request->pathinfo(), '/');
+    // 后台地址写错（少写或多写层级）时回后台首页，别把管理员丢到前台首页
+    if (strpos($path, '/admin') === 0) {
+        return redirect('/admin');
+    }
     if ($request->isPost()) {
         return redirect('/');
     }

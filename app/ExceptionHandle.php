@@ -72,6 +72,12 @@ class ExceptionHandle extends Handle
      */
     public function render($request, Throwable $e): Response
     {
+        // 控制器里主动抛出的跳转/响应（redirect、json 等）必须原样返回，
+        // 不能被当成 500 吃掉，否则后台未登录会直接报错而不是跳登录页
+        if ($e instanceof HttpResponseException) {
+            return $e->getResponse();
+        }
+
         // JSON 请求（接口 / AJAX）保持原样返回，方便前端处理
         if ($this->wantsJson($request)) {
             return parent::render($request, $e);
