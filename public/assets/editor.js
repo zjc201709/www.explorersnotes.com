@@ -131,18 +131,42 @@
       }
     };
     var list = Array.prototype.slice.call(files || []).filter(function (f) {
-      return /^image\//.test(f.type || '') || /\.(jpe?g|png|gif|webp)$/i.test(f.name || '');
+      // 明确不是图片的才拒绝；没有 MIME 的（部分应用拖出来的文件）交给服务端判断
+      var t = f.type || '';
+      if (t && !/^image\//.test(t)) return false;
+      if (!t && f.name && !/\.(jpe?g|png|gif|webp)$/i.test(f.name)) return false;
+      return true;
     }).map(named);
     var status = modal.querySelector('.media-status');
     if (!list.length) {
       if (status) status.textContent = '只支持 jpg / png / gif / webp';
       return;
     }
-    var i = 0, ok = 0, fail = 0, firstMsg = '';
+    // 超过 5MB 的直接跳过，避免白传
+    var oversize = 0;
+    list = list.filter(function (f) {
+      if (f.size && f.size > 5 * 1024 * 1024) {
+        oversize++;
+        return false;
+      }
+      return true;
+    });
+    if (!list.length) {
+      if (status) status.textContent = '图片不能超过 5MB';
+      return;
+    }
+    var i = 0, ok = 0, fail = 0, firstMsg = '', needReload = false;
     var step = function () {
       if (i >= list.length) {
         if (status) {
-          status.textContent = '已上传 ' + ok + ' 张' + (fail ? '，' + fail + ' 张失败' + (firstMsg ? '：' + firstMsg : '') : '');
+          status.textContent = '已上传 ' + ok + ' 张' +
+            (oversize ? '，' + oversize + ' 张超过 5MB 被跳过' : '') +
+            (fail ? '，' + fail + ' 张失败' + (firstMsg ? '：' + firstMsg : '') : '');
+        }
+        if (needReload) {
+          if (status) status.textContent = '登录状态已过期，正在刷新页面…';
+          setTimeout(function () { location.reload(); }, 1200);
+          return;
         }
         loadMedia(modal, cb);
         return;
@@ -154,7 +178,25 @@
       fetch('/upload/image', {
         method: 'POST', body: fd, credentials: 'same-origin',
         headers: { 'X-CSRF-Token': csrf(), 'X-Requested-With': 'XMLHttpRequest' }
-      }).then(function (r) { return r.json(); }).then(function (res) {
+      }).then(function (r) {
+        return r.text().then(function (txt) {
+          var res = null;
+          try { res = JSON.parse(txt); } catch (err) { res = null; }
+          if (!res) {
+            // 非 JSON：多半是 500 错误页或登录页
+            return { code: -1, msg: '服务器返回异常（HTTP ' + r.status + '），请刷新后重试' };
+          }
+          if (res.code === 419 || (r.status === 419)) {
+            needReload = true;
+            return { code: 419, msg: '页面已过期，请刷新后重试' };
+          }
+          if (r.status === 401 || res.code === 401) {
+            needReload = true;
+            return { code: 401, msg: '登录已过期，请重新登录' };
+          }
+          return res;
+        });
+      }).then(function (res) {
         if (res.code === 0 && res.data && res.data.url) {
           ok++;
         } else {
@@ -162,9 +204,9 @@
           if (!firstMsg) firstMsg = res.msg || '上传失败';
         }
         step();
-      }).catch(function () {
+      }).catch(function (e) {
         fail++;
-        if (!firstMsg) firstMsg = '网络错误';
+        if (!firstMsg) firstMsg = '网络错误，请检查网络后重试';
         step();
       });
     };

@@ -1257,6 +1257,18 @@ class Admin extends BaseController
         foreach ($settings as $s) {
             $map[$s['name']] = $s['value'];
         }
+        // 新加配置的默认值：避免首次进入设置页时模板取不到变量
+        $map += [
+            'view_rule'         => 'day',
+            'watermark_enable'  => '0',
+            'watermark_type'    => 'text',
+            'watermark_text'    => '',
+            'watermark_image'   => '',
+            'watermark_pos'     => 'br',
+            'watermark_size'    => '24',
+            'watermark_opacity' => '60',
+            'watermark_font'    => '',
+        ];
 
         return view('admin/settings', [
             'settings' => $map,
@@ -1292,6 +1304,30 @@ class Admin extends BaseController
             Db::name('settings')->where('name', 'view_rule')->update(['value' => $viewRule]);
         } else {
             Db::name('settings')->insert(['name' => 'view_rule', 'value' => $viewRule]);
+        }
+
+        // 图片水印配置
+        $wmPos = (string) $this->request->post('watermark_pos', 'br');
+        $wmPos = in_array($wmPos, ['tl', 'tc', 'tr', 'ml', 'mc', 'mr', 'bl', 'bc', 'br'], true) ? $wmPos : 'br';
+        $wmType = (string) $this->request->post('watermark_type', 'text') === 'image' ? 'image' : 'text';
+        $wmSize = max(10, min(96, (int) $this->request->post('watermark_size', 24)));
+        $wmOpacity = max(10, min(100, (int) $this->request->post('watermark_opacity', 60)));
+        $wmMap = [
+            'watermark_enable'  => $this->request->post('watermark_enable') ? '1' : '0',
+            'watermark_type'    => $wmType,
+            'watermark_pos'     => $wmPos,
+            'watermark_size'    => (string) $wmSize,
+            'watermark_opacity' => (string) $wmOpacity,
+            'watermark_text'    => trim((string) $this->request->post('watermark_text', '')),
+            'watermark_image'   => trim((string) $this->request->post('watermark_image', '')),
+            'watermark_font'    => trim((string) $this->request->post('watermark_font', '')),
+        ];
+        foreach ($wmMap as $f => $value) {
+            if (Db::name('settings')->where('name', $f)->find()) {
+                Db::name('settings')->where('name', $f)->update(['value' => $value]);
+            } else {
+                Db::name('settings')->insert(['name' => $f, 'value' => $value]);
+            }
         }
 
         // 首页顶部公告：开关 + 重新显示频率

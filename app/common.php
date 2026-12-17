@@ -384,6 +384,206 @@ if (!function_exists('view_should_count')) {
     }
 }
 
+if (!function_exists('watermark_config')) {
+    /** 水印配置 */
+    function watermark_config(): array
+    {
+        return [
+            'enable'  => (int) setting('watermark_enable', '0') === 1,
+            'type'    => setting('watermark_type', 'text') === 'image' ? 'image' : 'text',
+            'text'    => setting('watermark_text', setting('site_name', '探索者笔记')),
+            'pos'     => setting('watermark_pos', 'br'),
+            'size'    => max(10, min(96, (int) setting('watermark_size', 24))),
+            'opacity' => max(10, min(100, (int) setting('watermark_opacity', 60))),
+            'image'   => setting('watermark_image', ''),
+            'font'    => setting('watermark_font', ''),
+        ];
+    }
+}
+
+if (!function_exists('watermark_font_file')) {
+    /** 找一个能显示中文的字体 */
+    function watermark_font_file(): string
+    {
+        static $found = null;
+        if ($found !== null) {
+            return $found;
+        }
+        $custom = (string) setting('watermark_font', '');
+        $root   = app()->getRootPath();
+        $cands  = [];
+        if ($custom !== '') {
+            $cands[] = $custom;
+            $cands[] = $root . 'public/' . ltrim($custom, '/');
+        }
+        foreach (['watermark.ttf', 'watermark.ttc', 'wqy-microhei.ttc', 'NotoSansSC.ttf'] as $f) {
+            $cands[] = $root . 'public/assets/fonts/' . $f;
+        }
+        foreach ([
+            '/usr/share/fonts/truetype/wqy/wqy-microhei.ttc',
+            '/usr/share/fonts/wqy-microhei/wqy-microhei.ttc',
+            '/usr/share/fonts/wqy-zenhei/wqy-zenhei.ttc',
+            '/usr/share/fonts/truetype/droid/DroidSansFallbackFull.ttf',
+            '/usr/share/fonts/opentype/noto/NotoSansCJK-Regular.ttc',
+            '/usr/share/fonts/truetype/noto/NotoSansCJK-Regular.ttc',
+            'C:/Windows/Fonts/msyh.ttc',
+            'C:/Windows/Fonts/simhei.ttf',
+        ] as $f) {
+            $cands[] = $f;
+        }
+        foreach ($cands as $f) {
+            if ($f && @is_file($f)) {
+                return $found = $f;
+            }
+        }
+        return $found = '';
+    }
+}
+
+if (!function_exists('image_watermark')) {
+    /**
+     * 给已保存的图片加水印（原地覆盖），失败静默返回 false，不影响上传
+     */
+    function image_watermark(string $absFile, string $ext): bool
+    {
+        $cfg = watermark_config();
+        if (!$cfg['enable'] || !extension_loaded('gd') || !@is_file($absFile)) {
+            return false;
+        }
+        $ext = strtolower($ext);
+        if (!in_array($ext, ['jpg', 'jpeg', 'png', 'webp'], true)) {
+            return false; // gif 等不动
+        }
+
+        $info = @getimagesize($absFile);
+        if (!$info) {
+            return false;
+        }
+        [$w, $h] = $info;
+        if ($w < 160 || $h < 160) {
+            return false; // 小图不加水印，避免糊
+        }
+
+        try {
+            switch ($ext) {
+                case 'jpg':
+                case 'jpeg':
+                    $im = @imagecreatefromjpeg($absFile);
+                    break;
+                case 'png':
+                    $im = @imagecreatefrompng($absFile);
+                    break;
+                default:
+                    $im = @imagecreatefromwebp($absFile);
+            }
+        } catch (\Throwable $e) {
+            return false;
+        }
+        if (!$im) {
+            return false;
+        }
+        imagealphablending($im, true);
+        imagesavealpha($im, true);
+
+        $pad = max(10, (int) round(min($w, $h) * 0.03));
+        $alpha = (int) round(127 - 127 * $cfg['opacity'] / 100); // 0 不透明，127 全透明
+        $ok = false;
+
+        if ($cfg['type'] === 'image') {
+            $wmFile = (string) $cfg['image'];
+            if ($wmFile !== '') {
+                $path = $wmFile;
+                if (!preg_match('#^(https?:)?//#', $path)) {
+                    $path = app()->getRootPath() . 'public/' . ltrim(parse_url($path, PHP_URL_PATH) ?: $path, '/');
+                }
+                if (@is_file($path)) {
+                    $wm = @imagecreatefromstring((string) file_get_contents($path));
+                    if ($wm) {
+                        $wmW = imagesx($wm);
+                        $wmH = imagesy($wm);
+                        $maxW = (int) min($w * 0.35, 320);
+                        $scale = $maxW / max(1, $wmW);
+                        $nw = max(1, (int) round($wmW * $scale));
+                        $nh = max(1, (int) round($wmH * $scale));
+                        [$dx, $dy] = watermark_position($cfg['pos'], $w, $h, $nw, $nh, $pad);
+                        // 先缩放到临时画布
+                        $tmp = imagecreatetruecolor($nw, $nh);
+                        imagealphablending($tmp, false);
+                        imagesavealpha($tmp, true);
+                        imagefill($tmp, 0, 0, imagecolorallocatealpha($tmp, 0, 0, 0, 127));
+                        imagecopyresampled($tmp, $wm, 0, 0, 0, 0, $nw, $nh, $wmW, $wmH);
+                        imagecopymerge($im, $tmp, $dx, $dy, 0, 0, $nw, $nh, $cfg['opacity']);
+                        imagedestroy($tmp);
+                        imagedestroy($wm);
+                        $ok = true;
+                    }
+                }
+            }
+        } else {
+            $text = (string) $cfg['text'];
+            $font = watermark_font_file();
+            if ($text !== '' && $font !== '') {
+                $size = $cfg['size'];
+                $box  = @imagettfbbox($size, 0, $font, $text);
+                if ($box) {
+                    $tw = abs($box[2] - $box[0]);
+                    $th = abs($box[7] - $box[1]);
+                    [$dx, $dy] = watermark_position($cfg['pos'], $w, $h, $tw, $th, $pad);
+                    $dy += $th; // 基线偏移
+                    // 阴影 + 主文字，保证深浅背景都能看清
+                    $shadow = imagecolorallocatealpha($im, 0, 0, 0, $alpha);
+                    $main   = imagecolorallocatealpha($im, 255, 255, 255, $alpha);
+                    @imagettftext($im, $size, 0, $dx + 1, $dy + 1, $shadow, $font, $text);
+                    @imagettftext($im, $size, 0, $dx, $dy, $main, $font, $text);
+                    $ok = true;
+                }
+            }
+        }
+
+        if ($ok) {
+            switch ($ext) {
+                case 'jpg':
+                case 'jpeg':
+                    imagejpeg($im, $absFile, 90);
+                    break;
+                case 'png':
+                    imagepng($im, $absFile, 6);
+                    break;
+                default:
+                    imagewebp($im, $absFile, 90);
+            }
+        }
+        imagedestroy($im);
+
+        return $ok;
+    }
+}
+
+if (!function_exists('watermark_position')) {
+    /** 九宫格坐标：tl tc tr ml mc mr bl bc br */
+    function watermark_position(string $pos, int $w, int $h, int $tw, int $th, int $pad): array
+    {
+        $left   = $pad;
+        $center = (int) round(($w - $tw) / 2);
+        $right  = $w - $tw - $pad;
+        $top    = $pad;
+        $middle = (int) round(($h - $th) / 2);
+        $bottom = $h - $th - $pad;
+
+        switch ($pos) {
+            case 'tl': return [$left, $top];
+            case 'tc': return [$center, $top];
+            case 'tr': return [$right, $top];
+            case 'ml': return [$left, $middle];
+            case 'mc': return [$center, $middle];
+            case 'mr': return [$right, $middle];
+            case 'bl': return [$left, $bottom];
+            case 'bc': return [$center, $bottom];
+            default:   return [$right, $bottom];
+        }
+    }
+}
+
 if (!function_exists('pwd_params')) {
     /** 密码哈希参数：Argon2id（内存困难型），PHP 不支持时退回 bcrypt cost=12 */
     function pwd_params(): array

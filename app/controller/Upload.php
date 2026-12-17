@@ -59,6 +59,9 @@ class Upload extends BaseController
             return $this->api(1, '文件保存失败：' . $e->getMessage());
         }
 
+        // 按后台配置给图片加水印（失败不影响上传）
+        image_watermark($save . DIRECTORY_SEPARATOR . $name, $ext);
+
         $url = '/' . $dir . '/' . $name;
 
         // 记入用户自己的附件库
