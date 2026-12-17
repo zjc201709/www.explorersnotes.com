@@ -2104,11 +2104,11 @@ class Admin extends BaseController
     {
         mail_log_ensure();
         $mode = (string) $this->request->post('mode', 'ids');
+        $batch = trim((string) $this->request->post('batch', ''));
         $emails = [];
 
         if ($mode === 'filter') {
             $kw    = trim((string) $this->request->post('kw', ''));
-            $batch = trim((string) $this->request->post('batch', ''));
             $kind  = (string) $this->request->post('kind', '');
             $q = Db::name('mail_logs')->where('status', 0)->whereNotIn('kind', ['invalid', 'spam']);
             if ($kw !== '') {
@@ -2160,6 +2160,35 @@ class Admin extends BaseController
 
         if (!$emails) {
             return json(['code' => 1, 'msg' => '这几条都不适合补发（地址不存在/被拒收/已成功）']);
+        }
+
+        // 这些日志若同属一个发送任务（batch_no = T<任务id>），直接在该任务内补发，不新建任务
+        $candBatch = $batch;
+        if ($mode === 'ids') {
+            $bns = Db::name('mail_logs')->whereIn('id', $ids)->column('batch_no');
+            $bns = array_values(array_unique(array_filter(array_map('strval', $bns))));
+            $candBatch = count($bns) === 1 ? $bns[0] : '';
+        }
+        $candTask = preg_match('/^T(\d+)$/', $candBatch, $m) ? (int) $m[1] : 0;
+        if ($candTask > 0) {
+            $itemIds = Db::name('mail_task_items')->where('task_id', $candTask)
+                ->whereIn('email', array_column($emails, 'email'))->whereIn('status', [2, 3])
+                ->column('id');
+            if ($itemIds) {
+                [$ok, $ret] = \app\service\MailTask::retry($candTask, array_map('intval', $itemIds));
+                if ($ok) {
+                    $t = Db::name('mail_tasks')->where('id', $candTask)->find();
+                    if ($t) {
+                        $this->selfTick($candTask, (string) $t['secret']);
+                    }
+                    return json([
+                        'code'  => 0,
+                        'id'    => $candTask,
+                        'count' => (int) $ret['count'],
+                        'msg'   => '已在原任务 #' . $candTask . ' 内开始第 ' . (int) $ret['round'] . ' 轮补发（' . (int) $ret['count'] . ' 封）',
+                    ]);
+                }
+            }
         }
 
         // 配置沿用最近一条记录里出现过的模板与场景
@@ -2460,20 +2489,20 @@ class Admin extends BaseController
         if (!in_array($which, ['fail', 'skip', 'both'], true)) {
             $which = 'fail';
         }
-        $emails = \app\service\MailTask::emailsByStatus($id, $which);
-        if (!$emails) {
-            return json(['code' => 1, 'msg' => '没有需要补发的收件人']);
-        }
-        $label = ['fail' => '补发失败', 'skip' => '补发未发送', 'both' => '补发未成功'][$which] ?? '补发';
-        [$ok, $ret] = \app\service\MailTask::cloneTo($id, $emails, $label);
+        // 补发 = 子任务：复用本任务的明细，不新建任务，避免同一封信发两遍
+        [$ok, $ret] = \app\service\MailTask::retry($id, [], $which);
         if (!$ok) {
             return json(['code' => 1, 'msg' => (string) $ret]);
         }
-        $task = Db::name('mail_tasks')->where('id', (int) $ret)->find();
+        $task = Db::name('mail_tasks')->where('id', $id)->find();
         if ($task) {
-            $this->selfTick((int) $ret, (string) $task['secret']);
+            $this->selfTick($id, (string) $task['secret']);
         }
-        return json(['code' => 0, 'id' => (int) $ret, 'count' => count($emails), 'msg' => '已创建补发任务']);
+        $msg = '已在本任务内开始第 ' . (int) $ret['round'] . ' 轮补发（' . (int) $ret['count'] . ' 封）';
+        if ((int) $ret['skipped'] > 0) {
+            $msg .= '，另有 ' . (int) $ret['skipped'] . ' 封在拒收名单里已跳过';
+        }
+        return json(['code' => 0, 'id' => $id, 'count' => (int) $ret['count'], 'msg' => $msg]);
     }
 
     /** 选中若干条（或多封）重发 */
@@ -2481,15 +2510,28 @@ class Admin extends BaseController
     {
         $ids = $this->request->post('ids/a', []);
         $src = (int) $this->request->post('src', 0);
+        if ($src > 0) {
+            // 有归属任务：在同一个任务里复用明细补发，不新建任务
+            [$ok, $ret] = \app\service\MailTask::retry($src, is_array($ids) ? $ids : []);
+            if (!$ok) {
+                return json(['code' => 1, 'msg' => (string) $ret]);
+            }
+            $task = Db::name('mail_tasks')->where('id', $src)->find();
+            if ($task) {
+                $this->selfTick($src, (string) $task['secret']);
+            }
+            return json([
+                'code'  => 0,
+                'id'    => $src,
+                'count' => (int) $ret['count'],
+                'msg'   => '已在本任务内开始第 ' . (int) $ret['round'] . ' 轮补发（' . (int) $ret['count'] . ' 封）',
+            ]);
+        }
         $emails = \app\service\MailTask::emailsByIds(is_array($ids) ? $ids : []);
         if (!$emails) {
             return json(['code' => 1, 'msg' => '没有可重发的收件人']);
         }
-        if ($src > 0) {
-            [$ok, $ret] = \app\service\MailTask::cloneTo($src, $emails, '选中重发');
-        } else {
-            [$ok, $ret] = \app\service\MailTask::create(['name' => '选中重发 ' . date('m-d H:i'), 'emails' => $emails]);
-        }
+        [$ok, $ret] = \app\service\MailTask::create(['name' => '选中重发 ' . date('m-d H:i'), 'emails' => $emails]);
         if (!$ok) {
             return json(['code' => 1, 'msg' => (string) $ret]);
         }

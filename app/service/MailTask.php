@@ -39,6 +39,7 @@ class MailTask
                   `note` varchar(255) NOT NULL DEFAULT '',
                   `created_at` datetime DEFAULT NULL,
                   `started_at` datetime DEFAULT NULL,
+                  `retry_round` tinyint NOT NULL DEFAULT 0,
                   `updated_at` datetime DEFAULT NULL,
                   PRIMARY KEY (`id`),
                   KEY `idx_status` (`status`)
@@ -52,12 +53,26 @@ class MailTask
                   `email` varchar(190) NOT NULL DEFAULT '',
                   `status` tinyint NOT NULL DEFAULT 0,
                   `error` varchar(500) NOT NULL DEFAULT '',
+                  `attempt` tinyint NOT NULL DEFAULT 0,
                   `sent_at` datetime DEFAULT NULL,
                   PRIMARY KEY (`id`),
                   KEY `idx_task` (`task_id`, `status`),
                   KEY `idx_email` (`email`)
                 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4"
             );
+            // 老表补列：补发轮次（子任务轮次，不新建任务）
+            foreach ([
+                ['mail_tasks', 'retry_round', "ALTER TABLE `mail_tasks` ADD COLUMN `retry_round` tinyint NOT NULL DEFAULT 0"],
+                ['mail_task_items', 'attempt', "ALTER TABLE `mail_task_items` ADD COLUMN `attempt` tinyint NOT NULL DEFAULT 0"],
+            ] as $c) {
+                try {
+                    $has = Db::query("SHOW COLUMNS FROM `{$c[0]}` LIKE '{$c[1]}'");
+                    if (!$has) {
+                        Db::execute($c[2]);
+                    }
+                } catch (\Throwable $e) {
+                }
+            }
         } catch (\Throwable $e) {
         }
     }
@@ -478,6 +493,7 @@ class MailTask
         $labels = [0 => '待发送', 1 => '成功', 2 => '失败', 3 => '未发送'];
         foreach ($rows as &$r) {
             $r['status_text'] = $labels[(int) $r['status']] ?? '未知';
+            $r['round_no']    = (int) ($r['attempt'] ?? 0) + 1;
         }
         unset($r);
         return ['rows' => $rows, 'total' => $total, 'page' => $page, 'last' => max(1, (int) ceil($total / $size))];
@@ -552,6 +568,77 @@ class MailTask
             'interval_ms' => (int) $src['interval_ms'],
             'emails'      => $emails,
         ]);
+    }
+
+    /**
+     * 补发（子任务）：不新建任务，直接把本任务里失败/未发送的明细重置为待发送复用。
+     * 明细只有一份，所以任何一轮补发成功，主任务和其他轮次都会同步显示成功，永远不会重复发。
+     */
+    public static function retry(int $taskId, array $itemIds = [], string $which = ''): array
+    {
+        self::ensureTables();
+        $task = Db::name('mail_tasks')->where('id', $taskId)->find();
+        if (!$task) {
+            return [false, '任务不存在'];
+        }
+
+        $q = Db::name('mail_task_items')->where('task_id', $taskId);
+        if ($itemIds) {
+            $itemIds = array_values(array_filter(array_map('intval', $itemIds)));
+            if (!$itemIds) {
+                return [false, '没有选中的收件人'];
+            }
+            $q->whereIn('id', $itemIds)->where('status', '<>', 0);
+        } elseif ($which === 'skip') {
+            $q->where('status', 3);
+        } elseif ($which === 'both') {
+            $q->whereIn('status', [2, 3]);
+        } else {
+            $q->where('status', 2);
+        }
+        $rows = $q->field('id,email')->select()->toArray();
+        if (!$rows) {
+            return [false, '没有需要补发的收件人'];
+        }
+
+        // 拒收名单 / 屏蔽后缀的地址不动：等人工在发信日志里放出
+        $kept = [];
+        $skippedReject = 0;
+        foreach ($rows as $r) {
+            $e = (string) $r['email'];
+            if ($e === '' || mail_blocked($e) || mail_reject_has($e)) {
+                $skippedReject++;
+                continue;
+            }
+            $kept[] = (int) $r['id'];
+        }
+        if (!$kept) {
+            return [false, '这些地址都在拒收名单或屏蔽后缀里，需先在发信日志手动放出'];
+        }
+
+        foreach (array_chunk($kept, 500) as $chunk) {
+            Db::name('mail_task_items')->whereIn('id', $chunk)->update([
+                'status'  => 0,
+                'error'   => '',
+                'sent_at' => null,
+                'attempt' => Db::raw('`attempt` + 1'),
+            ]);
+        }
+
+        // 计数按明细回算，避免多轮补发把成功/失败数叠加成天文数字
+        $sent   = (int) Db::name('mail_task_items')->where('task_id', $taskId)->where('status', 1)->count();
+        $failed = (int) Db::name('mail_task_items')->where('task_id', $taskId)->where('status', 2)->count();
+        $round  = (int) $task['retry_round'] + 1;
+        Db::name('mail_tasks')->where('id', $taskId)->update([
+            'sent'        => $sent,
+            'failed'      => $failed,
+            'retry_round' => $round,
+            'status'      => 0,
+            'note'        => '第 ' . $round . ' 轮补发',
+            'updated_at'  => date('Y-m-d H:i:s'),
+        ]);
+
+        return [true, ['count' => count($kept), 'skipped' => $skippedReject, 'round' => $round]];
     }
 
     /** 任务列表（含进度） */
