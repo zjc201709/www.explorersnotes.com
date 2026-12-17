@@ -121,7 +121,7 @@
             <div class="panel-body" style="padding:0;">
                 <p class="tip" style="margin:10px 14px 0;font-size:12.5px;line-height:1.7;">
                     任务创建后由服务器在后台静默发送，关掉浏览器也会继续，中途可在下方暂停/终止，发完点「报告」看每封结果并补发。<br>
-                    建议在宝塔面板加一条<strong>每分钟</strong>的计划任务（脚本：<code style="font-size:12px;">curl -s "{$autoUrl}"</code>），这样即使某一轮被打断也会自动续上。
+                    建议在宝塔面板加一条<strong>每分钟</strong>的计划任务（脚本：<code style="font-size:12px;">curl -s "{\|default=''}"</code>），这样即使某一轮被打断也会自动续上。
                 </p>
                 <table class="table">
                     <thead>
