@@ -16,11 +16,14 @@
 {block name="content"}
 <div class="wrap layout{if $article.hide_sidebar} no-side{/if}">
     <div class="main-col">
+    {if $site.breadcrumb}
     <div class="breadcrumb">
         <a href="/">首页</a> <span>/</span>
+        {if $site.archives}<a href="/archives">博客</a> <span>/</span>{/if}
         <a href="/archives/category/{$article.category_slug}">{$article.category_name}</a> <span>/</span>
         <span>{$article.title|excerpt_of=24}</span>
     </div>
+    {/if}
 
     <article class="article">
         <div class="article-head">

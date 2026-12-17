@@ -89,6 +89,8 @@ abstract class BaseController
                 'notice'   => setting('site_notice', ''),
                 'keywords' => trim((string) setting('site_keywords', '')),
                 'desc'     => trim((string) setting('site_desc', '')),
+                'breadcrumb' => setting('breadcrumb_on', '1') === '1',
+                'archives'   => setting('archives_on', '1') === '1',
             ],
             'noticeModal' => [
                 'on'        => setting('notice_modal_enable', '0') === '1',

@@ -73,6 +73,8 @@ class Index extends BaseController
             'hot'            => $hot,
             'latestComments' => $latestComments,
             'category'       => null,
+            'archivesHead'   => false,
+            'allCats'        => [],
             'active'         => 'blog',
         ]);
     }
@@ -135,7 +137,110 @@ class Index extends BaseController
             'hot'            => $hot,
             'latestComments' => [],
             'category'       => $category,
+            'archivesHead'   => false,
+            'allCats'        => [],
             'active'         => 'blog',
+        ]);
+    }
+
+    /** 全部文章列表 /archives */
+    public function archives(string $slug = '')
+    {
+        if (setting('archives_on', '1') !== '1') {
+            abort(404, '文章目录页未开启');
+        }
+        $page = max(1, (int) $this->request->param('page', 1));
+        $per  = 12;
+
+        $cats = Db::name('categories')->order('sort asc,id asc')->select()->toArray();
+
+        $curCat = null;
+        $catSlug = trim((string) ($slug !== '' ? $slug : $this->request->param('cat', '')));
+        if ($catSlug !== '') {
+            $curCat = Db::name('categories')->where('slug', $catSlug)->find();
+            if (!$curCat) {
+                abort(404, '分类不存在');
+            }
+        }
+
+        $where = [['a.status', '=', 1]];
+        if ($curCat) {
+            $where[] = ['a.category_id', '=', $curCat['id']];
+        }
+
+        $total = Db::name('articles')->alias('a')->where($where)->count();
+        $list = Db::name('articles')->alias('a')
+            ->leftJoin('categories c', 'c.id = a.category_id')
+            ->leftJoin('users u', 'u.id = a.user_id')
+            ->field('a.*,c.name as category_name,c.slug as category_slug,u.nickname as author_name,u.username as author_username,u.avatar as author_avatar')
+            ->where($where)
+            ->order('a.created_at desc,a.id desc')
+            ->page($page, $per)->select()->toArray();
+
+        $base = '/archives' . ($curCat ? '?cat=' . urlencode($curCat['slug']) : '');
+
+        $hot = Cache::remember('home_hot_6', function () {
+            return Db::name('articles')->where('status', 1)->order('views desc')->limit(6)->select()->toArray();
+        }, 60) ?: [];
+
+        $pageName = $curCat ? $curCat['name'] : '';
+        $seoDesc = trim((string) ($curCat['meta_desc'] ?? ''));
+        if ($seoDesc === '') {
+            $seoDesc = seo_desc(
+                setting('site_name', '探索者笔记') . '全部文章'
+                . ($pageName !== '' ? '·' . $pageName : '')
+                . '（共 ' . $total . ' 篇）',
+                ['按发布时间汇总站内文章，可按分类筛选浏览', '每篇文章都支持评论与收藏'],
+                90
+            );
+        }
+
+        return view('index/index', [
+            'list'           => $list,
+            'seoDesc'        => $seoDesc,
+            'seoKeywords'    => trim((string) ($curCat['meta_keywords'] ?? '')),
+            'total'          => $total,
+            'page'           => $page,
+            'per'            => $per,
+            'moreUrl'        => $base . ($curCat ? '&' : '?') . 'page=' . ($page + 1),
+            'pager'          => pager($page, $total, $per, $base),
+            'hot'            => $hot,
+            'latestComments' => [],
+            'category'       => $curCat,
+            'allCats'        => $cats,
+            'archivesHead'   => true,
+            'active'         => 'blog',
+        ]);
+    }
+
+    /** 关于我们 /about */
+    public function about()
+    {
+        $title   = trim((string) setting('about_title', '')) ?: '关于我们';
+        $content = (string) setting('about_content', '');
+        $contact = trim((string) setting('about_contact', ''));
+        $addr    = trim((string) setting('about_address', ''));
+
+        if (trim(strip_tags($content)) === '') {
+            $content = '<p>' . e(setting('site_name', '探索者笔记')) . ' 是一个开放的内容社区，'
+                . '这里记录真实的探索经历、经验分享与读者讨论。</p>'
+                . '<p>后台「站点设置 → 关于我们」可以把这段文字换成你自己的介绍。</p>';
+        }
+
+        $plain   = trim(preg_replace('/\s+/u', ' ', strip_tags($content)));
+        $seoDesc = trim((string) setting('about_desc', ''));
+        if ($seoDesc === '') {
+            $seoDesc = mb_substr($plain, 0, 150);
+        }
+
+        return view('index/about', [
+            'aboutTitle'   => $title,
+            'aboutContent' => $content,
+            'aboutContact' => $contact,
+            'aboutAddress' => $addr,
+            'seoDesc'      => $seoDesc,
+            'seoKeywords'  => trim((string) setting('about_keywords', '')),
+            'active'       => 'blog',
         ]);
     }
 
@@ -168,6 +273,8 @@ class Index extends BaseController
             'pager'    => pager($page, $total, $per, '/archives/author/' . $user['username']),
             'hot'      => $hot,
             'category' => null,
+            'archivesHead'   => false,
+            'allCats'        => [],
             'active'   => 'blog',
         ]);
     }
@@ -225,6 +332,8 @@ class Index extends BaseController
             'topicCount' => count($topics),
             'pager'    => pager($page, $total, $per, '/search' . $qs),
             'category' => null,
+            'archivesHead'   => false,
+            'allCats'        => [],
             'active'   => 'blog',
         ]);
     }

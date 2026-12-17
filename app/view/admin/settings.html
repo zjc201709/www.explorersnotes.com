@@ -67,6 +67,54 @@
             <label>首页公告 <span class="tip">显示在博客侧边栏，留空则不显示</span></label>
             <textarea class="textarea" name="site_notice" maxlength="200" style="min-height:90px;">{$settings.site_notice|default=''}</textarea>
         </div>
+        <div class="two-col">
+            <div class="form-row">
+                <label>面包屑导航 <span class="tip">文章页 / 分类页顶部「首页 / 博客 / 分类」那行</span></label>
+                <label class="switch-row">
+                    <input type="checkbox" name="breadcrumb_on" value="1" {if $settings.breadcrumb_on == '1'}checked{/if}>
+                    <span>前台显示面包屑 <em>默认开启</em></span>
+                </label>
+            </div>
+            <div class="form-row">
+                <label>文章目录页 <span class="tip">/archives 全部文章列表，带分类筛选</span></label>
+                <label class="switch-row">
+                    <input type="checkbox" name="archives_on" value="1" {if $settings.archives_on == '1'}checked{/if}>
+                    <span>开启全部文章列表页 <em>默认开启</em></span>
+                </label>
+            </div>
+        </div>
+
+        <div class="setting-group">
+            <div class="setting-group-head">关于我们页面</div>
+            <div class="two-col">
+                <div class="form-row">
+                    <label>页面标题 <span class="tip">默认「关于我们」</span></label>
+                    <input class="input" type="text" name="about_title" value="{$settings.about_title|default='关于我们'}" maxlength="60">
+                </div>
+                <div class="form-row">
+                    <label>联系方式 <span class="tip">邮箱 / 微信 / QQ 等，显示在正文下方</span></label>
+                    <input class="input" type="text" name="about_contact" value="{$settings.about_contact|default=''}" maxlength="200">
+                </div>
+            </div>
+            <div class="two-col">
+                <div class="form-row">
+                    <label>地址 <span class="tip">办公地址 / 通信地址，可留空</span></label>
+                    <input class="input" type="text" name="about_address" value="{$settings.about_address|default=''}" maxlength="200">
+                </div>
+                <div class="form-row">
+                    <label>SEO 关键词 <span class="tip">留空用网站关键词</span></label>
+                    <input class="input" type="text" name="about_keywords" value="{$settings.about_keywords|default=''}" maxlength="255">
+                </div>
+            </div>
+            <div class="form-row">
+                <label>SEO 描述 <span class="tip">留空则自动截取正文前 150 字</span></label>
+                <input class="input" type="text" name="about_desc" value="{$settings.about_desc|default=''}" maxlength="255">
+            </div>
+            <div class="form-row">
+                <label>页面正文 <span class="tip">支持 HTML（p、h2、h3、ul、a、img 等），前台访问地址 /about</span></label>
+                <textarea class="textarea" name="about_content" style="min-height:260px;font-family:ui-monospace,Menlo,monospace;font-size:13px;">{$settings.about_content|default=''}</textarea>
+            </div>
+        </div>
 
         <div class="setting-group">
             <div class="setting-group-head">列表展示方式</div>

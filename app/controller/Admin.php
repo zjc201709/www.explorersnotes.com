@@ -1372,6 +1372,10 @@ class Admin extends BaseController
         // 新加配置的默认值：避免首次进入设置页时模板取不到变量
         $map += [
             'view_rule'         => 'day',
+            'breadcrumb_on'     => '1',
+            'archives_on'       => '1',
+            'about_title'       => '关于我们',
+            'about_content'     => '',
             'watermark_enable'  => '0',
             'watermark_type'    => 'text',
             'watermark_text'    => '',
@@ -1398,12 +1402,31 @@ class Admin extends BaseController
     {
         $fields = ['site_name', 'site_slogan', 'forum_name', 'site_notice', 'site_icp',
                    'site_keywords', 'site_desc',
+                   'about_title', 'about_contact', 'about_address', 'about_keywords', 'about_desc',
                    'notice_modal_body',
                    'list_mode_blog', 'list_mode_forum', 'forum_sort_style', 'reply_depth_max'];
         foreach ($fields as $f) {
             $value = trim((string) $this->request->post($f, ''));
             $exists = Db::name('settings')->where('name', $f)->find();
             if ($exists) {
+                Db::name('settings')->where('name', $f)->update(['value' => $value]);
+            } else {
+                Db::name('settings')->insert(['name' => $f, 'value' => $value]);
+            }
+        }
+
+        // 关于我们正文：保留换行和 HTML，单独取出
+        $aboutContent = (string) $this->request->post('about_content', '');
+        if (Db::name('settings')->where('name', 'about_content')->find()) {
+            Db::name('settings')->where('name', 'about_content')->update(['value' => $aboutContent]);
+        } else {
+            Db::name('settings')->insert(['name' => 'about_content', 'value' => $aboutContent]);
+        }
+
+        // 前台开关：面包屑、文章目录页（默认都开）
+        foreach (['breadcrumb_on' => 'breadcrumb_on', 'archives_on' => 'archives_on'] as $f => $postName) {
+            $value = $this->request->post($postName) ? '1' : '0';
+            if (Db::name('settings')->where('name', $f)->find()) {
                 Db::name('settings')->where('name', $f)->update(['value' => $value]);
             } else {
                 Db::name('settings')->insert(['name' => $f, 'value' => $value]);
@@ -3277,7 +3300,8 @@ class Admin extends BaseController
             }
         } elseif ($type === 'page') {
             $fixed = [
-                ['首页', '/'], ['探索论坛', '/bbs'], ['论坛标签', '/bbs/tags'], ['我的关注', '/bbs/following'],
+                ['首页', '/'], ['全部文章', '/archives'], ['关于我们', '/about'],
+                ['探索论坛', '/bbs'], ['论坛标签', '/bbs/tags'], ['我的关注', '/bbs/following'],
                 ['个人中心', '/user'], ['登录', '/login'], ['注册', '/register'], ['找回密码', '/forgot'],
                 ['网站地图', '/sitemap'],
             ];

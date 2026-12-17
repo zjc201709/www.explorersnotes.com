@@ -1,0 +1,52 @@
+{extend name="layout/base" /}
+
+{block name="title"}{$aboutTitle} · {$site.name}{/block}
+
+{block name="desc"}{if $seoDesc}{$seoDesc}{elseif $site.desc}{$site.desc}{else /}{$site.slogan}{/if}{/block}
+
+{block name="keywords"}{if $seoKeywords}<meta name="keywords" content="{$seoKeywords}">{elseif $site.keywords}<meta name="keywords" content="{$site.keywords}">{/if}{/block}
+
+{block name="content"}
+<div class="wrap layout">
+    <div class="main-col">
+        {if $site.breadcrumb}
+        <div class="breadcrumb">
+            <a href="/">首页</a> <span>/</span> <span>{$aboutTitle}</span>
+        </div>
+        {/if}
+
+        <article class="article about-page">
+            <div class="article-head">
+                <h1>{$aboutTitle}</h1>
+            </div>
+            <div class="article-body about-body">
+                {$aboutContent|raw}
+            </div>
+
+            {if $aboutContact || $aboutAddress}
+            <div class="about-contact">
+                {if $aboutAddress}
+                <div class="ac-item">
+                    <span class="ac-label">地址</span>
+                    <span class="ac-value">{$aboutAddress}</span>
+                </div>
+                {/if}
+                {if $aboutContact}
+                <div class="ac-item">
+                    <span class="ac-label">联系方式</span>
+                    <span class="ac-value">{$aboutContact}</span>
+                </div>
+                {/if}
+            </div>
+            {/if}
+        </article>
+    </div>
+
+    <aside class="sidebar">
+        {if $site.notice}
+        <div class="notice">{$site.notice}</div>
+        {/if}
+        {:render_widgets('sidebar')}
+    </aside>
+</div>
+{/block}
