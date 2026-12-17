@@ -155,6 +155,30 @@ class MailTask
     public static function run(int $id, int $maxSeconds = 50, int $batch = 200): array
     {
         self::ensureTables();
+        // 单任务互斥：定时钩子、后台自动触发、手动继续可能同时进来，
+        // 没有锁会同一封信发两遍，进度也会冲过总数（例如 33/30）
+        $lock = 'syr_mailtask_' . $id;
+        try {
+            $got = Db::query('SELECT GET_LOCK(?, 0) AS l', [$lock]);
+        } catch (\Throwable $e) {
+            $got = [['l' => 1]];
+        }
+        if (empty($got[0]['l'])) {
+            return [0, '该任务正在发送中'];
+        }
+        try {
+            return self::runBody($id, $maxSeconds, $batch);
+        } finally {
+            try {
+                Db::execute('SELECT RELEASE_LOCK(?)', [$lock]);
+            } catch (\Throwable $e) {
+            }
+        }
+    }
+
+    /** 发送循环（调用前已经拿到任务锁） */
+    private static function runBody(int $id, int $maxSeconds, int $batch): array
+    {
         $task = Db::name('mail_tasks')->where('id', $id)->find();
         if (!$task) {
             return [0, '任务不存在'];
@@ -193,9 +217,17 @@ class MailTask
         $hardStop = '';
 
         while (time() < $deadline) {
-            $fresh = Db::name('mail_tasks')->where('id', $id)->field('status')->find();
+            $fresh = Db::name('mail_tasks')->where('id', $id)->field('status,sent,failed,total')->find();
             if (!$fresh || in_array((int) $fresh['status'], [2, 4, 3], true)) {
                 break;
+            }
+            // 已发够总数（或累计成功+失败达到总数）就停止，绝不越过 total 继续发
+            $reached = ((int) $fresh['sent'] + (int) $fresh['failed']) >= (int) $fresh['total'];
+            if ($reached) {
+                $leftNow = (int) Db::name('mail_task_items')->where('task_id', $id)->where('status', 0)->count();
+                if ($leftNow === 0) {
+                    break;
+                }
             }
             $items = Db::name('mail_task_items')->where('task_id', $id)->where('status', 0)
                 ->order('id asc')->limit($batch)->select()->toArray();
@@ -360,13 +392,15 @@ class MailTask
         if (!$r) {
             return null;
         }
-        $total = max(1, (int) $r['total']);
-        $finished = (int) $r['sent'] + (int) $r['failed'];
+        $c = self::counts($id);
+        $total = max(1, (int) ($c['total'] ?? 0) ?: (int) $r['total']);
+        $finished = (int) $c['ok'] + (int) $c['fail'] + (int) $c['skip'];
         $r['done'] = $finished;
-        $r['pct']  = (int) round($finished / $total * 100);
+        $r['pct']  = min(100, (int) round($finished / $total * 100));
         $r['status_text'] = [0 => '待发送', 1 => '发送中', 2 => '已暂停', 3 => '已完成', 4 => '已终止'][(int) $r['status']] ?? '未知';
         $r['interval_text'] = round(((int) $r['interval_ms']) / 1000, 1) . ' 秒/封';
-        $r['left'] = max(0, (int) $r['total'] - $finished);
+        // 剩余只看真正还没处理的（未发送的不算剩余）
+        $r['left'] = (int) $c['pending'];
         $r['eta'] = $r['left'] > 0 ? (int) ceil($r['left'] * ((int) $r['interval_ms'] + 400) / 1000) : 0;
         unset($r['secret']);
         return $r;
@@ -526,15 +560,16 @@ class MailTask
         self::ensureTables();
         $rows = Db::name('mail_tasks')->order('id desc')->limit($limit)->select()->toArray();
         foreach ($rows as &$r) {
-            $total = max(1, (int) $r['total']);
-            $finished = (int) $r['sent'] + (int) $r['failed'];
+            $c = self::counts((int) $r['id']);
+            $total = max(1, (int) ($c['total'] ?? 0) ?: (int) $r['total']);
+            $finished = (int) $c['ok'] + (int) $c['fail'] + (int) $c['skip'];
             $r['done'] = $finished;
-            $r['pct']  = (int) round($finished / $total * 100);
+            $r['pct']  = min(100, (int) round($finished / $total * 100));
             $r['status_text'] = [
                 0 => '待发送', 1 => '发送中', 2 => '已暂停', 3 => '已完成', 4 => '已终止',
             ][(int) $r['status']] ?? '未知';
             $r['interval_text'] = round(((int) $r['interval_ms']) / 1000, 1) . ' 秒/封';
-            $r['left'] = max(0, (int) $r['total'] - $finished);
+            $r['left'] = (int) $c['pending'];
             $r['eta'] = 0;
             if ((int) $r['status'] === 0 || (int) $r['status'] === 1) {
                 $r['eta'] = (int) ceil($r['left'] * ((int) $r['interval_ms'] + 400) / 1000);
