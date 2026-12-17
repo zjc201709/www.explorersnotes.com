@@ -28,8 +28,8 @@
     <article class="article">
         {if $article.is_hidden}
         <div class="hidden-notice">
-            <b>这条文章已被举报并处理，普通用户看不到</b>
-            <span>当前是管理员视角，可以查看原文。如需恢复，请到后台举报处理或文章管理里操作。</span>
+            <span class="hidden-ico">{:icon('shield')}</span>
+            <span>这条文章已被举报并处理。如需恢复，请到后台举报处理或文章管理里操作。</span>
         </div>
         {/if}
         <div class="article-head">

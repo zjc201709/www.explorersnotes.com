@@ -921,19 +921,31 @@ body.modal-open { overflow: hidden; }
 /* 被举报处理过的内容：仅管理员可见，前台给出明显标记 */
 .hidden-notice {
     display: flex;
-    flex-direction: column;
-    gap: 4px;
+    align-items: center;
+    gap: 10px;
     margin: 0 0 18px;
-    padding: 12px 16px;
-    border-radius: 8px;
-    border: 1px solid #f0b429;
-    border-left: 4px solid #d9251d;
-    background: #fff8e6;
-    color: #6b5200;
-    font-size: 13px;
-    line-height: 1.7;
+    padding: 14px 18px;
+    border-radius: 10px;
+    background: linear-gradient(135deg, #e2372c, #b8170f);
+    box-shadow: 0 8px 22px -10px rgba(184, 23, 15, .65);
+    border-left: 6px solid #ffd166;
+    color: #fff;
+    font-size: 14px;
+    font-weight: 700;
+    line-height: 1.6;
+    letter-spacing: .2px;
 }
-.hidden-notice b { color: #d9251d; font-size: 13.5px; }
+.hidden-notice .hidden-ico {
+    flex: none;
+    width: 24px;
+    height: 24px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    border-radius: 50%;
+    background: rgba(255, 255, 255, .2);
+    font-size: 13px;
+}
 .badge-hidden {
     display: inline-block;
     margin-left: 6px;
@@ -952,7 +964,7 @@ body.modal-open { overflow: hidden; }
     border-radius: 4px;
     padding-left: 10px;
 }
-html[data-theme="dark"] .hidden-notice { background: #3a2f14; border-color: #7a6417; color: #f0dda0; }
+html[data-theme="dark"] .hidden-notice { background: linear-gradient(135deg, #d92b1f, #8f0f09); color: #fff; }
 html[data-theme="dark"] .comment.is-hidden-comment,
 html[data-theme="dark"] .reply.is-hidden-reply { background: #2c1d1d; }
 
