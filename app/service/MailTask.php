@@ -30,7 +30,7 @@ class MailTask
                   `role_id` int unsigned NOT NULL DEFAULT 0,
                   `verified` varchar(20) NOT NULL DEFAULT 'all',
                   `ttl` int NOT NULL DEFAULT 30,
-                  `interval_ms` int NOT NULL DEFAULT 1200,
+                  `interval_ms` int NOT NULL DEFAULT 10000,
                   `secret` varchar(40) NOT NULL DEFAULT '',
                   `total` int NOT NULL DEFAULT 0,
                   `sent` int NOT NULL DEFAULT 0,
@@ -79,9 +79,10 @@ class MailTask
         }
         $rows = $q->field('id,email')->order('id asc')->limit(5000)->select()->toArray();
         $out = [];
+        $rejected = mail_reject_hits(array_column($rows, 'email'));
         foreach ($rows as $r) {
             $e = (string) $r['email'];
-            if ($e === '' || mail_blocked($e)) {
+            if ($e === '' || mail_blocked($e) || isset($rejected[strtolower($e)])) {
                 continue;
             }
             $out[] = ['user_id' => (int) $r['id'], 'email' => $e];
@@ -100,8 +101,23 @@ class MailTask
         if (!$emails) {
             return [false, '没有可发送的收件人'];
         }
-        $interval = (int) ($opt['interval_ms'] ?? 1200);
-        $interval = max(300, min(60000, $interval));
+        // 拒收名单里的地址不建任务项（需先在发信日志页放出）
+        $rejected = mail_reject_hits(array_column($emails, 'email'));
+        $skippedReject = 0;
+        if ($rejected) {
+            $emails = array_values(array_filter($emails, function ($e) use ($rejected, &$skippedReject) {
+                if (isset($rejected[strtolower((string) $e['email'])])) {
+                    $skippedReject++;
+                    return false;
+                }
+                return true;
+            }));
+        }
+        if (!$emails) {
+            return [false, '收件人都在拒收名单中（共 ' . $skippedReject . ' 个），需先手动放出'];
+        }
+        $interval = (int) ($opt['interval_ms'] ?? 10000);
+        $interval = max(1000, min(3600000, $interval));
 
         $id = Db::name('mail_tasks')->insertGetId([
             'name'        => (string) ($opt['name'] ?? ('群发 ' . date('m-d H:i'))),
@@ -190,8 +206,28 @@ class MailTask
                 if (time() >= $deadline) {
                     break;
                 }
+                // 每封发送前确认任务状态：被暂停/终止就立刻停手，不再自动续发
+                $live = (int) Db::name('mail_tasks')->where('id', $id)->value('status');
+                if (in_array($live, [2, 3, 4], true)) {
+                    break 2;
+                }
                 if ($i > 0) {
                     usleep($interval * 1000);
+                }
+                // 拒收名单：被拒收/地址不存在的地址直接不发，等人工放出
+                if (mail_reject_has((string) $it['email'])) {
+                    $why = '地址在拒收名单中（被拒收/不存在），需在发信日志页手动放出后才会再发';
+                    Db::name('mail_task_items')->where('id', $it['id'])->update([
+                        'status'  => 3,
+                        'error'   => $why,
+                        'sent_at' => date('Y-m-d H:i:s'),
+                    ]);
+                    Db::name('mail_tasks')->where('id', $id)->update([
+                        'failed'     => Db::raw('`failed` + 1'),
+                        'updated_at' => date('Y-m-d H:i:s'),
+                    ]);
+                    $done++;
+                    continue;
                 }
                 [$ok, $why] = self::sendOne($it, $tpl, $scene, $task, $siteName, $rec);
                 Db::name('mail_task_items')->where('id', $it['id'])->update([
@@ -199,6 +235,13 @@ class MailTask
                     'error'   => mb_substr((string) $why, 0, 480),
                     'sent_at' => date('Y-m-d H:i:s'),
                 ]);
+                if (!$ok) {
+                    // 被拒收 / 地址不存在 → 收进拒收名单
+                    $kind = mail_log_kind((string) $why);
+                    if (in_array($kind, ['spam', 'invalid'], true)) {
+                        mail_reject_add((string) $it['email'], $kind, (string) $why);
+                    }
+                }
                 Db::name('mail_tasks')->where('id', $id)->update([
                     'sent'       => Db::raw('`sent` + ' . ($ok ? 1 : 0)),
                     'failed'     => Db::raw('`failed` + ' . ($ok ? 0 : 1)),
@@ -215,7 +258,7 @@ class MailTask
                     'error'       => $why,
                 ]);
                 $done++;
-                if (!$ok && preg_match('/quota|limit|exceed|too many|5\.4\.5|5\.7\.(1|0)|rate/i', (string) $why)) {
+                if (!$ok && preg_match('/quota|limit|exceed|too many|5\.4\.5|5\.4\.6|5\.7\.(1|0)|unusual|sending activity|try after|rate/i', (string) $why)) {
                     $hardStop = '服务端配额或限流：' . mb_substr((string) $why, 0, 120);
                     break 2;
                 }
@@ -225,9 +268,12 @@ class MailTask
         $left = (int) Db::name('mail_task_items')->where('task_id', $id)->where('status', 0)->count();
         $update = ['updated_at' => date('Y-m-d H:i:s')];
         $cur = Db::name('mail_tasks')->where('id', $id)->field('status')->find();
-        if ($cur && (int) $cur['status'] === 4) {
-            // 期间被终止：不再改状态
-            return [$done, '任务已终止'];
+        $curStatus = (int) ($cur['status'] ?? 0);
+        // 暂停 / 终止 / 已完成：保持用户设定，绝不自动改回「待发送」
+        if (in_array($curStatus, [2, 3, 4], true)) {
+            Db::name('mail_tasks')->where('id', $id)->update($update);
+            $labels = [2 => '已暂停', 3 => '已完成', 4 => '任务已终止'];
+            return [$done, $labels[$curStatus]];
         }
         if ($hardStop !== '') {
             $update['status'] = 2;
@@ -414,11 +460,13 @@ class MailTask
         $rows = Db::name('mail_task_items')->whereIn('id', $itemIds)
             ->field('user_id,email')->select()->toArray();
         $out = [];
+        $rejected = mail_reject_hits(array_column($rows, 'email'));
         foreach ($rows as $r) {
-            if ((string) $r['email'] === '' || mail_blocked((string) $r['email'])) {
+            $e = (string) $r['email'];
+            if ($e === '' || mail_blocked($e) || isset($rejected[strtolower($e)])) {
                 continue;
             }
-            $out[] = ['user_id' => (int) $r['user_id'], 'email' => (string) $r['email']];
+            $out[] = ['user_id' => (int) $r['user_id'], 'email' => $e];
         }
         return $out;
     }
@@ -437,11 +485,13 @@ class MailTask
         }
         $rows = $q->field('user_id,email')->select()->toArray();
         $out = [];
+        $rejected = mail_reject_hits(array_column($rows, 'email'));
         foreach ($rows as $r) {
-            if ((string) $r['email'] === '' || mail_blocked((string) $r['email'])) {
+            $e = (string) $r['email'];
+            if ($e === '' || mail_blocked($e) || isset($rejected[strtolower($e)])) {
                 continue;
             }
-            $out[] = ['user_id' => (int) $r['user_id'], 'email' => (string) $r['email']];
+            $out[] = ['user_id' => (int) $r['user_id'], 'email' => $e];
         }
         return $out;
     }

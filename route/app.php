@@ -145,6 +145,9 @@ Route::post('mail/test', 'Admin/mailTest');
     Route::post('mail/task/resend', 'Admin/mailTaskResend');
     Route::get('mail/logs', 'Admin/mailLogs');
     Route::get('mail/logs/export', 'Admin/mailLogsExport');
+    Route::get('mail/reject', 'Admin/mailRejectList');
+    Route::post('mail/reject/release', 'Admin/mailRejectRelease');
+    Route::post('mail/reject/add', 'Admin/mailRejectAdd');
     Route::post('mail/logs/resend', 'Admin/mailLogsResend');
     Route::post('mail/logs/clear', 'Admin/mailLogsClear');
 

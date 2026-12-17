@@ -1953,6 +1953,7 @@ class Admin extends BaseController
             'stat'       => $stat,
             'batches'    => $batches,
             'retryCount' => $retryCount,
+            'rejectCount' => mail_reject_count(),
             'menu'       => 'mail_logs',
         ]);
     }
@@ -2039,7 +2040,7 @@ class Admin extends BaseController
             'name'        => '日志补发 ' . date('m-d H:i'),
             'template_id' => $tplId,
             'scene'       => $scene,
-            'interval_ms' => 1200,
+            'interval_ms' => 10000,
             'emails'      => $emails,
         ]);
         if (!$ok) {
@@ -2383,6 +2384,77 @@ class Admin extends BaseController
             'Content-Type'        => 'text/csv; charset=utf-8',
             'Content-Disposition' => 'attachment; filename="' . $name . '"',
         ]);
+    }
+
+    /**
+     * 拒收名单：被拒收 / 地址不存在的邮箱自动进来，必须手动放出才会再发。
+     * 与「屏蔽后缀」不同：那个按域名整段屏蔽，这里是逐条地址。
+     */
+    public function mailRejectList()
+    {
+        mail_reject_ensure();
+        $kw   = trim((string) $this->request->param('kw', ''));
+        $kind = (string) $this->request->param('kind', '');
+        $page = max(1, (int) $this->request->param('page', 1));
+        $size = 50;
+
+        $q = Db::name('mail_reject_list');
+        if ($kw !== '') {
+            $q->whereLike('email', '%' . $kw . '%');
+        }
+        if ($kind !== '' && in_array($kind, ['invalid', 'spam', 'quota', 'auth', 'network', 'other'], true)) {
+            $q->where('kind', $kind);
+        }
+        $total = (int) (clone $q)->count();
+        $rows  = $q->order('id desc')->page($page, $size)->select()->toArray();
+        foreach ($rows as &$r) {
+            $r['kind_text'] = mail_log_kind_text((string) ($r['kind'] ?? ''));
+        }
+        unset($r);
+
+        $stat = ['all' => 0, 'invalid' => 0, 'spam' => 0];
+        try {
+            $stat['all'] = (int) Db::name('mail_reject_list')->count();
+            $stat['invalid'] = (int) Db::name('mail_reject_list')->where('kind', 'invalid')->count();
+            $stat['spam'] = (int) Db::name('mail_reject_list')->where('kind', 'spam')->count();
+        } catch (\Throwable $e) {
+        }
+
+        return view('admin/mail_reject', [
+            'rows'     => $rows,
+            'total'    => $total,
+            'page'     => $page,
+            'last'     => max(1, (int) ceil($total / $size)),
+            'kw'       => $kw,
+            'kind'     => $kind,
+            'kindTexts' => mail_log_kind_text(),
+            'stat'     => $stat,
+            'menu'     => 'mail_logs',
+        ]);
+    }
+
+    /** 放出（移出拒收名单） */
+    public function mailRejectRelease()
+    {
+        $ids = $this->request->post('ids/a', []);
+        $ids = array_values(array_filter(array_map('intval', is_array($ids) ? $ids : [])));
+        $one = trim((string) $this->request->post('email', ''));
+        if (!$ids && $one === '') {
+            return json(['code' => 1, 'msg' => '没有选中要放出的地址']);
+        }
+        $n = mail_reject_remove($ids, $one !== '' ? [$one] : []);
+        return json(['code' => 0, 'count' => $n, 'msg' => '已放出 ' . $n . ' 个地址，下次发送会重新投递']);
+    }
+
+    /** 手动加入拒收名单 */
+    public function mailRejectAdd()
+    {
+        $email = trim((string) $this->request->post('email', ''));
+        if ($email === '' || !filter_var($email, FILTER_VALIDATE_EMAIL)) {
+            return json(['code' => 1, 'msg' => '邮箱格式不对']);
+        }
+        mail_reject_add($email, 'spam', '管理员手动加入');
+        return json(['code' => 0, 'msg' => '已加入拒收名单']);
     }
 
     /** 保存一组 settings（写入或更新） */

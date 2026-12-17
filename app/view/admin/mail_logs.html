@@ -17,6 +17,7 @@
             <div>累计成功 <b style="font-size:18px;color:#00a32a;">{$stat.ok}</b> 封</div>
             <div>累计失败 <b style="font-size:18px;color:#d63638;">{$stat.fail}</b> 封</div>
             <div style="margin-left:auto;display:flex;gap:8px;">
+                <a class="btn btn-ghost" href="/admin/mail/reject">拒收名单（{$rejectCount}）</a>
                 <a class="btn btn-ghost" href="/admin/mail/logs/export?status={$status}&kw={$kw}&batch={$batch}&kind={$kind}">导出当前筛选 CSV</a>
                 <button class="btn btn-ghost" type="button" id="lg-clear">清理 7 天前的成功记录</button>
             </div>
@@ -30,7 +31,7 @@
             <a class="btn btn-ghost" style="font-size:12px;padding:2px 10px;color:#b26a00;" href="/admin/mail/logs?status=fail&kw={$kw}&batch={$batch}&kind=invalid">地址不存在 {$stat.invalid}</a>
             <a class="btn btn-ghost" style="font-size:12px;padding:2px 10px;color:#b26a00;" href="/admin/mail/logs?status=fail&kw={$kw}&batch={$batch}&kind=spam">被拒收 {$stat.spam}</a>
         </div>
-        <p class="tip" style="margin:8px 0 0;font-size:12.5px;">「地址不存在」「被拒收」属于地址或通道问题，补发无意义，不提供补发；其余失败可直接补发。</p>
+        <p class="tip" style="margin:8px 0 0;font-size:12.5px;">「地址不存在」「被拒收」会自动收进<strong>拒收名单</strong>并按条拦截，需在名单页手动放出才会再发（与按域名屏蔽的「屏蔽后缀」不同）；其余失败可直接补发。</p>
     </div>
 </div>
 

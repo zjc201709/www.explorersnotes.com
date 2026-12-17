@@ -1,0 +1,162 @@
+{extend name="admin/layout" /}
+
+{block name="title"}拒收名单{/block}
+
+{block name="content"}
+<div class="admin-head">
+    <h1>拒收名单</h1>
+    <p>被拒收、地址不存在的邮箱会自动收录到这里；在放出之前不会给它们发信。注意：这与「屏蔽后缀」不同，屏蔽后缀是按域名整段屏蔽。</p>
+</div>
+
+<div hidden>{:csrf_field()}</div>
+
+<div class="panel">
+    <div class="panel-head">概览</div>
+    <div class="panel-body">
+        <div style="display:flex;gap:24px;flex-wrap:wrap;align-items:center;">
+            <div>名单总数 <b style="font-size:18px;">{$stat.all}</b> 个</div>
+            <div>地址不存在 <b style="font-size:18px;color:#b26a00;">{$stat.invalid}</b> 个</div>
+            <div>被拒收 <b style="font-size:18px;color:#d63638;">{$stat.spam}</b> 个</div>
+            <div style="margin-left:auto;display:flex;gap:8px;">
+                <a class="btn btn-ghost" href="/admin/mail/logs">返回发信日志</a>
+            </div>
+        </div>
+    </div>
+</div>
+
+<div class="panel" style="margin-top:16px;">
+    <div class="panel-head">筛选 / 手动加入</div>
+    <div class="panel-body">
+        <form method="get" action="/admin/mail/reject" style="display:flex;gap:12px;flex-wrap:wrap;align-items:flex-end;">
+            <div class="form-row" style="margin:0;">
+                <label>邮箱包含</label>
+                <input class="input" type="text" name="kw" value="{$kw}" placeholder="如 qq.com">
+            </div>
+            <div class="form-row" style="margin:0;">
+                <label>类型</label>
+                <select class="input" name="kind">
+                    <option value="">全部</option>
+                    <option value="invalid" {if $kind == 'invalid'}selected{/if}>地址不存在</option>
+                    <option value="spam" {if $kind == 'spam'}selected{/if}>被拒收</option>
+                </select>
+            </div>
+            <button class="btn btn-primary" type="submit">筛选</button>
+            <a class="btn btn-ghost" href="/admin/mail/reject">重置</a>
+        </form>
+        <div style="display:flex;gap:8px;margin-top:12px;">
+            <input class="input" type="text" id="rj-new" placeholder="手动把一个地址加进名单，回车确认" style="max-width:340px;">
+        </div>
+    </div>
+</div>
+
+<div class="panel" style="margin-top:16px;">
+    <div class="panel-head" style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;">
+        <span>地址（共 {$total} 个）</span>
+        <button class="btn btn-primary" type="button" id="rj-release-sel" style="font-size:12.5px;padding:3px 12px;">放出选中</button>
+    </div>
+    <div class="panel-body">
+        <p class="tip" id="rj-tip" style="margin:0 0 10px;font-size:12.5px;"></p>
+        <table class="table">
+            <thead>
+                <tr>
+                    <th style="width:34px;"><input type="checkbox" id="rj-all" style="margin:0;"></th>
+                    <th>邮箱</th><th>类型</th><th>最后一次原因</th><th class="num">命中数</th><th>加入时间</th><th>操作</th>
+                </tr>
+            </thead>
+            <tbody>
+            {if $rows}
+            {foreach $rows as $r}
+            <tr>
+                <td><input type="checkbox" class="rj-ck" value="{$r.id}" style="margin:0;"></td>
+                <td>{$r.email}</td>
+                <td style="font-size:12.5px;color:{if $r.kind == 'invalid'}#b26a00{else /}#d63638{/if};">{$r.kind_text}</td>
+                <td class="tip" style="font-size:12.5px;">{$r.reason|default='—'}</td>
+                <td class="num">{$r.hits}</td>
+                <td class="tip nowrap" style="font-size:12.5px;">{$r.created_at}</td>
+                <td><button class="btn btn-ghost" type="button" data-release="{$r.id}" style="font-size:12px;padding:2px 10px;">放出</button></td>
+            </tr>
+            {/foreach}
+            {else /}
+            <tr><td colspan="7" class="tip">名单是空的，发信遇到被拒收或地址不存在时会自动收进来</td></tr>
+            {/if}
+            </tbody>
+        </table>
+
+        {if $last > 1}
+        <div style="display:flex;gap:8px;align-items:center;margin-top:14px;">
+            {if $page > 1}
+            <a class="btn btn-ghost" href="/admin/mail/reject?kw={$kw}&kind={$kind}&page={:max(1, $page-1)}">上一页</a>
+            {/if}
+            <span class="tip">第 {$page} / {$last} 页</span>
+            {if $page < $last}
+            <a class="btn btn-ghost" href="/admin/mail/reject?kw={$kw}&kind={$kind}&page={:min($last, $page+1)}">下一页</a>
+            {/if}
+        </div>
+        {/if}
+    </div>
+</div>
+{/block}
+
+{block name="script"}
+<script>
+(function () {
+    var tip = document.getElementById('rj-tip');
+    var token = (document.querySelector('input[name="_token"]') || {}).value || '';
+
+    function say(msg, bad) {
+        if (!tip) { if (bad) alert(msg); return; }
+        tip.style.color = bad ? '#d63638' : '#00a32a';
+        tip.textContent = msg;
+        if (!bad) setTimeout(function () { location.reload(); }, 900);
+    }
+    function post(url, data) {
+        var fd = new FormData();
+        if (token) fd.append('_token', token);
+        Object.keys(data).forEach(function (k) {
+            if (Array.isArray(data[k])) { data[k].forEach(function (v) { fd.append(k + '[]', v); }); }
+            else { fd.append(k, data[k]); }
+        });
+        return fetch(url, { method: 'POST', body: fd, credentials: 'same-origin' }).then(function (r) { return r.json(); });
+    }
+
+    var all = document.getElementById('rj-all');
+    if (all) all.addEventListener('change', function () {
+        document.querySelectorAll('.rj-ck').forEach(function (c) { c.checked = all.checked; });
+    });
+
+    document.addEventListener('click', function (e) {
+        var b = e.target.closest ? e.target.closest('button[data-release]') : null;
+        if (!b) return;
+        if (!confirm('把这个地址放出？放出后下次发送会重新投递。')) return;
+        b.disabled = true;
+        post('/admin/mail/reject/release', { ids: [b.getAttribute('data-release')] })
+            .then(function (res) { b.disabled = false; say(res.msg || '已放出', res.code !== 0); })
+            .catch(function () { b.disabled = false; say('请求失败', true); });
+    });
+
+    var selBtn = document.getElementById('rj-release-sel');
+    if (selBtn) selBtn.addEventListener('click', function () {
+        var ids = [];
+        document.querySelectorAll('.rj-ck:checked').forEach(function (c) { ids.push(c.value); });
+        if (!ids.length) { alert('先勾选要放出的地址'); return; }
+        if (!confirm('放出选中的 ' + ids.length + ' 个地址？')) return;
+        selBtn.disabled = true;
+        post('/admin/mail/reject/release', { ids: ids })
+            .then(function (res) { selBtn.disabled = false; say(res.msg || '已放出', res.code !== 0); })
+            .catch(function () { selBtn.disabled = false; say('请求失败', true); });
+    });
+
+    var addEl = document.getElementById('rj-new');
+    if (addEl) addEl.addEventListener('keydown', function (e) {
+        if (e.key !== 'Enter') return;
+        e.preventDefault();
+        var v = (addEl.value || '').trim();
+        if (!v) return;
+        post('/admin/mail/reject/add', { email: v }).then(function (res) {
+            if (res.code === 0) { addEl.value = ''; say(res.msg || '已加入'); }
+            else { say(res.msg || '加入失败', true); }
+        });
+    });
+})();
+</script>
+{/block}

@@ -1824,22 +1824,22 @@ if (!function_exists('mail_log_ensure')) {
                 return 'invalid';
             }
         }
-        // 被反垃圾策略拒收
+        // 配额/限流（先判：Zoho 等把限流文案里塞了 help 链接，含 policy 字样，不能先被垃圾判定吃掉）
         foreach ([
-            'spam', 'blacklist', 'blocked', 'block list', 'blocklist',
-            'policy', '5.7.1', 'reputation', 'not authorized', 'rejected due to',
-        ] as $k) {
-            if (strpos($e, $k) !== false) {
-                return 'spam';
-            }
-        }
-        // 配额/限流
-        foreach ([
-            'quota', 'limit', 'exceed', 'too many', '5.4.5', '5.7.0', 'rate',
-            'daily', 'throttl',
+            'quota', 'limit', 'exceed', 'too many', '5.4.5', '5.4.6', '5.7.0', 'rate',
+            'daily', 'throttl', 'unusual', 'sending activity', 'try after',
         ] as $k) {
             if (strpos($e, $k) !== false) {
                 return 'quota';
+            }
+        }
+        // 被反垃圾策略拒收
+        foreach ([
+            'spam', 'blacklist', 'blocked', 'block list', 'blocklist',
+            '5.7.1', 'reputation', 'rejected due to',
+        ] as $k) {
+            if (strpos($e, $k) !== false) {
+                return 'spam';
             }
         }
         // 认证
@@ -1861,6 +1861,136 @@ if (!function_exists('mail_log_ensure')) {
     function mail_log_retryable(string $kind): bool
     {
         return !in_array($kind, ['invalid', 'spam'], true);
+    }
+
+    /* ================= 拒收名单（按具体地址，和屏蔽后缀不是一回事） =================
+     * 被拒收 / 地址不存在的邮箱自动进名单，发送前直接拦掉；
+     * 需要人工「放出」才会再发。屏蔽后缀是按域名整段屏蔽，这里是逐条地址。
+     */
+    function mail_reject_ensure(): void
+    {
+        static $done = false;
+        if ($done) {
+            return;
+        }
+        $done = true;
+        try {
+            \think\facade\Db::execute(
+                "CREATE TABLE IF NOT EXISTS `mail_reject_list` (
+                  `id` int unsigned NOT NULL AUTO_INCREMENT,
+                  `email` varchar(190) NOT NULL DEFAULT '',
+                  `kind` varchar(16) NOT NULL DEFAULT '',
+                  `reason` varchar(480) NOT NULL DEFAULT '',
+                  `hits` int unsigned NOT NULL DEFAULT 1,
+                  `created_at` datetime DEFAULT NULL,
+                  `updated_at` datetime DEFAULT NULL,
+                  PRIMARY KEY (`id`),
+                  UNIQUE KEY `uk_email` (`email`),
+                  KEY `idx_kind` (`kind`)
+                ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4"
+            );
+        } catch (\Throwable $e) {
+        }
+    }
+
+    /** 收进拒收名单（重复命中只累加次数） */
+    function mail_reject_add(string $email, string $kind, string $reason = ''): void
+    {
+        $email = strtolower(trim($email));
+        if ($email === '' || !filter_var($email, FILTER_VALIDATE_EMAIL)) {
+            return;
+        }
+        mail_reject_ensure();
+        try {
+            $hit = \think\facade\Db::name('mail_reject_list')->where('email', $email)->find();
+            if ($hit) {
+                \think\facade\Db::name('mail_reject_list')->where('id', $hit['id'])->update([
+                    'hits'       => (int) $hit['hits'] + 1,
+                    'kind'       => $kind !== '' ? $kind : (string) $hit['kind'],
+                    'reason'     => mb_substr($reason, 0, 470),
+                    'updated_at' => date('Y-m-d H:i:s'),
+                ]);
+                return;
+            }
+            \think\facade\Db::name('mail_reject_list')->insert([
+                'email'      => $email,
+                'kind'       => $kind,
+                'reason'     => mb_substr($reason, 0, 470),
+                'hits'       => 1,
+                'created_at' => date('Y-m-d H:i:s'),
+                'updated_at' => date('Y-m-d H:i:s'),
+            ]);
+        } catch (\Throwable $e) {
+        }
+    }
+
+    /** 单条查询：是否在拒收名单 */
+    function mail_reject_has(string $email): bool
+    {
+        $email = strtolower(trim($email));
+        if ($email === '') {
+            return false;
+        }
+        mail_reject_ensure();
+        try {
+            return (bool) \think\facade\Db::name('mail_reject_list')->where('email', $email)->count();
+        } catch (\Throwable $e) {
+            return false;
+        }
+    }
+
+    /** 批量查询：返回命中的邮箱集合（小写 => true） */
+    function mail_reject_hits(array $emails): array
+    {
+        $emails = array_values(array_unique(array_filter(array_map(function ($e) {
+            return strtolower(trim((string) $e));
+        }, $emails))));
+        if (!$emails) {
+            return [];
+        }
+        mail_reject_ensure();
+        $out = [];
+        foreach (array_chunk($emails, 500) as $chunk) {
+            try {
+                $rows = \think\facade\Db::name('mail_reject_list')->whereIn('email', $chunk)->column('email');
+                foreach ($rows as $e) {
+                    $out[strtolower((string) $e)] = true;
+                }
+            } catch (\Throwable $e) {
+            }
+        }
+        return $out;
+    }
+
+    /** 放出（移出拒收名单） */
+    function mail_reject_remove(array $ids = [], array $emails = []): int
+    {
+        mail_reject_ensure();
+        $n = 0;
+        try {
+            if ($ids) {
+                $n += (int) \think\facade\Db::name('mail_reject_list')->whereIn('id', array_map('intval', $ids))->delete();
+            }
+            if ($emails) {
+                $emails = array_map(function ($e) {
+                    return strtolower(trim((string) $e));
+                }, $emails);
+                $n += (int) \think\facade\Db::name('mail_reject_list')->whereIn('email', $emails)->delete();
+            }
+        } catch (\Throwable $e) {
+        }
+        return $n;
+    }
+
+    /** 拒收名单数量 */
+    function mail_reject_count(): int
+    {
+        mail_reject_ensure();
+        try {
+            return (int) \think\facade\Db::name('mail_reject_list')->count();
+        } catch (\Throwable $e) {
+            return 0;
+        }
     }
 
     /** 分类中文名；不传参数返回整张映射表 */
