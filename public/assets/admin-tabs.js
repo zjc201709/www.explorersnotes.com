@@ -253,17 +253,9 @@
   }
   function activate(i) {
     if (i < 0 || i >= tabs.length) return;
-    var prev = cur;
-    var switched = !!prev && prev !== tabs[i].url;
     active = i;
     cur = tabs[i].url;
     ensureFrame(cur);
-    // 切到另一个标签时重新加载该页，保证看到的是最新数据
-    if (switched && frameMap[cur]) {
-      try { frameMap[cur].contentWindow.location.reload(); } catch (e) {
-        try { frameMap[cur].src = withEmbed(cur); } catch (err) {}
-      }
-    }
     var useHome = (cur === homeUrl);
     pageEl.style.display = useHome ? '' : 'none';
     frames.style.display = useHome ? 'none' : 'block';
@@ -518,6 +510,22 @@
   render();
   save();
 
+  /**
+   * 预加载所有已保存的标签页：外壳刷新后把这些 iframe 在后台逐个建好，
+   * 之后点标签就是已经渲染好的页面，不会再卡一下。
+   */
+  function preloadTabs() {
+    var queue = tabs.filter(function (t) {
+      return t && t.url && t.url !== homeUrl && !frameMap[t.url];
+    }).map(function (t) { return t.url; });
+    (function next() {
+      var url = queue.shift();
+      if (!url) return;
+      try { ensureFrame(url); } catch (e) {}
+      setTimeout(next, 180);
+    })();
+  }
+
   // 刷新外壳页时留在原来那个标签，不回落到仪表盘
   if (!isHomePage) {
     try { localStorage.setItem(KEY_ACTIVE, cur); } catch (e) {}
@@ -527,4 +535,7 @@
     var si = savedActive ? find(savedActive) : -1;
     if (si > 0) { activate(si); }
   }
+
+  // 首屏渲染完成后，把其余标签页挨个预加载（间隔 180ms，避免一次并发太多把首页拖慢）
+  setTimeout(preloadTabs, 400);
 })();
