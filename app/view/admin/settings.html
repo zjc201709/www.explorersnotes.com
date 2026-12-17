@@ -111,8 +111,8 @@
                 <input class="input" type="text" name="about_desc" value="{$settings.about_desc|default=''}" maxlength="255">
             </div>
             <div class="form-row">
-                <label>页面正文 <span class="tip">支持 HTML（p、h2、h3、ul、a、img 等），前台访问地址 /about</span></label>
-                <textarea class="textarea" name="about_content" style="min-height:260px;font-family:ui-monospace,Menlo,monospace;font-size:13px;">{$settings.about_content|default=''}</textarea>
+                <label>页面正文 <span class="tip">可视化编辑器：标题、加粗、颜色、列表、表格、图片、链接、代码、源码模式都有；前台访问地址 /about</span></label>
+                <textarea class="rte-source" name="about_content" data-rte style="min-height:320px;">{$settings.about_content|default=''}</textarea>
             </div>
         </div>
 
