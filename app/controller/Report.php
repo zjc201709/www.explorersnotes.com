@@ -60,6 +60,22 @@ class Report extends BaseController
             'created_at'  => date('Y-m-d H:i:s'),
         ]);
 
+        // 匿名提醒内容作者：只说「被举报」，不带举报人、不带举报原因与详情
+        $ownerId = (int) ($row['user_id'] ?? 0);
+        if ($ownerId > 0 && $ownerId !== (int) $me['id']) {
+            $urls = [
+                'topic'   => '/bbs/d/' . $target,
+                'reply'   => '/bbs/d/' . $parentId,
+                'article' => '/archives/' . $target,
+                'comment' => '/archives/' . $parentId,
+            ];
+            notification_add($ownerId, 0, 'deleted', [
+                'topic_id' => $type === 'topic' ? $target : ($type === 'reply' ? $parentId : 0),
+                'excerpt'  => '你发布的' . $label . '被其他用户举报，管理员会尽快核实处理',
+                'url'      => $urls[$type] ?? '/',
+            ]);
+        }
+
         return json(['code' => 0, 'msg' => '举报已提交，管理员会尽快处理']);
     }
 }
