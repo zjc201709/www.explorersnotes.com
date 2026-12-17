@@ -64,7 +64,13 @@
             <a class="btn {if $status == 'ok'}btn-primary{else /}btn-ghost{/if}" href="/admin/mail/task/{$task.id}?status=ok">成功 {$cnt.ok}</a>
             <a class="btn {if $status == 'fail'}btn-primary{else /}btn-ghost{/if}" href="/admin/mail/task/{$task.id}?status=fail">失败 {$cnt.fail}</a>
             <a class="btn {if $status == 'skip'}btn-primary{else /}btn-ghost{/if}" href="/admin/mail/task/{$task.id}?status=skip">未发送 {$cnt.skip}</a>
+            {if $cnt.pending > 0}
+            <a class="btn {if $status == 'pending'}btn-primary{else /}btn-ghost{/if}" href="/admin/mail/task/{$task.id}?status=pending">待发送 {$cnt.pending}</a>
+            {/if}
         </div>
+        <p class="tip" id="tk-empty-tip" style="margin:0 0 10px;{if $rows}display:none;{/if}">
+            当前筛选（{$statusText}）下没有收件人记录
+        </p>
 
         <table class="table">
             <thead>

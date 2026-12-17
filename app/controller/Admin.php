@@ -2480,6 +2480,7 @@ class Admin extends BaseController
             'page'   => $page,
             'last'   => $res['last'],
             'status' => $status,
+            'statusText' => ['all' => '全部', 'ok' => '成功', 'fail' => '失败', 'skip' => '未发送', 'pending' => '待发送'][$status] ?? '全部',
             'cnt'    => $cnt,
             'hourUsed'  => \app\service\MailTask::hourlyUsed(),
             'hourLimit' => (int) setting('mail_hour_limit', '45'),
