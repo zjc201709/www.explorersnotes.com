@@ -245,11 +245,25 @@
     frameMap[url] = f;
   }
 
+  /** 重新加载某个标签的 iframe */
+  function reloadTab(url) {
+    var f = frameMap[url];
+    if (!f) return;
+    try { f.contentWindow.location.reload(); } catch (e) { f.src = withEmbed(url); }
+  }
   function activate(i) {
     if (i < 0 || i >= tabs.length) return;
+    var prev = cur;
+    var switched = !!prev && prev !== tabs[i].url;
     active = i;
     cur = tabs[i].url;
     ensureFrame(cur);
+    // 切到另一个标签时重新加载该页，保证看到的是最新数据
+    if (switched && frameMap[cur]) {
+      try { frameMap[cur].contentWindow.location.reload(); } catch (e) {
+        try { frameMap[cur].src = withEmbed(cur); } catch (err) {}
+      }
+    }
     var useHome = (cur === homeUrl);
     pageEl.style.display = useHome ? '' : 'none';
     frames.style.display = useHome ? 'none' : 'block';
@@ -373,7 +387,12 @@
       var a = document.createElement('a');
       a.href = t.url;
       a.textContent = t.title;
-      a.addEventListener('click', function (e) { e.preventDefault(); activate(i); });
+      a.addEventListener('click', function (e) {
+        e.preventDefault();
+        // 点已激活的标签＝刷新当前页
+        if (i === active) { reloadTab(tabs[i].url); return; }
+        activate(i);
+      });
 
       var x = document.createElement('button');
       x.type = 'button';
