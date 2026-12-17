@@ -17,21 +17,32 @@ class Article extends BaseController
             ->field('a.*,c.name as category_name,c.slug as category_slug,c.description as category_desc,u.nickname as author_name,u.username as author_username,u.avatar as author_avatar,u.bio as author_bio')
             ->where('a.id', (int) $id)->find();
 
-        if (!$article || (!(int) $article['status'] && !is_admin())) {
+        if (!$article || (!(int) $article['status'] && !can_see_hidden())) {
             abort(404, '文章不存在或已下线');
         }
+        // 被举报处理过（status=0）的文章仅管理员可见
+        $adminView = can_see_hidden();
+        $article['is_hidden'] = (int) $article['status'] !== 1;
 
-        // 阅读数按后台规则去重（每天/每小时/每12小时一次，或每次都记）
-        if (view_should_count('articles', (int) $article['id'])) {
+        // 阅读数按后台规则去重（每天/每小时/每12小时一次，或每次都记）；已隐藏的文章不计数
+        if (!$article['is_hidden'] && view_should_count('articles', (int) $article['id'])) {
             Db::name('articles')->where('id', $article['id'])->inc('views')->update();
         }
 
-        $comments = Db::name('comments')->alias('c')
+        $cmtQ = Db::name('comments')->alias('c')
             ->leftJoin('users u', 'u.id = c.user_id')
             ->field('c.*,u.nickname,u.avatar,u.role')
-            ->where('c.article_id', $article['id'])
-            ->where('c.status', 1)
-            ->order('c.id asc')->select()->toArray();
+            ->where('c.article_id', $article['id']);
+        if ($adminView) {
+            $cmtQ->whereIn('c.status', [0, 1]);
+        } else {
+            $cmtQ->where('c.status', 1);
+        }
+        $comments = $cmtQ->order('c.id asc')->select()->toArray();
+        foreach ($comments as &$cm) {
+            $cm['is_hidden'] = (int) ($cm['status'] ?? 1) !== 1;
+        }
+        unset($cm);
 
         // 组装两级评论
         $tree = [];

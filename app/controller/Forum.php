@@ -210,9 +210,12 @@ class Forum extends BaseController
             ->field('t.*,u.nickname,u.username,u.avatar,u.bio,u.role,b.name as board_name,b.slug as board_slug,b.color as board_color')
             ->where('t.id', (int) $id)->find();
 
-        if (!$topic || (!(int) $topic['status'] && !is_admin())) {
+        if (!$topic || (!(int) $topic['status'] && !can_see_hidden())) {
             abort(404, '主题不存在或已删除');
         }
+        // 被举报处理过（status=0）的内容仅管理员可见，前台要打上明显标记
+        $adminView = can_see_hidden();
+        $topic['is_hidden'] = (int) $topic['status'] !== 1;
 
         if (view_should_count('topics', (int) $topic['id'])) {
             Db::name('topics')->where('id', $topic['id'])->inc('views')->update();
@@ -229,7 +232,13 @@ class Forum extends BaseController
 
         $page  = max(1, (int) $this->request->param('page', 1));
         $per   = 20;
-        $total = Db::name('replies')->where('topic_id', $topic['id'])->where('status', 1)->count();
+        $totalQ = Db::name('replies')->where('topic_id', $topic['id']);
+        if ($adminView) {
+            $totalQ->whereIn('status', [0, 1]);
+        } else {
+            $totalQ->where('status', 1);
+        }
+        $total = $totalQ->count();
 
         // 楼层树需要父子同页，回复数不多的主题一次性载入
         $allInOne = $total <= 300;
@@ -237,7 +246,12 @@ class Forum extends BaseController
         $baseQuery = Db::name('replies')->alias('r')
             ->leftJoin('users u', 'u.id = r.user_id')
             ->field('r.*,u.nickname,u.username,u.avatar,u.role')
-            ->where('r.topic_id', $topic['id'])->where('r.status', 1);
+            ->where('r.topic_id', $topic['id']);
+        if ($adminView) {
+            $baseQuery->whereIn('r.status', [0, 1]);
+        } else {
+            $baseQuery->where('r.status', 1);
+        }
 
         $rawReplies = $allInOne
             ? $baseQuery->order('r.id asc')->select()->toArray()
@@ -260,6 +274,8 @@ class Forum extends BaseController
             $plain = ltrim(strip_tags((string) $rr['content']));
             $rr['has_mention'] = strpos($plain, '@') === 0 ? 1 : 0;
             $rr['depth']       = 0;
+            // 被举报处理过的回复：只有管理员看得到，前台要标出来
+            $rr['is_hidden']   = (int) ($rr['status'] ?? 1) !== 1;
         }
         unset($rr);
 

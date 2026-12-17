@@ -49,6 +49,21 @@ if (!function_exists('is_admin')) {
     }
 }
 
+if (!function_exists('can_see_hidden')) {
+    /**
+     * 是否能看到被举报处理过的内容（软删除）
+     * 只有拥有「进入管理后台」权限的人可见，普通用户一律看不到
+     */
+    function can_see_hidden(?array $user = null): bool
+    {
+        $user = $user ?? current_user();
+        if (!$user) {
+            return false;
+        }
+        return is_admin($user) || can('admin.access', $user);
+    }
+}
+
 if (!function_exists('role_of')) {
     /** 读取角色（含权限数组） */
     function role_of(?array $user = null): ?array

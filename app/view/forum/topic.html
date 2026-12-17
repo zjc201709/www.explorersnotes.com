@@ -20,6 +20,12 @@
     </div>
 
     <div class="topic-head">
+        {if $topic.is_hidden}
+        <div class="hidden-notice">
+            <b>这条主题已被举报并处理，普通用户看不到</b>
+            <span>当前是管理员视角，可以查看原文。如需恢复，请到后台举报处理或主题管理里操作。</span>
+        </div>
+        {/if}
         <span class="tag-board" style="--tag-bg:{$topic.board_color};background:{$topic.board_color};">{$topic.board_name}</span>
         {if $topic.is_top}<span class="pin">置顶</span>{/if}
         {if $topic.is_closed}<span class="pin">已关闭</span>{/if}
@@ -86,7 +92,7 @@
 
         <div class="reply-list">
             {volist name="replies" id="r" key="k"}
-            <div class="reply{if $r.depth > 0} is-child depth-{$r.depth}{/if}" id="reply-{$r.id}"{if $r.depth > 0} style="margin-left:{:intval($r['depth']) * 34}px"{/if}>
+            <div class="reply{if $r.depth > 0} is-child depth-{$r.depth}{/if}{if $r.is_hidden} is-hidden-reply{/if}" id="reply-{$r.id}"{if $r.depth > 0} style="margin-left:{:intval($r['depth']) * 34}px"{/if}>
                 <a href="{:author_url($r.username, $r.user_id)}">
                     {:avatar_html($r['avatar'] ?? '', $r['nickname'] ?? '', $r['username'] ?? '', 'avatar')}
                 </a>
@@ -98,6 +104,7 @@
                         <div class="r-who">
                             <a href="{:author_url($r.username, $r.user_id)}"><strong>{$r.nickname}</strong></a>
                             {if $r.role == 'admin'}<span class="badge-admin">站长</span>{/if}
+                            {if $r.is_hidden}<span class="badge-hidden">已被举报处理</span>{/if}
                             <span class="floor">#{$floorBase + $k}</span>
                         </div>
                         <div class="r-right">

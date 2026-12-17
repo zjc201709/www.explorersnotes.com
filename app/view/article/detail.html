@@ -26,6 +26,12 @@
     {/if}
 
     <article class="article">
+        {if $article.is_hidden}
+        <div class="hidden-notice">
+            <b>这条文章已被举报并处理，普通用户看不到</b>
+            <span>当前是管理员视角，可以查看原文。如需恢复，请到后台举报处理或文章管理里操作。</span>
+        </div>
+        {/if}
         <div class="article-head">
             <a class="cat-link" data-slug="{$article.category_slug}" style="{:cat_chip_style($article.category_slug)}" href="/archives/category/{$article.category_slug}">{$article.category_name}</a>
             <h1>{$article.title}</h1>
@@ -110,12 +116,13 @@
         {else /}
 
         {volist name="comments" id="cm"}
-        <div class="comment">
+        <div class="comment{if $cm.is_hidden} is-hidden-comment{/if}">
             {:avatar_html($cm['avatar'] ?? '', $cm['nickname'] ?? '', $cm['username'] ?? '', 'avatar avatar-sm')}
             <div>
                 <div class="head">
                     <strong>{$cm.nickname}</strong>
                     {if $cm.role == 'admin'}<span class="badge-admin">站长</span>{/if}
+                    {if $cm.is_hidden}<span class="badge-hidden">已被举报处理</span>{/if}
                     <span>{$cm.created_at|time_ago}</span>
                     <button class="reply-btn" type="button" data-parent="{$cm.id}" data-name="{$cm.nickname}">回复</button>
                     {if $me}
@@ -127,12 +134,13 @@
                 {notempty name="cm.children"}
                 <div class="children">
                     {volist name="cm.children" id="child"}
-                    <div class="comment">
+                    <div class="comment{if $child.is_hidden} is-hidden-comment{/if}">
                         {:avatar_html($child['avatar'] ?? '', $child['nickname'] ?? '', $child['username'] ?? '', 'avatar avatar-sm')}
                         <div>
                             <div class="head">
                                 <strong>{$child.nickname}</strong>
                                 {if $child.role == 'admin'}<span class="badge-admin">站长</span>{/if}
+                                {if $child.is_hidden}<span class="badge-hidden">已被举报处理</span>{/if}
                                 <span>{$child.created_at|time_ago}</span>
                             </div>
                             <p class="text">{$child.content}</p>
