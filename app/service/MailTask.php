@@ -484,11 +484,13 @@ class MailTask
                 0 => '待发送', 1 => '发送中', 2 => '已暂停', 3 => '已完成', 4 => '已终止',
             ][(int) $r['status']] ?? '未知';
             $r['interval_text'] = round(((int) $r['interval_ms']) / 1000, 1) . ' 秒/封';
+            $r['left'] = max(0, (int) $r['total'] - $finished);
             $r['eta'] = 0;
             if ((int) $r['status'] === 0 || (int) $r['status'] === 1) {
-                $left = max(0, (int) $r['total'] - $finished);
-                $r['eta'] = (int) ceil($left * ((int) $r['interval_ms'] + 400) / 1000);
+                $r['eta'] = (int) ceil($r['left'] * ((int) $r['interval_ms'] + 400) / 1000);
             }
+            // 列表不下发密钥，触发执行时由服务端自己查
+            unset($r['secret']);
         }
         unset($r);
         return $rows;
