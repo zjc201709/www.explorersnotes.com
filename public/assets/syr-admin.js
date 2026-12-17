@@ -1,6 +1,6 @@
 /**
  * 后台通用 UI（layui 版）
- * - 统一暴露 SyrUI：提示 / 确认 / 加载 / 表格
+ * - 统一暴露 SyrAdmin：提示 / 确认 / 加载 / 表格
  * - 服务端 flash 消息自动转成 layui 的轻提示
  * - layer 弹层默认样式（标题栏、关闭按钮）与后台一致
  */
@@ -11,7 +11,7 @@
   var isReady = false;
 
   function onReady(cb) {
-    if (isReady) { cb(window.SyrUI); return; }
+    if (isReady) { cb(window.SyrAdmin); return; }
     readyCbs.push(cb);
   }
 
@@ -101,7 +101,7 @@
       }
     };
 
-    window.SyrUI = UI;
+    window.SyrAdmin = UI;
     isReady = true;
     readyCbs.forEach(function (cb) { try { cb(UI); } catch (e) {} });
     readyCbs = [];
