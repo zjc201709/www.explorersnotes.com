@@ -3191,12 +3191,98 @@ class Admin extends BaseController
         ]);
     }
 
+    /** 菜单链接选择器：列出站内可选的分类 / 文章 / 帖子标签 / 帖子 / 版块 */
+    public function navPicker()
+    {
+        $type = (string) $this->request->param('type', 'cat');
+        $kw   = trim((string) $this->request->param('kw', ''));
+        $out  = [];
+
+        if ($type === 'cat') {
+            $q = Db::name('categories')->order('sort asc,id asc');
+            if ($kw !== '') {
+                $q->whereLike('name', '%' . $kw . '%');
+            }
+            foreach ($q->field('id,name,slug')->limit(200)->select()->toArray() as $r) {
+                $out[] = ['title' => (string) $r['name'], 'sub' => '文章分类', 'url' => '/archives/category/' . $r['slug']];
+            }
+        } elseif ($type === 'article') {
+            $q = Db::name('articles')->where('status', 1)->order('id desc');
+            if ($kw !== '') {
+                $q->whereLike('title', '%' . $kw . '%');
+            }
+            foreach ($q->field('id,title,created_at')->limit(100)->select()->toArray() as $r) {
+                $out[] = ['title' => (string) $r['title'], 'sub' => '文章 #' . $r['id'] . ' · ' . substr((string) $r['created_at'], 0, 10), 'url' => '/archives/' . $r['id']];
+            }
+        } elseif ($type === 'tag') {
+            $q = Db::name('tags')->order('id desc');
+            if ($kw !== '') {
+                $q->whereLike('name', '%' . $kw . '%');
+            }
+            foreach ($q->field('id,name')->limit(200)->select()->toArray() as $r) {
+                $out[] = ['title' => '#' . $r['name'], 'sub' => '文章标签', 'url' => '/tag/' . rawurlencode((string) $r['name'])];
+            }
+        } elseif ($type === 'ftag') {
+            // 帖子标签（论坛里用的话题标签）
+            $q = Db::name('topics')->where('status', 1)->where('tags', '<>', '')->order('id desc');
+            if ($kw !== '') {
+                $q->whereLike('tags', '%' . $kw . '%');
+            }
+            $seen = [];
+            foreach ($q->field('tags')->limit(400)->select()->toArray() as $r) {
+                foreach (preg_split('/[,，\s]+/u', (string) $r['tags']) as $t) {
+                    $t = trim($t);
+                    if ($t === '' || isset($seen[$t])) {
+                        continue;
+                    }
+                    $seen[$t] = 1;
+                    $out[] = ['title' => '#' . $t, 'sub' => '帖子标签', 'url' => '/bbs/tag/' . rawurlencode($t)];
+                }
+            }
+            $out = array_slice($out, 0, 200);
+        } elseif ($type === 'topic') {
+            $q = Db::name('topics')->where('status', 1)->order('id desc');
+            if ($kw !== '') {
+                $q->whereLike('title', '%' . $kw . '%');
+            }
+            foreach ($q->field('id,title,created_at')->limit(50)->select()->toArray() as $r) {
+                $out[] = ['title' => (string) $r['title'], 'sub' => '帖子 #' . $r['id'] . ' · ' . substr((string) $r['created_at'], 0, 10), 'url' => '/bbs/d/' . $r['id']];
+            }
+        } elseif ($type === 'board') {
+            $q = Db::name('boards')->order('sort asc,id asc');
+            if ($kw !== '') {
+                $q->whereLike('name', '%' . $kw . '%');
+            }
+            foreach ($q->field('id,name,slug')->limit(100)->select()->toArray() as $r) {
+                $out[] = ['title' => (string) $r['name'], 'sub' => '论坛版块', 'url' => '/bbs/t/' . $r['slug']];
+            }
+        } elseif ($type === 'page') {
+            $fixed = [
+                ['首页', '/'], ['探索论坛', '/bbs'], ['论坛标签', '/bbs/tags'], ['我的关注', '/bbs/following'],
+                ['个人中心', '/user'], ['登录', '/login'], ['注册', '/register'], ['找回密码', '/forgot'],
+                ['网站地图', '/sitemap'],
+            ];
+            foreach ($fixed as $f) {
+                if ($kw !== '' && mb_stripos($f[0], $kw) === false) {
+                    continue;
+                }
+                $out[] = ['title' => $f[0], 'sub' => '站内页面', 'url' => $f[1]];
+            }
+        }
+
+        return json(['code' => 0, 'data' => $out]);
+    }
+
     public function navSave()
     {
         $id   = (int) $this->request->post('id');
         $name = trim((string) $this->request->post('name'));
         $url  = trim((string) $this->request->post('url'));
+        $ajax = $this->request->isAjax();
         if ($id <= 0 || $name === '' || $url === '') {
+            if ($ajax) {
+                return json(['code' => 1, 'msg' => '名称和链接不能为空']);
+            }
             return redirect(back_url())->with('error', '名称和链接不能为空');
         }
         if (!preg_match('#^(https?://|/)#i', $url)) {
@@ -3214,6 +3300,9 @@ class Admin extends BaseController
             'status' => (int) $this->request->post('status', 1) ? 1 : 0,
         ]);
 
+        if ($ajax) {
+            return json(['code' => 0, 'msg' => '已保存', 'data' => ['name' => mb_substr($name, 0, 30), 'url' => $url]]);
+        }
         return redirect(back_url())->with('success', '导航已保存');
     }
 
@@ -3239,6 +3328,9 @@ class Admin extends BaseController
         $id = (int) $this->request->post('id');
         Db::name('navs')->where('id', $id)->delete();
 
+        if ($this->request->isAjax()) {
+            return json(['code' => 0, 'msg' => '已删除']);
+        }
         return redirect(back_url())->with('success', '已删除');
     }
 

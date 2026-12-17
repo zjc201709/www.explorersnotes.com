@@ -165,6 +165,7 @@ Route::post('mail/test', 'Admin/mailTest');
     Route::post('role/delete', 'Admin/roleDelete');
 
     Route::get('navs', 'Admin/navs');
+    Route::get('nav/picker', 'Admin/navPicker');
     Route::post('nav/save', 'Admin/navSave');
     Route::post('nav/add', 'Admin/navAdd');
     Route::post('nav/delete', 'Admin/navDelete');

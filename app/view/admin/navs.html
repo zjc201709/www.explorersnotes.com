@@ -3,8 +3,62 @@
 {block name="title"}导航菜单{/block}
 
 {block name="content"}
+<style>
+.nv-list{display:flex;flex-direction:column;gap:10px;}
+.nv-row{background:#fff;border:1px solid #e3e6eb;border-radius:8px;padding:12px 14px;}
+.nv-row.is-drag{box-shadow:0 8px 24px rgba(0,0,0,.12);}
+.nv-top{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:10px;}
+.nv-grip{color:#a7adba;cursor:grab;font-size:16px;user-select:none;letter-spacing:-2px;}
+.nv-idx{color:#98a2b3;font-size:12px;width:26px;}
+.nv-name{max-width:220px;}
+.nv-ops{margin-left:auto;display:flex;gap:6px;}
+.nv-line{display:flex;align-items:center;gap:8px;flex-wrap:wrap;}
+.nv-line label{font-size:12.5px;color:#646970;flex:none;width:56px;}
+.nv-url{flex:1;min-width:200px;}
+.nv-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin-top:10px;}
+.nv-grid .field{display:flex;flex-direction:column;gap:4px;}
+.nv-grid .field span{font-size:12px;color:#8a94a6;}
+.nv-grid select,.nv-grid input{width:100%;height:34px;border:1px solid #d6dbe4;border-radius:6px;padding:0 8px;background:#fff;font-size:13px;color:#1f2430;}
+.nv-pick-btn{flex:none;height:34px;}
+.nv-chip{display:none;font-size:12px;color:#1677ff;background:rgba(22,119,255,.08);border-radius:4px;padding:2px 8px;max-width:340px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
+
+/* 选择器弹层：固定定位、高层级，不会被下拉/表格遮挡 */
+.nv-mask{position:fixed;inset:0;background:rgba(15,23,42,.45);z-index:99990;display:none;}
+.nv-mask.is-open{display:block;}
+.nv-modal{position:fixed;z-index:99991;left:50%;top:50%;transform:translate(-50%,-50%);width:min(760px,94vw);max-height:82vh;background:#fff;border-radius:12px;display:none;flex-direction:column;overflow:hidden;box-shadow:0 24px 64px rgba(15,23,42,.28);}
+.nv-modal.is-open{display:flex;}
+.nv-modal-head{display:flex;align-items:center;gap:10px;padding:14px 16px;border-bottom:1px solid #eef1f5;}
+.nv-modal-head h3{margin:0;font-size:15px;}
+.nv-modal-close{margin-left:auto;border:0;background:none;font-size:20px;line-height:1;cursor:pointer;color:#8a94a6;}
+.nv-tabs{display:flex;gap:6px;flex-wrap:wrap;padding:10px 16px 0;}
+.nv-tab{border:1px solid #e3e6eb;background:#fff;border-radius:999px;padding:4px 12px;font-size:12.5px;cursor:pointer;color:#3b4252;}
+.nv-tab.is-on{background:#1677ff;border-color:#1677ff;color:#fff;}
+.nv-search{display:flex;gap:8px;padding:10px 16px;}
+.nv-search input{flex:1;height:34px;border:1px solid #d6dbe4;border-radius:6px;padding:0 10px;font-size:13px;}
+.nv-results{overflow:auto;padding:0 16px 16px;flex:1;}
+.nv-item{display:flex;align-items:center;gap:10px;padding:9px 10px;border-radius:6px;cursor:pointer;}
+.nv-item:hover{background:#f4f7ff;}
+.nv-item b{font-weight:500;font-size:13.5px;color:#1f2430;flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
+.nv-item i{font-style:normal;font-size:11.5px;color:#8a94a6;flex:none;}
+.nv-empty{padding:26px 0;text-align:center;color:#98a2b3;font-size:13px;}
+
+/* 图标面板：fixed 定位，彻底避开被遮挡的问题 */
+.ic-panel{position:fixed;z-index:99992;background:#fff;border:1px solid #e3e6eb;border-radius:10px;box-shadow:0 18px 48px rgba(15,23,42,.18);padding:10px;display:none;width:420px;max-height:320px;overflow:auto;}
+.ic-panel.is-open{display:block;}
+.ic-panel .ic-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(44px,1fr));gap:6px;}
+.ic-cell{height:40px;border:1px solid #e8ebf0;border-radius:8px;background:#fff;cursor:pointer;display:flex;align-items:center;justify-content:center;font-size:15px;color:#3b4252;}
+.ic-cell:hover{border-color:#1677ff;color:#1677ff;}
+.ic-cell.is-on{border-color:#1677ff;background:rgba(22,119,255,.08);color:#1677ff;}
+.ic-cell-none{font-size:11.5px;color:#8a94a6;}
+@media (max-width:720px){
+  .nv-name{max-width:100%;flex:1;}
+  .nv-ops{width:100%;margin-left:0;justify-content:flex-end;}
+  .nv-line label{width:100%;}
+}
+</style>
+
 <div class="admin-head">
-    <div><h1>导航菜单</h1><p>站点头部导航。拖动 ⋮⋮ 排序、上下移动，改完点保存；可见性可按角色控制（游客 / 登录用户 / 管理员）。</p></div>
+    <div><h1>导航菜单</h1><p>链接可以直接手填，也可以点「选择内容」从站内文章分类、文章、帖子、帖子标签、版块里挑；排序用 ↑ ↓ 按钮，改完记得保存。</p></div>
     <form action="/admin/nav/add" method="post">
         {:csrf_field()}
         <button class="btn btn-primary" type="submit">添加菜单项</button>
@@ -14,57 +68,101 @@
 <div class="panel">
     <div class="panel-head">菜单项（{$list|count}）</div>
     <div class="panel-body">
-        <div class="nav-manager" id="nav-manager">
+        <div class="nv-list" id="nv-list">
             {volist name="list" id="n"}
-            <div class="nav-row" data-id="{$n.id}" draggable="true">
-                <span class="nav-grip" title="拖动排序">⋮⋮</span>
-                <form action="/admin/nav/save" method="post" class="nav-form">
-                    {:csrf_field()}
-                    <input type="hidden" name="id" value="{$n.id}">
-                    <input class="input nav-name" type="text" name="name" value="{$n.name}" placeholder="名称" maxlength="30">
-                    <input class="input nav-url" type="text" name="url" value="{$n.url}" placeholder="/ 或 https://" maxlength="200">
-                    <div class="icon-pick" data-icon="{$n.icon}">
-                        <button class="icon-pick-btn" type="button" title="选择图标">
-                            <span class="icon-pick-view">
-                                {if $n.icon}{:icon($n.icon)}{else}<span class="icon-pick-none">无</span>{/if}
-                            </span>
-                            <span class="icon-pick-label">{if $n.icon}{$n.icon}{else}无图标{/if}</span>
-                            <span class="icon-pick-caret">▾</span>
-                        </button>
-                        <input type="hidden" class="icon-pick-input" name="icon" value="{$n.icon}">
-                        <div class="icon-pick-pop">
-                            <button type="button" class="icon-cell{if $n.icon == ''}is-on{/if}" data-ic="" title="无图标"><span class="icon-cell-none">无</span></button>
-                            {foreach $icons as $ic}
-                            {if $ic}
-                            <button type="button" class="icon-cell{if $n.icon == $ic}is-on{/if}" data-ic="{$ic}" title="{$ic}">{:icon($ic)}</button>
-                            {/if}
-                            {/foreach}
+            <div class="nv-row" data-id="{$n.id}">
+                <div class="nv-top">
+                    <span class="nv-grip" title="按住拖动排序">⋮⋮</span>
+                    <span class="nv-idx">{$key}</span>
+                    <input class="input nav-name nv-name" type="text" name="name" value="{$n.name}" placeholder="菜单名称" maxlength="30">
+                    <span class="nv-chip" data-chip></span>
+                    <div class="nv-ops">
+                        <button class="btn btn-ghost" type="button" data-move="up" title="上移">↑</button>
+                        <button class="btn btn-ghost" type="button" data-move="down" title="下移">↓</button>
+                        <button class="btn btn-ghost is-danger" type="button" data-del title="删除">删除</button>
+                    </div>
+                </div>
+
+                <div class="nv-line">
+                    <label>链接</label>
+                    <input class="input nv-url" type="text" name="url" value="{$n.url}" placeholder="/ 开头或 https:// 完整地址" maxlength="200">
+                    <button class="btn btn-ghost nv-pick-btn" type="button" data-pick>选择内容</button>
+                </div>
+
+                <div class="nv-grid">
+                    <div class="field">
+                        <span>图标</span>
+                        <div style="display:flex;gap:6px;">
+                            <button class="btn btn-ghost" type="button" data-ic-btn style="flex:1;height:34px;justify-content:flex-start;">
+                                <span data-ic-view>{if $n.icon}{:icon($n.icon)}{else}无{/if}</span>
+                                <span data-ic-label style="margin-left:6px;font-size:12px;color:#8a94a6;">{if $n.icon}{$n.icon}{else}无图标{/if}</span>
+                            </button>
                         </div>
                     </div>
-                    <select class="input nav-role" name="role">
-                        {foreach $roles as $rk => $rl}
-                        <option value="{$rk}" {if $n.role == $rk}selected{/if}>{$rl}</option>
-                        {/foreach}
-                    </select>
-                    <select class="input nav-target" name="target">
-                        <option value="_self" {if $n.target != '_blank'}selected{/if}>当前窗口</option>
-                        <option value="_blank" {if $n.target == '_blank'}selected{/if}>新窗口</option>
-                    </select>
-                    <select class="input nav-status" name="status">
-                        <option value="1" {if $n.status}selected{/if}>显示</option>
-                        <option value="0" {if !$n.status}selected{/if}>隐藏</option>
-                    </select>
-                    <button class="btn btn-ghost" type="submit">保存</button>
-                </form>
-                <form action="/admin/nav/delete" method="post" data-confirm="删除「{$n.name}」？">
-                    {:csrf_field()}
-                    <input type="hidden" name="id" value="{$n.id}">
-                    <button class="btn btn-ghost is-danger" type="submit">删除</button>
-                </form>
+                    <div class="field">
+                        <span>可见性</span>
+                        <select name="role">
+                            {foreach $roles as $rk => $rl}
+                            <option value="{$rk}" {if $n.role == $rk}selected{/if}>{$rl}</option>
+                            {/foreach}
+                        </select>
+                    </div>
+                    <div class="field">
+                        <span>打开方式</span>
+                        <select name="target">
+                            <option value="_self" {if $n.target != '_blank'}selected{/if}>当前窗口</option>
+                            <option value="_blank" {if $n.target == '_blank'}selected{/if}>新窗口</option>
+                        </select>
+                    </div>
+                    <div class="field">
+                        <span>状态</span>
+                        <select name="status">
+                            <option value="1" {if $n.status}selected{/if}>显示</option>
+                            <option value="0" {if !$n.status}selected{/if}>隐藏</option>
+                        </select>
+                    </div>
+                    <div class="field">
+                        <span>&nbsp;</span>
+                        <button class="btn btn-primary" type="button" data-save style="height:34px;">保存</button>
+                    </div>
+                </div>
             </div>
             {/volist}
-            {empty name="list"}<div style="color:#646970;">还没有导航项，点右上角「添加菜单项」</div>{/empty}
+            {empty name="list"}<div class="tip">还没有导航项，点右上角「添加菜单项」</div>{/empty}
         </div>
+    </div>
+</div>
+
+<!-- 链接选择弹层 -->
+<div class="nv-mask" id="nv-mask"></div>
+<div class="nv-modal" id="nv-modal" role="dialog" aria-modal="true">
+    <div class="nv-modal-head">
+        <h3>选择站内内容</h3>
+        <button class="nv-modal-close" type="button" data-close>×</button>
+    </div>
+    <div class="nv-tabs" id="nv-tabs">
+        <button class="nv-tab is-on" type="button" data-type="cat">文章分类</button>
+        <button class="nv-tab" type="button" data-type="article">文章</button>
+        <button class="nv-tab" type="button" data-type="ftag">帖子标签</button>
+        <button class="nv-tab" type="button" data-type="topic">帖子</button>
+        <button class="nv-tab" type="button" data-type="board">论坛版块</button>
+        <button class="nv-tab" type="button" data-type="tag">文章标签</button>
+        <button class="nv-tab" type="button" data-type="page">站内页面</button>
+    </div>
+    <div class="nv-search">
+        <input type="text" id="nv-kw" placeholder="输入关键词搜索（帖子可搜标题）">
+        <button class="btn btn-ghost" type="button" id="nv-go">搜索</button>
+    </div>
+    <div class="nv-results" id="nv-results"><div class="nv-empty">加载中…</div></div>
+</div>
+
+<!-- 图标面板 -->
+<div class="ic-panel" id="ic-panel">
+    <div class="ic-grid">
+        <button type="button" class="ic-cell" data-ic="" title="无图标"><span class="ic-cell-none">无</span></button>
+        {foreach $icons as $ic}
+        {if $ic}<button type="button" class="ic-cell" data-ic="{$ic}" title="{$ic}">{:icon($ic)}</button>{/if}
+        {/foreach}
     </div>
 </div>
 {/block}
@@ -72,80 +170,238 @@
 {block name="script"}
 <script>
 (function () {
-  // ---------- 图标选择器 ----------
-  document.querySelectorAll('.icon-pick').forEach(function (pick) {
-    var btn   = pick.querySelector('.icon-pick-btn');
-    var input = pick.querySelector('.icon-pick-input');
-    var pop   = pick.querySelector('.icon-pick-pop');
-    var view  = pick.querySelector('.icon-pick-view');
-    var label = pick.querySelector('.icon-pick-label');
+  var list = document.getElementById('nv-list');
+  if (!list) return;
+  var token = (document.querySelector('input[name="_token"]') || {}).value || '';
 
-    btn.addEventListener('click', function (e) {
-      e.stopPropagation();
-      var open = pick.classList.contains('is-open');
-      document.querySelectorAll('.icon-pick.is-open').forEach(function (p) { p.classList.remove('is-open'); });
-      pick.classList.toggle('is-open', !open);
-    });
-
-    pop.querySelectorAll('.icon-cell').forEach(function (cell) {
-      cell.addEventListener('click', function (e) {
-        e.stopPropagation();
-        var ic = cell.dataset.ic || '';
-        input.value = ic;
-        view.innerHTML = ic ? cell.innerHTML : '<span class="icon-pick-none">无</span>';
-        label.textContent = ic || '无图标';
-        pop.querySelectorAll('.icon-cell').forEach(function (c) { c.classList.toggle('is-on', c === cell); });
-        pick.classList.remove('is-open');
-      });
-    });
-  });
-
-  document.addEventListener('click', function () {
-    document.querySelectorAll('.icon-pick.is-open').forEach(function (p) { p.classList.remove('is-open'); });
-  });
-
-  // ---------- 拖动排序 ----------
-  var box = document.getElementById('nav-manager');
-  if (!box) return;
-  var dragging = null;
-
-  function token() {
-    var t = document.querySelector('input[name="_token"]');
-    return t ? t.value : '';
+  function post(url, data) {
+    var fd = new FormData();
+    if (token) fd.append('_token', token);
+    Object.keys(data).forEach(function (k) { fd.append(k, data[k]); });
+    return fetch(url, { method: 'POST', body: fd, credentials: 'same-origin', headers: { 'X-Requested-With': 'XMLHttpRequest' } })
+      .then(function (r) { return r.json().catch(function () { return { code: 1, msg: 'HTTP ' + r.status }; }); });
+  }
+  function toast(msg, bad) {
+    if (window.SyrAdmin) { bad ? SyrAdmin.err(msg) : SyrAdmin.ok(msg); return; }
+    (bad ? console.error : console.log)(msg);
   }
 
+  /* ---------------- 保存 / 删除 ---------------- */
+  list.addEventListener('click', function (e) {
+    var row = e.target.closest('.nv-row');
+    if (!row) return;
+
+    if (e.target.closest('[data-save]')) {
+      var btn = e.target.closest('[data-save]');
+      btn.disabled = true;
+      post('/admin/nav/save', {
+        id: row.dataset.id,
+        name: row.querySelector('.nv-name').value,
+        url: row.querySelector('.nv-url').value,
+        icon: row.dataset.icon || '',
+        role: row.querySelector('select[name="role"]').value,
+        target: row.querySelector('select[name="target"]').value,
+        status: row.querySelector('select[name="status"]').value
+      }).then(function (res) {
+        btn.disabled = false;
+        if (res && res.code === 0) { toast('已保存'); }
+        else { toast((res && res.msg) || '保存失败', true); }
+      }).catch(function () { btn.disabled = false; toast('网络错误', true); });
+      return;
+    }
+
+    if (e.target.closest('[data-del]')) {
+      if (!confirm('删除这个菜单项？')) return;
+      post('/admin/nav/delete', { id: row.dataset.id }).then(function () { row.remove(); toast('已删除'); });
+      return;
+    }
+
+    if (e.target.closest('[data-move]')) {
+      var dir = e.target.closest('[data-move]').getAttribute('data-move');
+      var sib = dir === 'up' ? row.previousElementSibling : row.nextElementSibling;
+      if (!sib) return;
+      if (dir === 'up') list.insertBefore(row, sib); else list.insertBefore(sib, row);
+      reindex();
+      saveOrder();
+      return;
+    }
+
+    if (e.target.closest('[data-pick]')) {
+      openPicker(row);
+      return;
+    }
+
+    if (e.target.closest('[data-ic-btn]')) {
+      openIcons(row, e.target.closest('[data-ic-btn]'));
+      return;
+    }
+  });
+
+  function reindex() {
+    list.querySelectorAll('.nv-row').forEach(function (r, i) {
+      var idx = r.querySelector('.nv-idx');
+      if (idx) idx.textContent = i + 1;
+    });
+  }
   function saveOrder() {
     var ids = [];
-    box.querySelectorAll('.nav-row').forEach(function (r) { ids.push(r.dataset.id); });
-    var fd = new FormData();
-    fd.append('_token', token());
-    fd.append('ids', ids.join(','));
-    fetch('/admin/nav/move', { method: 'POST', body: fd, credentials: 'same-origin', headers: { 'X-Requested-With': 'XMLHttpRequest' } });
+    list.querySelectorAll('.nv-row').forEach(function (r) { ids.push(r.dataset.id); });
+    post('/admin/nav/move', { ids: ids.join(',') }).then(function (res) {
+      if (res && res.code === 0) toast('排序已保存');
+    });
   }
 
-  box.querySelectorAll('.nav-row').forEach(function (row) {
-    row.addEventListener('dragstart', function (e) {
-      if (e.target.closest('.icon-pick, input, select, button')) { e.preventDefault(); return; }
-      dragging = row;
-      row.classList.add('is-dragging');
-      e.dataTransfer.effectAllowed = 'move';
-      e.dataTransfer.setData('text/plain', row.dataset.id);
+  /* 拖动排序（只用手柄触发，避免点输入框就卡） */
+  var dragRow = null;
+  list.addEventListener('mousedown', function (e) {
+    var grip = e.target.closest('.nv-grip');
+    if (!grip) return;
+    var row = grip.closest('.nv-row');
+    row.setAttribute('draggable', 'true');
+  });
+  list.addEventListener('dragstart', function (e) {
+    var row = e.target.closest('.nv-row');
+    if (!row || row.getAttribute('draggable') !== 'true') { e.preventDefault(); return; }
+    dragRow = row;
+    row.classList.add('is-drag');
+    e.dataTransfer.effectAllowed = 'move';
+    try { e.dataTransfer.setData('text/plain', row.dataset.id); } catch (err) {}
+  });
+  list.addEventListener('dragover', function (e) {
+    if (!dragRow) return;
+    var row = e.target.closest('.nv-row');
+    if (!row || row === dragRow) return;
+    e.preventDefault();
+    var r = row.getBoundingClientRect();
+    if (e.clientY < r.top + r.height / 2) list.insertBefore(dragRow, row);
+    else list.insertBefore(dragRow, row.nextSibling);
+  });
+  list.addEventListener('dragend', function () {
+    if (!dragRow) return;
+    dragRow.classList.remove('is-drag');
+    dragRow.removeAttribute('draggable');
+    dragRow = null;
+    reindex();
+    saveOrder();
+  });
+  list.addEventListener('mouseup', function () {
+    list.querySelectorAll('.nv-row[draggable="true"]').forEach(function (r) {
+      if (!r.classList.contains('is-drag')) r.removeAttribute('draggable');
     });
-    row.addEventListener('dragend', function () {
-      row.classList.remove('is-dragging');
-      dragging = null;
-      saveOrder();
+  });
+
+  /* ---------------- 图标面板（fixed 定位） ---------------- */
+  var icPanel = document.getElementById('ic-panel');
+  var icTarget = null;
+  function openIcons(row, btn) {
+    icTarget = row;
+    var rect = btn.getBoundingClientRect();
+    icPanel.classList.add('is-open');
+    var w = Math.min(420, window.innerWidth - 24);
+    icPanel.style.width = w + 'px';
+    var left = Math.min(rect.left, window.innerWidth - w - 12);
+    var top = rect.bottom + 6;
+    if (top + 320 > window.innerHeight) top = Math.max(12, rect.top - 326);
+    icPanel.style.left = Math.max(12, left) + 'px';
+    icPanel.style.top = top + 'px';
+    var cur = row.dataset.icon || '';
+    icPanel.querySelectorAll('.ic-cell').forEach(function (c) {
+      c.classList.toggle('is-on', (c.dataset.ic || '') === cur);
     });
-    row.addEventListener('dragover', function (e) {
-      if (!dragging || dragging === row) return;
-      e.preventDefault();
-      var r = row.getBoundingClientRect();
-      if (e.clientY < r.top + r.height / 2) {
-        row.parentNode.insertBefore(dragging, row);
-      } else {
-        row.parentNode.insertBefore(dragging, row.nextSibling);
-      }
+  }
+  icPanel.addEventListener('click', function (e) {
+    var cell = e.target.closest('.ic-cell');
+    if (!cell || !icTarget) return;
+    var ic = cell.dataset.ic || '';
+    icTarget.dataset.icon = ic;
+    icTarget.querySelector('[data-ic-view]').innerHTML = ic ? cell.innerHTML : '无';
+    icTarget.querySelector('[data-ic-label]').textContent = ic || '无图标';
+    icPanel.classList.remove('is-open');
+  });
+  document.addEventListener('click', function (e) {
+    if (!e.target.closest('#ic-panel') && !e.target.closest('[data-ic-btn]')) icPanel.classList.remove('is-open');
+  });
+
+  /* ---------------- 链接选择弹层 ---------------- */
+  var mask   = document.getElementById('nv-mask');
+  var modal  = document.getElementById('nv-modal');
+  var tabs   = document.getElementById('nv-tabs');
+  var results= document.getElementById('nv-results');
+  var kwBox  = document.getElementById('nv-kw');
+  var pickRow = null;
+  var curType = 'cat';
+  var cache = {};
+
+  function openPicker(row) {
+    pickRow = row;
+    mask.classList.add('is-open');
+    modal.classList.add('is-open');
+    kwBox.value = '';
+    load(curType);
+  }
+  function closePicker() {
+    mask.classList.remove('is-open');
+    modal.classList.remove('is-open');
+    pickRow = null;
+  }
+  mask.addEventListener('click', closePicker);
+  modal.addEventListener('click', function (e) { if (e.target.closest('[data-close]')) closePicker(); });
+  document.addEventListener('keydown', function (e) { if (e.key === 'Escape') { closePicker(); icPanel.classList.remove('is-open'); } });
+
+  function load(type, kw) {
+    curType = type;
+    tabs.querySelectorAll('.nv-tab').forEach(function (t) { t.classList.toggle('is-on', t.dataset.type === type); });
+    var key = type + '|' + (kw || '');
+    results.innerHTML = '<div class="nv-empty">加载中…</div>';
+    var url = '/admin/nav/picker?type=' + encodeURIComponent(type) + '&kw=' + encodeURIComponent(kw || '') + '&_=' + Date.now();
+    if (cache[key]) { render(cache[key]); return; }
+    fetch(url, { credentials: 'same-origin' })
+      .then(function (r) { return r.json(); })
+      .then(function (res) {
+        var data = (res && res.data) || [];
+        cache[key] = data;
+        render(data);
+      })
+      .catch(function () { results.innerHTML = '<div class="nv-empty">加载失败，请重试</div>'; });
+  }
+  function render(data) {
+    if (!data.length) { results.innerHTML = '<div class="nv-empty">没有匹配的内容</div>'; return; }
+    var html = '';
+    data.forEach(function (it, i) {
+      html += '<div class="nv-item" data-i="' + i + '"><b>' + esc(it.title) + '</b><i>' + esc(it.sub || '') + '</i></div>';
     });
+    results.innerHTML = html;
+    results.dataset.json = JSON.stringify(data);
+  }
+  function esc(s) {
+    return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) {
+      return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c];
+    });
+  }
+  tabs.addEventListener('click', function (e) {
+    var t = e.target.closest('.nv-tab');
+    if (!t) return;
+    kwBox.value = '';
+    load(t.dataset.type);
+  });
+  document.getElementById('nv-go').addEventListener('click', function () { load(curType, kwBox.value.trim()); });
+  kwBox.addEventListener('keydown', function (e) { if (e.key === 'Enter') { e.preventDefault(); load(curType, kwBox.value.trim()); } });
+
+  results.addEventListener('click', function (e) {
+    var item = e.target.closest('.nv-item');
+    if (!item || !pickRow) return;
+    var data = JSON.parse(results.dataset.json || '[]');
+    var it = data[parseInt(item.dataset.i, 10)];
+    if (!it) return;
+    var urlInput = pickRow.querySelector('.nv-url');
+    urlInput.value = it.url;
+    var chip = pickRow.querySelector('[data-chip]');
+    if (chip) { chip.textContent = it.sub + '：' + it.title; chip.style.display = 'inline-block'; }
+    if (!pickRow.querySelector('.nv-name').value.trim() || pickRow.querySelector('.nv-name').value === '新菜单项') {
+      pickRow.querySelector('.nv-name').value = it.title.replace(/^#/, '');
+    }
+    closePicker();
+    toast('已填入链接，记得点保存');
   });
 })();
 </script>
