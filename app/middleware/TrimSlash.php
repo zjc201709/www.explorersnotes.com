@@ -24,8 +24,13 @@ class TrimSlash
             if ($target === '/') {
                 $target = '/';
             }
-            $query = (string) $request->server('QUERY_STRING', '');
-            if ($query !== '') {
+            $query = $request->get();
+            if (is_array($query)) {
+                // nginx 兼容模式会带 s=/path，这类路由参数不要带进新地址
+                unset($query['s'], $query['_url']);
+                $query = http_build_query($query);
+            }
+            if (!empty($query)) {
                 $target .= '?' . $query;
             }
             $code = $request->isGet() ? 301 : 307;
