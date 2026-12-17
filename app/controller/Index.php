@@ -48,14 +48,18 @@ class Index extends BaseController
         }
 
         $catNames = (array) Db::name('categories')->order('sort asc,id asc')->limit(5)->column('name');
-        $seoDesc = seo_desc(
-            setting('site_name', '探索者笔记') . '（explorersnotes.com）'
-            . (setting('site_slogan', '') !== '' ? '，' . setting('site_slogan', '') : '')
-            . '。'
-            . ($catNames ? '栏目涵盖' . implode('、', $catNames) . '，' : '')
-            . '提供手艺人作品、实操教程与问答讨论',
-            ['网站内容持续更新，欢迎参与讨论与投稿']
-        );
+        // 首页描述优先用后台「站点设置 → 网站描述」，没填才自动拼
+        $seoDesc = trim((string) setting('site_desc', ''));
+        if ($seoDesc === '') {
+            $seoDesc = seo_desc(
+                setting('site_name', '探索者笔记') . '（explorersnotes.com）'
+                . (setting('site_slogan', '') !== '' ? '，' . setting('site_slogan', '') : '')
+                . '。'
+                . ($catNames ? '栏目涵盖' . implode('、', $catNames) . '，' : '')
+                . '提供手艺人作品、实操教程与问答讨论',
+                ['网站内容持续更新，欢迎参与讨论与投稿']
+            );
+        }
 
         return view('index/index', [
             'list'           => $list,
