@@ -32,7 +32,7 @@
             {volist name="articles" id="a"}
             <div class="simple-row">
                 <span class="src-tag is-post">博客</span>
-                <span class="tag-board">{$a.category_name}</span>
+                <span class="tag-board" style="{:cat_chip_style($a.category_slug)}">{$a.category_name}</span>
                 <div class="grow"><a href="/archives/{$a.id}">{$a.title}</a></div>
                 <span class="time">{$a.views|fmt_num} 阅读</span>
             </div>

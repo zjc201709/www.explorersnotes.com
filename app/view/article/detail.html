@@ -24,7 +24,7 @@
 
     <article class="article">
         <div class="article-head">
-            <a class="cat-link" data-slug="{$article.category_slug}" href="/archives/category/{$article.category_slug}">{$article.category_name}</a>
+            <a class="cat-link" data-slug="{$article.category_slug}" style="{:cat_chip_style($article.category_slug)}" href="/archives/category/{$article.category_slug}">{$article.category_name}</a>
             <h1>{$article.title}</h1>
             <div class="article-meta">
                 <span class="m-item">{:icon('user')} 作者：{$article.author_name}</span>
@@ -69,7 +69,7 @@
                 <span class="chip">#{$tg}</span>
                 {/volist}
                 <a class="chip" href="/archives/author/{$article.author_username}">更多作者文章</a>
-                <a class="chip" href="/archives/category/{$article.category_slug}">{$article.category_name}</a>
+                <a class="chip" style="{:cat_chip_style($article.category_slug)}" href="/archives/category/{$article.category_slug}">{$article.category_name}</a>
             </div>
         </div>
     </article>

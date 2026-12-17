@@ -19,7 +19,7 @@
     <div class="simple-list" style="margin-top:12px;">
         {volist name="list" id="a"}
         <div class="simple-row">
-            <span class="tag-board" style="color:#d9251d;background:rgba(217,37,29,.07);">{$a.category_name}</span>
+            <span class="tag-board" style="{:cat_chip_style($a.category_slug)}">{$a.category_name}</span>
             <div class="grow"><a href="/archives/{$a.id}">{$a.title}</a></div>
             <span class="time">{$a.views|fmt_num} 阅读 · {$a.created_at|substr=0,10}</span>
         </div>

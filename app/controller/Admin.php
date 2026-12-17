@@ -276,6 +276,17 @@ class Admin extends BaseController
             'description' => trim((string) $this->request->post('description')),
             'sort'        => (int) $this->request->post('sort', 0),
         ];
+        if (db_has_column('categories', 'color')) {
+            $color = role_color_normalize((string) $this->request->post('color'));
+            if ($id) {
+                // 留空则保留原色
+                if ($color !== '') {
+                    $data['color'] = $color;
+                }
+            } else {
+                $data['color'] = $color;
+            }
+        }
         if ($id) {
             Db::name('categories')->where('id', $id)->update($data);
         } else {

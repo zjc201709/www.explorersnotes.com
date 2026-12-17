@@ -55,7 +55,7 @@
                     </a>
                     <div class="body">
                         <h3 class="post-title">
-                            <a class="cat-link" data-slug="{$post.category_slug}" href="/archives/category/{$post.category_slug}">{$post.category_name}</a>
+                            <a class="cat-link" data-slug="{$post.category_slug}" style="{:cat_chip_style($post.category_slug)}" href="/archives/category/{$post.category_slug}">{$post.category_name}</a>
                             <a href="/archives/{$post.id}">{$post.title}</a>
                         </h3>
                         <p class="post-excerpt">{$post.excerpt}</p>

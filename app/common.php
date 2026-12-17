@@ -3767,3 +3767,72 @@ if (!function_exists('role_chip_style')) {
         return 'background:' . role_color_rgba($c, 0.12) . ';color:' . $c . ';';
     }
 }
+
+if (!function_exists('category_palette')) {
+    /** 表里有没有这个字段 */
+    function db_has_column(string $table, string $column): bool
+    {
+        static $cache = [];
+        $key = $table . '.' . $column;
+        if (isset($cache[$key])) {
+            return $cache[$key];
+        }
+        try {
+            $cache[$key] = (bool) \think\facade\Db::query("SHOW COLUMNS FROM `{$table}` LIKE '{$column}'");
+        } catch (\Throwable $e) {
+            $cache[$key] = false;
+        }
+        return $cache[$key];
+    }
+}
+
+if (!function_exists('category_palette')) {
+    /** 分类默认色（后台没设置时按这个顺序轮换） */
+    function category_palette(): array
+    {
+        return ['#2271b1', '#00a32a', '#d63638', '#dba617', '#7b4bd6', '#0aa2c0', '#e7623a', '#8fa03a'];
+    }
+}
+
+if (!function_exists('category_color_map')) {
+    /** slug => 颜色（进程内缓存，避免每张卡片都查库） */
+    function category_color_map(): array
+    {
+        static $map = null;
+        if ($map !== null) {
+            return $map;
+        }
+        $map = [];
+        try {
+            $palette = category_palette();
+            $rows = \think\facade\Db::name('categories')->field('slug,color,sort,id')->order('sort asc,id asc')->select()->toArray();
+            foreach ($rows as $i => $r) {
+                $c = role_color_normalize((string) ($r['color'] ?? ''));
+                $map[strtolower((string) $r['slug'])] = $c !== '' ? $c : $palette[$i % count($palette)];
+            }
+        } catch (\Throwable $e) {
+        }
+        return $map;
+    }
+}
+
+if (!function_exists('cat_color')) {
+    /** 取分类颜色：优先后台设置，没设置就用默认色 */
+    function cat_color(?string $slug, string $color = ''): string
+    {
+        $c = role_color_normalize($color);
+        if ($c !== '') {
+            return $c;
+        }
+        $map = category_color_map();
+        return $map[strtolower(trim((string) $slug))] ?? category_palette()[0];
+    }
+}
+
+if (!function_exists('cat_chip_style')) {
+    /** 分类标签的行内样式：实心底色 + 白字 */
+    function cat_chip_style(?string $slug, string $color = ''): string
+    {
+        return 'background:' . cat_color($slug, $color) . ';color:#fff;';
+    }
+}
