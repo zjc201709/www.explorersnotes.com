@@ -1876,31 +1876,63 @@ class Admin extends BaseController
         $status = (string) $this->request->param('status', '');
         $kw     = trim((string) $this->request->param('kw', ''));
         $batch  = trim((string) $this->request->param('batch', ''));
+        $kind   = (string) $this->request->param('kind', '');
         $page   = max(1, (int) $this->request->param('page', 1));
         $size   = 30;
+        if (!array_key_exists($kind, mail_log_kind_text())) {
+            $kind = '';
+        }
 
-        $q = Db::name('mail_logs');
-        if ($status === 'ok') {
-            $q->where('status', 1);
-        } elseif ($status === 'fail') {
-            $q->where('status', 0);
-        }
-        if ($kw !== '') {
-            $q->whereLike('email', '%' . $kw . '%');
-        }
-        if ($batch !== '') {
-            $q->where('batch_no', $batch);
-        }
+        $build = function () use ($status, $kw, $batch, $kind) {
+            $q = Db::name('mail_logs');
+            if ($status === 'ok') {
+                $q->where('status', 1);
+            } elseif ($status === 'fail') {
+                $q->where('status', 0);
+            }
+            if ($kw !== '') {
+                $q->whereLike('email', '%' . $kw . '%');
+            }
+            if ($batch !== '') {
+                $q->where('batch_no', $batch);
+            }
+            if ($kind !== '') {
+                $q->where('kind', $kind);
+            }
+            return $q;
+        };
+
+        $q = $build();
         $total = (int) (clone $q)->count();
         $rows  = $q->order('id desc')->page($page, $size)->select()->toArray();
         $last  = max(1, (int) ceil($total / $size));
+        foreach ($rows as &$r) {
+            $k = (string) ($r['kind'] ?? '');
+            $r['kind_text'] = (int) $r['status'] === 1 ? '—' : mail_log_kind_text($k);
+            $r['retryable'] = (int) $r['status'] === 0 && mail_log_retryable($k);
+        }
+        unset($r);
 
-        $stat = ['ok' => 0, 'fail' => 0];
+        $stat = ['ok' => 0, 'fail' => 0, 'invalid' => 0, 'spam' => 0, 'quota' => 0, 'auth' => 0, 'network' => 0, 'other' => 0, 'retry' => 0];
         try {
             $stat['ok']   = (int) Db::name('mail_logs')->where('status', 1)->count();
             $stat['fail'] = (int) Db::name('mail_logs')->where('status', 0)->count();
+            $g = Db::name('mail_logs')->where('status', 0)->field('kind, COUNT(*) c')->group('kind')->select()->toArray();
+            foreach ($g as $x) {
+                $k = (string) $x['kind'];
+                if ($k === '' || !isset($stat[$k])) {
+                    $k = 'other';
+                }
+                $stat[$k] += (int) $x['c'];
+            }
+            $stat['retry'] = $stat['quota'] + $stat['auth'] + $stat['network'] + $stat['other'];
         } catch (\Throwable $e) {
         }
+
+        // 当前筛选条件下「可补发」的失败条数（给一键补发按钮用）
+        $retryCount = (int) (clone $build())->where('status', 0)
+            ->whereNotIn('kind', ['invalid', 'spam'])->count();
+
         $batches = [];
         try {
             $batches = Db::name('mail_logs')->field('batch_no, COUNT(*) c')
@@ -1909,16 +1941,119 @@ class Admin extends BaseController
         }
 
         return view('admin/mail_logs', [
-            'rows'    => $rows,
-            'total'   => $total,
-            'page'    => $page,
-            'last'    => $last,
-            'status'  => $status,
-            'kw'      => $kw,
-            'batch'   => $batch,
-            'stat'    => $stat,
-            'batches' => $batches,
-            'menu'    => 'mail_logs',
+            'rows'       => $rows,
+            'total'      => $total,
+            'page'       => $page,
+            'last'       => $last,
+            'status'     => $status,
+            'kw'         => $kw,
+            'batch'      => $batch,
+            'kind'       => $kind,
+            'kindTexts'  => mail_log_kind_text(),
+            'stat'       => $stat,
+            'batches'    => $batches,
+            'retryCount' => $retryCount,
+            'menu'       => 'mail_logs',
+        ]);
+    }
+
+    /**
+     * 手动补发失败记录：mode=ids（勾选的日志 id）/ mode=filter（当前筛选下全部可补发的失败）
+     * 地址不存在、被拒收（invalid / spam）的不参与补发。
+     */
+    public function mailLogsResend()
+    {
+        mail_log_ensure();
+        $mode = (string) $this->request->post('mode', 'ids');
+        $emails = [];
+
+        if ($mode === 'filter') {
+            $kw    = trim((string) $this->request->post('kw', ''));
+            $batch = trim((string) $this->request->post('batch', ''));
+            $kind  = (string) $this->request->post('kind', '');
+            $q = Db::name('mail_logs')->where('status', 0)->whereNotIn('kind', ['invalid', 'spam']);
+            if ($kw !== '') {
+                $q->whereLike('email', '%' . $kw . '%');
+            }
+            if ($batch !== '') {
+                $q->where('batch_no', $batch);
+            }
+            if ($kind !== '' && in_array($kind, ['quota', 'auth', 'network', 'other'], true)) {
+                $q->where('kind', $kind);
+            }
+            $rows = $q->field('user_id,email')->order('id desc')->limit(3000)->select()->toArray();
+            $seen = [];
+            foreach ($rows as $r) {
+                $e = strtolower(trim((string) $r['email']));
+                if ($e === '' || isset($seen[$e]) || mail_blocked($e)) {
+                    continue;
+                }
+                $seen[$e] = 1;
+                $emails[] = ['user_id' => (int) $r['user_id'], 'email' => $e];
+            }
+        } else {
+            $ids = $this->request->post('ids/a', []);
+            $ids = array_values(array_filter(array_map('intval', is_array($ids) ? $ids : [])));
+            if (!$ids) {
+                return json(['code' => 1, 'msg' => '没有选中记录']);
+            }
+            $rows = Db::name('mail_logs')->whereIn('id', $ids)->field('user_id,email,kind,status')->select()->toArray();
+            $seen = [];
+            $skipped = 0;
+            foreach ($rows as $r) {
+                if ((int) $r['status'] !== 0) {
+                    $skipped++;
+                    continue;
+                }
+                if (!mail_log_retryable((string) $r['kind'])) {
+                    $skipped++;
+                    continue;
+                }
+                $e = strtolower(trim((string) $r['email']));
+                if ($e === '' || isset($seen[$e]) || mail_blocked($e)) {
+                    $skipped++;
+                    continue;
+                }
+                $seen[$e] = 1;
+                $emails[] = ['user_id' => (int) $r['user_id'], 'email' => $e];
+            }
+        }
+
+        if (!$emails) {
+            return json(['code' => 1, 'msg' => '这几条都不适合补发（地址不存在/被拒收/已成功）']);
+        }
+
+        // 配置沿用最近一条记录里出现过的模板与场景
+        $last = Db::name('mail_logs')->where('status', 0)->order('id desc')->find() ?: [];
+        $tplId = (int) ($last['template_id'] ?? 0);
+        $scene = (string) ($last['scene'] ?? '');
+        if ($tplId <= 0) {
+            $tpls = mail_templates();
+            $tplId = (int) ($tpls[0]['id'] ?? 0);
+        }
+        if ($scene === '') {
+            $scene = (string) (mail_template($tplId)['scene'] ?? 'notice');
+        }
+
+        [$ok, $ret] = \app\service\MailTask::create([
+            'name'        => '日志补发 ' . date('m-d H:i'),
+            'template_id' => $tplId,
+            'scene'       => $scene,
+            'interval_ms' => 1200,
+            'emails'      => $emails,
+        ]);
+        if (!$ok) {
+            return json(['code' => 1, 'msg' => (string) $ret]);
+        }
+        $task = Db::name('mail_tasks')->where('id', (int) $ret)->find();
+        if ($task) {
+            $this->selfTick((int) $ret, (string) $task['secret']);
+        }
+        return json([
+            'code'  => 0,
+            'id'    => (int) $ret,
+            'count' => count($emails),
+            'msg'   => '已创建补发任务 #' . (int) $ret . '（' . count($emails) . ' 封），后台开始发送',
         ]);
     }
 
@@ -1929,6 +2064,7 @@ class Admin extends BaseController
         $status = (string) $this->request->param('status', '');
         $kw     = trim((string) $this->request->param('kw', ''));
         $batch  = trim((string) $this->request->param('batch', ''));
+        $kind   = (string) $this->request->param('kind', '');
 
         $q = Db::name('mail_logs');
         if ($status === 'ok') {
@@ -1942,13 +2078,17 @@ class Admin extends BaseController
         if ($batch !== '') {
             $q->where('batch_no', $batch);
         }
+        if ($kind !== '') {
+            $q->where('kind', $kind);
+        }
         $rows = $q->order('id desc')->limit(20000)->select()->toArray();
 
         $name = 'mail-logs-' . date('Ymd-His') . '.csv';
-        $out = "\xEF\xBB\xBF" . "邮箱,状态,失败原因,批次,模板ID,场景,时间\n";
+        $out = "\xEF\xBB\xBF" . "邮箱,状态,问题类型,失败原因,批次,模板ID,场景,时间\n";
         foreach ($rows as $r) {
             $out .= '"' . str_replace('"', '""', (string) $r['email']) . '",'
                 . ((int) $r['status'] === 1 ? '成功' : '失败') . ','
+                . '"' . ((int) $r['status'] === 1 ? '—' : mail_log_kind_text((string) ($r['kind'] ?? ''))) . '",'
                 . '"' . str_replace('"', '""', (string) $r['error']) . '",'
                 . '"' . (string) $r['batch_no'] . '",'
                 . (int) $r['template_id'] . ','

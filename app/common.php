@@ -1744,6 +1744,7 @@ if (!function_exists('mail_log_ensure')) {
                   `subject` varchar(200) NOT NULL DEFAULT '',
                   `status` tinyint NOT NULL DEFAULT 0,
                   `error` varchar(500) NOT NULL DEFAULT '',
+                  `kind` varchar(16) NOT NULL DEFAULT '',
                   `created_at` datetime DEFAULT NULL,
                   PRIMARY KEY (`id`),
                   KEY `idx_email` (`email`),
@@ -1754,6 +1755,130 @@ if (!function_exists('mail_log_ensure')) {
             );
         } catch (\Throwable $e) {
         }
+        // 老表补列
+        try {
+            \think\facade\Db::execute("ALTER TABLE `mail_logs` ADD COLUMN `kind` varchar(16) NOT NULL DEFAULT ''");
+        } catch (\Throwable $e) {
+        }
+        // 历史失败记录回填分类（一次）
+        try {
+            $n = (int) \think\facade\Db::name('mail_logs')->where('status', 0)->where('kind', '')->count();
+            if ($n > 0) {
+                $rows = \think\facade\Db::name('mail_logs')->where('status', 0)->where('kind', '')
+                    ->field('id,error')->limit(3000)->select()->toArray();
+                foreach ($rows as $r) {
+                    \think\facade\Db::name('mail_logs')->where('id', $r['id'])
+                        ->update(['kind' => mail_log_kind((string) $r['error'])]);
+                }
+            }
+        } catch (\Throwable $e) {
+        }
+    }
+
+    /**
+     * 把 SMTP 失败原因归类，决定能不能补发：
+     * invalid 地址不存在/被拒收（补发无意义，不提供补发按钮）
+     * quota 配额/限流  auth 认证失败  network 网络超时  spam 被判垃圾  other 其他
+     */
+    function mail_log_kind(string $error): string
+    {
+        $e = strtolower($error);
+        if ($e === '') {
+            return '';
+        }
+        // 中文原因先判（我们自己的补录与提示文案）
+        foreach (['地址不存在', '邮箱不存在', '地址无效', '无效地址', '账号不存在'] as $k) {
+            if (strpos($error, $k) !== false) {
+                return 'invalid';
+            }
+        }
+        foreach (['被拒收', '拒收', '垃圾邮件', '黑名单'] as $k) {
+            if (strpos($error, $k) !== false) {
+                return 'spam';
+            }
+        }
+        foreach (['配额', '限流', '频率', '发信上限', '日发信'] as $k) {
+            if (strpos($error, $k) !== false) {
+                return 'quota';
+            }
+        }
+        foreach (['认证失败', '密码错误', '登录失败'] as $k) {
+            if (strpos($error, $k) !== false) {
+                return 'auth';
+            }
+        }
+        foreach (['超时', '网络', '连接失败'] as $k) {
+            if (strpos($error, $k) !== false) {
+                return 'network';
+            }
+        }
+        // 地址本身无效 / 明确拒收
+        foreach ([
+            'no such user', 'user unknown', 'unknown user', 'unknown recipient',
+            'recipient address rejected', 'invalid recipient', 'invalid address',
+            'mailbox not found', 'mailbox unavailable', 'does not exist',
+            'not exist', 'no mailbox', 'unrouteable', 'unrouteable address',
+            '5.1.1', '5.1.3', '5.1.10', 'undeliverable', 'address rejected',
+        ] as $k) {
+            if (strpos($e, $k) !== false) {
+                return 'invalid';
+            }
+        }
+        // 被反垃圾策略拒收
+        foreach ([
+            'spam', 'blacklist', 'blocked', 'block list', 'blocklist',
+            'policy', '5.7.1', 'reputation', 'not authorized', 'rejected due to',
+        ] as $k) {
+            if (strpos($e, $k) !== false) {
+                return 'spam';
+            }
+        }
+        // 配额/限流
+        foreach ([
+            'quota', 'limit', 'exceed', 'too many', '5.4.5', '5.7.0', 'rate',
+            'daily', 'throttl',
+        ] as $k) {
+            if (strpos($e, $k) !== false) {
+                return 'quota';
+            }
+        }
+        // 认证
+        foreach (['auth', '535', 'login', 'credential', 'username and password'] as $k) {
+            if (strpos($e, $k) !== false) {
+                return 'auth';
+            }
+        }
+        // 网络
+        foreach (['timeout', 'timed out', 'connection', 'connect failed', 'could not connect', 'socket', 'network'] as $k) {
+            if (strpos($e, $k) !== false) {
+                return 'network';
+            }
+        }
+        return 'other';
+    }
+
+    /** 这类失败是否值得补发 */
+    function mail_log_retryable(string $kind): bool
+    {
+        return !in_array($kind, ['invalid', 'spam'], true);
+    }
+
+    /** 分类中文名；不传参数返回整张映射表 */
+    function mail_log_kind_text(?string $kind = null)
+    {
+        $map = [
+            'invalid' => '地址不存在',
+            'spam'    => '被拒收',
+            'quota'   => '配额/限流',
+            'auth'    => '认证失败',
+            'network' => '网络异常',
+            'other'   => '其他失败',
+            ''        => '—',
+        ];
+        if ($kind === null) {
+            return $map;
+        }
+        return $map[$kind] ?? '其他失败';
     }
 }
 
@@ -1762,6 +1887,8 @@ if (!function_exists('mail_log_add')) {
     function mail_log_add(array $row): void
     {
         mail_log_ensure();
+        $ok = !empty($row['ok']);
+        $err = mb_substr((string) ($row['error'] ?? ''), 0, 480);
         try {
             \think\facade\Db::name('mail_logs')->insert([
                 'batch_no'    => (string) ($row['batch_no'] ?? ''),
@@ -1770,8 +1897,9 @@ if (!function_exists('mail_log_add')) {
                 'user_id'     => (int) ($row['user_id'] ?? 0),
                 'email'       => (string) ($row['email'] ?? ''),
                 'subject'     => mb_substr((string) ($row['subject'] ?? ''), 0, 190),
-                'status'      => !empty($row['ok']) ? 1 : 0,
-                'error'       => mb_substr((string) ($row['error'] ?? ''), 0, 480),
+                'status'      => $ok ? 1 : 0,
+                'error'       => $err,
+                'kind'        => $ok ? '' : mail_log_kind($err),
                 'created_at'  => date('Y-m-d H:i:s'),
             ]);
         } catch (\Throwable $e) {

@@ -122,7 +122,8 @@ Route::group('admin', function () {
 
     // 网站统计
     Route::get('stat', 'Admin/stat');
-    Route::get('stat/data', 'Admin/statData');
+    Route::rule('stat/data', 'Admin/statData', 'GET|POST');
+    Route::rule('stat/realtime', 'Admin/statRealtime', 'GET|POST');
     Route::post('stat/aggregate', 'Admin/statAggregate');
     Route::post('setting/favicon', 'Admin/settingFavicon');
 Route::post('mail/test', 'Admin/mailTest');
@@ -144,6 +145,7 @@ Route::post('mail/test', 'Admin/mailTest');
     Route::post('mail/task/resend', 'Admin/mailTaskResend');
     Route::get('mail/logs', 'Admin/mailLogs');
     Route::get('mail/logs/export', 'Admin/mailLogsExport');
+    Route::post('mail/logs/resend', 'Admin/mailLogsResend');
     Route::post('mail/logs/clear', 'Admin/mailLogsClear');
 
     Route::get('widgets', 'Admin/widgets');

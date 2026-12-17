@@ -17,10 +17,20 @@
             <div>累计成功 <b style="font-size:18px;color:#00a32a;">{$stat.ok}</b> 封</div>
             <div>累计失败 <b style="font-size:18px;color:#d63638;">{$stat.fail}</b> 封</div>
             <div style="margin-left:auto;display:flex;gap:8px;">
-                <a class="btn btn-ghost" href="/admin/mail/logs/export?status={$status}&kw={$kw}&batch={$batch}">导出当前筛选 CSV</a>
+                <a class="btn btn-ghost" href="/admin/mail/logs/export?status={$status}&kw={$kw}&batch={$batch}&kind={$kind}">导出当前筛选 CSV</a>
                 <button class="btn btn-ghost" type="button" id="lg-clear">清理 7 天前的成功记录</button>
             </div>
         </div>
+        <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:12px;font-size:13px;">
+            <span class="tip">失败分类：</span>
+            <a class="btn btn-ghost" style="font-size:12px;padding:2px 10px;" href="/admin/mail/logs?status=fail&kw={$kw}&batch={$batch}&kind=quota">配额/限流 {$stat.quota}</a>
+            <a class="btn btn-ghost" style="font-size:12px;padding:2px 10px;" href="/admin/mail/logs?status=fail&kw={$kw}&batch={$batch}&kind=auth">认证失败 {$stat.auth}</a>
+            <a class="btn btn-ghost" style="font-size:12px;padding:2px 10px;" href="/admin/mail/logs?status=fail&kw={$kw}&batch={$batch}&kind=network">网络异常 {$stat.network}</a>
+            <a class="btn btn-ghost" style="font-size:12px;padding:2px 10px;" href="/admin/mail/logs?status=fail&kw={$kw}&batch={$batch}&kind=other">其他失败 {$stat.other}</a>
+            <a class="btn btn-ghost" style="font-size:12px;padding:2px 10px;color:#b26a00;" href="/admin/mail/logs?status=fail&kw={$kw}&batch={$batch}&kind=invalid">地址不存在 {$stat.invalid}</a>
+            <a class="btn btn-ghost" style="font-size:12px;padding:2px 10px;color:#b26a00;" href="/admin/mail/logs?status=fail&kw={$kw}&batch={$batch}&kind=spam">被拒收 {$stat.spam}</a>
+        </div>
+        <p class="tip" style="margin:8px 0 0;font-size:12.5px;">「地址不存在」「被拒收」属于地址或通道问题，补发无意义，不提供补发；其余失败可直接补发。</p>
     </div>
 </div>
 
@@ -49,6 +59,17 @@
                     {/foreach}
                 </select>
             </div>
+            <div class="form-row" style="margin:0;">
+                <label>问题类型</label>
+                <select class="input" name="kind">
+                    <option value="">全部</option>
+                    {foreach $kindTexts as $kk => $kt}
+                    {if $kk != ''}
+                    <option value="{$kk}" {if $kind == $kk}selected{/if}>{$kt}</option>
+                    {/if}
+                    {/foreach}
+                </select>
+            </div>
             <button class="btn btn-primary" type="submit">筛选</button>
             <a class="btn btn-ghost" href="/admin/mail/logs">重置</a>
         </form>
@@ -56,16 +77,30 @@
 </div>
 
 <div class="panel" style="margin-top:16px;">
-    <div class="panel-head">记录（共 {$total} 条）</div>
+    <div class="panel-head" style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;">
+        <span>记录（共 {$total} 条，当前筛选可补发 {$retryCount} 条）</span>
+        <span style="display:flex;gap:8px;">
+            <button class="btn btn-ghost" type="button" id="lg-resend-sel" style="font-size:12.5px;padding:3px 12px;">补发选中</button>
+            {if $retryCount > 0}
+            <button class="btn btn-primary" type="button" id="lg-resend-all" style="font-size:12.5px;padding:3px 12px;">一键补发失败（{$retryCount} 封）</button>
+            {/if}
+        </span>
+    </div>
     <div class="panel-body">
+        <p class="tip" id="lg-tip" style="margin:0 0 10px;font-size:12.5px;"></p>
         <table class="table">
             <thead>
-                <tr><th>时间</th><th>邮箱</th><th>状态</th><th>失败原因</th><th>批次</th></tr>
+                <tr><th style="width:34px;"><input type="checkbox" id="lg-all" style="margin:0;"></th><th>时间</th><th>邮箱</th><th>状态</th><th>问题类型</th><th>失败原因</th><th>批次</th><th>操作</th></tr>
             </thead>
             <tbody>
             {if $rows}
             {foreach $rows as $r}
             <tr>
+                <td>
+                    {if $r.retryable}
+                    <input type="checkbox" class="lg-ck" value="{$r.id}" style="margin:0;">
+                    {/if}
+                </td>
                 <td class="nowrap">{$r.created_at}</td>
                 <td>{$r.email}</td>
                 <td>
@@ -75,12 +110,28 @@
                     <span style="color:#d63638;">失败</span>
                     {/if}
                 </td>
+                <td style="font-size:12.5px;">
+                    {if $r.status == 1}
+                    <span class="tip">—</span>
+                    {elseif $r.retryable}
+                    <span style="color:#d63638;">{$r.kind_text}</span>
+                    {else /}
+                    <span style="color:#b26a00;">{$r.kind_text}</span>
+                    {/if}
+                </td>
                 <td class="tip" style="font-size:12.5px;">{$r.error|default='—'}</td>
                 <td class="tip" style="font-size:12.5px;">{$r.batch_no}</td>
+                <td>
+                    {if $r.retryable}
+                    <button class="btn btn-ghost" type="button" data-resend="{$r.id}" style="font-size:12px;padding:2px 10px;">补发</button>
+                    {else /}
+                    <span class="tip" style="font-size:12px;">{if $r.status == 1}—{else /}不补发{/if}</span>
+                    {/if}
+                </td>
             </tr>
             {/foreach}
             {else /}
-            <tr><td colspan="5" class="tip">还没有记录，去「邮件发送」发一批就会写进来</td></tr>
+            <tr><td colspan="8" class="tip">还没有记录，去「邮件发送」发一批就会写进来</td></tr>
             {/if}
             </tbody>
         </table>
@@ -103,21 +154,104 @@
 {block name="script"}
 <script>
 (function () {
-    var clearBtn = document.getElementById('lg-clear');
-    if (!clearBtn) return;
-    clearBtn.addEventListener('click', function () {
-        if (!confirm('清理 7 天前的成功发送记录？（失败记录会保留，方便重发）')) return;
+    var tip = document.getElementById('lg-tip');
+    var token = (document.querySelector('input[name="_token"]') || {}).value || '';
+
+    function say(msg, bad) {
+        if (!tip) { if (bad) alert(msg); return; }
+        tip.style.color = bad ? '#d63638' : '#00a32a';
+        tip.textContent = msg;
+    }
+    function post(url, data) {
         var fd = new FormData();
-        var t = document.querySelector('input[name="_token"]');
-        if (t) fd.append('_token', t.value);
-        fd.append('days', '7');
-        fetch('/admin/mail/logs/clear', { method: 'POST', body: fd, credentials: 'same-origin' })
-            .then(function (r) { return r.json(); })
-            .then(function (res) {
-                if (res.code === 0) { location.reload(); }
-                else { alert(res.msg || '清理失败'); }
-            });
+        if (token) fd.append('_token', token);
+        Object.keys(data).forEach(function (k) {
+            if (Array.isArray(data[k])) {
+                data[k].forEach(function (v) { fd.append(k + '[]', v); });
+            } else {
+                fd.append(k, data[k]);
+            }
+        });
+        return fetch(url, { method: 'POST', body: fd, credentials: 'same-origin' }).then(function (r) { return r.json(); });
+    }
+    function done(res) {
+        if (res.code === 0) {
+            say(res.msg || '已创建补发任务');
+        } else {
+            say(res.msg || '补发失败', true);
+        }
+    }
+
+    var clearBtn = document.getElementById('lg-clear');
+    if (clearBtn) {
+        clearBtn.addEventListener('click', function () {
+            if (!confirm('清理 7 天前的成功发送记录？（失败记录会保留，方便重发）')) return;
+            var fd = new FormData();
+            if (token) fd.append('_token', token);
+            fd.append('days', '7');
+            fetch('/admin/mail/logs/clear', { method: 'POST', body: fd, credentials: 'same-origin' })
+                .then(function (r) { return r.json(); })
+                .then(function (res) {
+                    if (res.code === 0) { location.reload(); }
+                    else { alert(res.msg || '清理失败'); }
+                });
+        });
+    }
+
+    // 全选（仅可补发的行有复选框）
+    var all = document.getElementById('lg-all');
+    if (all) {
+        all.addEventListener('change', function () {
+            document.querySelectorAll('.lg-ck').forEach(function (c) { c.checked = all.checked; });
+        });
+    }
+
+    // 单行补发
+    document.addEventListener('click', function (e) {
+        var b = e.target.closest ? e.target.closest('button[data-resend]') : null;
+        if (!b) return;
+        var id = b.getAttribute('data-resend');
+        if (!confirm('给这条记录重发一次？')) return;
+        b.disabled = true;
+        post('/admin/mail/logs/resend', { mode: 'ids', ids: [id] }).then(function (res) {
+            b.disabled = false;
+            done(res);
+        }).catch(function () { b.disabled = false; say('请求失败', true); });
     });
+
+    // 补发选中
+    var selBtn = document.getElementById('lg-resend-sel');
+    if (selBtn) {
+        selBtn.addEventListener('click', function () {
+            var ids = [];
+            document.querySelectorAll('.lg-ck:checked').forEach(function (c) { ids.push(c.value); });
+            if (!ids.length) { alert('先勾选要补发的失败记录（可跨页分别勾选后一起提交）'); return; }
+            if (!confirm('补发选中的 ' + ids.length + ' 条？')) return;
+            selBtn.disabled = true;
+            post('/admin/mail/logs/resend', { mode: 'ids', ids: ids }).then(function (res) {
+                selBtn.disabled = false;
+                done(res);
+            }).catch(function () { selBtn.disabled = false; say('请求失败', true); });
+        });
+    }
+
+    // 一键补发失败（当前筛选）
+    var allBtn = document.getElementById('lg-resend-all');
+    if (allBtn) {
+        allBtn.addEventListener('click', function () {
+            if (!confirm('把当前筛选下所有可补发的失败记录（地址不存在/被拒收的已排除）创建成一个补发任务？')) return;
+            allBtn.disabled = true;
+            post('/admin/mail/logs/resend', {
+                mode: 'filter',
+                kw: '{$kw}',
+                batch: '{$batch}',
+                kind: '{$kind}'
+            }).then(function (res) {
+                allBtn.disabled = false;
+                done(res);
+            }).catch(function () { allBtn.disabled = false; say('请求失败', true); });
+        });
+    }
 })();
 </script>
 {/block}
