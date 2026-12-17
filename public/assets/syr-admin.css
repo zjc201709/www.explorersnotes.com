@@ -144,6 +144,14 @@ html[data-theme="dark"] .syr-topright .layui-nav-child dd a { color: #c9d1d9; }
 
 /* ---------- layui 元素微调，贴合后台 ---------- */
 .layui-table-view { margin: 0; }
+/* layui 表格默认把单元格高度锁死 28px，两行内容或头像会被裁成椭圆 */
+.layui-table-cell {
+    height: auto; min-height: 28px; line-height: 20px;
+    padding: 6px 12px; white-space: normal; word-break: break-word;
+}
+.layui-table-cell .layui-table-link { white-space: nowrap; }
+.layui-table td, .layui-table th { padding: 0; }
+.layui-table-cell img { vertical-align: middle; }
 .layui-form-label { width: 96px; }
 .layui-btn.syr-btn-sm { height: 28px; line-height: 28px; padding: 0 10px; font-size: 12.5px; }
 .syr-toolbar { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin-bottom: 12px; }
