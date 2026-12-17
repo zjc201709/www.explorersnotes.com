@@ -213,7 +213,12 @@ class Index extends BaseController
         ]);
     }
 
-    /** 关于我们 /about */
+    /** 关于我们（/about/about 等旧地址 301 跳到 /about） */
+    public function aboutRedirect()
+    {
+        return redirect('/about', 301);
+    }
+
     public function about()
     {
         $title   = trim((string) setting('about_title', '')) ?: '关于我们';
