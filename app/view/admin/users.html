@@ -112,6 +112,15 @@ syrOnReady(function (UI) {
 
   function esc(s) { return layui.util.escape(String(s == null ? '' : s)); }
 
+  /* #aabbcc → rgba(r,g,b,alpha) */
+  function rgba(hex, a) {
+    var h = String(hex || '').replace('#', '');
+    if (h.length === 3) h = h[0] + h[0] + h[1] + h[1] + h[2] + h[2];
+    if (h.length !== 6) return 'rgba(140,143,148,' + a + ')';
+    var r = parseInt(h.substr(0, 2), 16), g = parseInt(h.substr(2, 2), 16), b = parseInt(h.substr(4, 2), 16);
+    return 'rgba(' + r + ',' + g + ',' + b + ',' + a + ')';
+  }
+
   var where = { kw: '{$kw}', role_id: '', status: '' };
 
   function numTpl(v) {
@@ -143,8 +152,11 @@ syrOnReady(function (UI) {
         }
       },
       {
-        field: 'role_name', title: '角色', width: 110,
-        templet: function (d) { return '<span class="syr-chip role">' + esc(d.role_name) + '</span>'; }
+        field: 'role_name', title: '角色', width: 120,
+        templet: function (d) {
+          var c = d.role_color || '#8c8f94';
+          return '<span class="syr-chip role" style="background:' + rgba(c, 0.12) + ';color:' + c + '">' + esc(d.role_name) + '</span>';
+        }
       },
       {
         field: 'status', title: '状态', width: 90,

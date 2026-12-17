@@ -1076,11 +1076,14 @@ class Admin extends BaseController
             ->order('id desc')->page($page, $limit)->select()->toArray();
 
         $roleMap = [];
+        $roleColor = [];
         foreach (Db::name('roles')->order('sort asc,id asc')->select()->toArray() as $r) {
-            $roleMap[$r['id']] = $r['name'];
+            $roleMap[$r['id']]   = $r['name'];
+            $roleColor[$r['id']] = role_color_of((int) $r['id'], (string) ($r['color'] ?? ''));
         }
         foreach ($list as &$u) {
             $u['role_name']      = $roleMap[$u['role_id']] ?? ($u['role'] === 'admin' ? '管理员' : '普通用户');
+            $u['role_color']     = $roleColor[$u['role_id']] ?? role_color_of((int) $u['role_id']);
             $u['n_articles']     = (int) Db::name('articles')->where('user_id', $u['id'])->count();
             $u['n_comments']     = (int) Db::name('comments')->where('user_id', $u['id'])->count();
             $u['n_topics']       = (int) Db::name('topics')->where('user_id', $u['id'])->count();
@@ -1245,11 +1248,13 @@ class Admin extends BaseController
 
         if ($ajax) {
             $row = Db::name('users')->where('id', $id)->find();
-            $roleName = '普通用户';
+            $roleName  = '普通用户';
+            $roleColor = role_color_of((int) $row['role_id']);
             if (!empty($row['role_id'])) {
                 $r = Db::name('roles')->where('id', (int) $row['role_id'])->find();
                 if ($r) {
-                    $roleName = $r['name'];
+                    $roleName  = $r['name'];
+                    $roleColor = role_color_of((int) $r['id'], (string) ($r['color'] ?? ''));
                 }
             }
             return json([
@@ -2915,6 +2920,7 @@ class Admin extends BaseController
         foreach ($list as &$r) {
             $r['perms'] = json_decode((string) $r['perms'], true) ?: [];
             $r['count'] = Db::name('users')->where('role_id', $r['id'])->count();
+            $r['color'] = $r['color'] ?: role_default_color((int) $r['id']);
         }
         unset($r);
 
@@ -2931,8 +2937,15 @@ class Admin extends BaseController
         if (!Db::name('roles')->where('id', $id)->find()) {
             return redirect(back_url())->with('error', '角色不存在');
         }
+
+        // 颜色：任何角色（含管理员）都可改
+        $color = role_color_normalize((string) $this->request->post('color', ''));
+        if ($color !== '') {
+            Db::name('roles')->where('id', $id)->update(['color' => $color]);
+        }
+
         if ($id === 1) {
-            return redirect(back_url())->with('error', '管理员角色拥有全部权限，不可修改');
+            return redirect(back_url())->with('success', '角色颜色已保存');
         }
 
         $name  = trim((string) $this->request->post('name', ''));
@@ -2961,8 +2974,10 @@ class Admin extends BaseController
             return redirect(back_url())->with('error', '角色名不能为空');
         }
         $slug = 'role' . bin2hex(random_bytes(3));
+        $color = role_color_normalize((string) $this->request->post('color', ''));
         Db::name('roles')->insert([
             'name'       => mb_substr($name, 0, 20),
+            'color'      => $color !== '' ? $color : '#8c8f94',
             'slug'       => $slug,
             'is_admin'   => 0,
             'perms'      => '[]',

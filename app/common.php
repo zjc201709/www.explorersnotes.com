@@ -3710,3 +3710,60 @@ if (!function_exists('back_url')) {
         return $path . ($query ? '?' . $query : '');
     }
 }
+
+if (!function_exists('role_default_color')) {
+    /** 内置角色的默认标签颜色 */
+    function role_default_color(int $id): string
+    {
+        $map = [1 => '#f5222d', 2 => '#16a97a', 3 => '#1677ff', 4 => '#fa8c16'];
+        return $map[$id] ?? '#8c8f94';
+    }
+}
+
+if (!function_exists('role_color_normalize')) {
+    /** 规范化角色颜色：#abc / #aabbcc，非法返回空串 */
+    function role_color_normalize(string $c): string
+    {
+        $c = trim($c);
+        if ($c === '') {
+            return '';
+        }
+        if (preg_match('/^#?([0-9a-fA-F]{3}|[0-9a-fA-F]{6})$/', $c, $m)) {
+            return '#' . strtolower($m[1]);
+        }
+        return '';
+    }
+}
+
+if (!function_exists('role_color_of')) {
+    /** 取角色颜色（没设置时用默认色） */
+    function role_color_of(int $roleId, string $color = ''): string
+    {
+        $color = role_color_normalize($color);
+        return $color !== '' ? $color : role_default_color($roleId);
+    }
+}
+
+if (!function_exists('role_color_rgba')) {
+    /** 颜色转 rgba，用于标签浅色底 */
+    function role_color_rgba(string $color, float $alpha = 0.12): string
+    {
+        $hex = ltrim($color, '#');
+        if (strlen($hex) === 3) {
+            $hex = $hex[0] . $hex[0] . $hex[1] . $hex[1] . $hex[2] . $hex[2];
+        }
+        if (strlen($hex) !== 6) {
+            return 'rgba(140,143,148,' . $alpha . ')';
+        }
+        return 'rgba(' . hexdec(substr($hex, 0, 2)) . ',' . hexdec(substr($hex, 2, 2)) . ',' . hexdec(substr($hex, 4, 2)) . ',' . $alpha . ')';
+    }
+}
+
+if (!function_exists('role_chip_style')) {
+    /** 角色标签的行内样式（浅底 + 同色文字） */
+    function role_chip_style(int $roleId, string $color = ''): string
+    {
+        $c = role_color_of($roleId, $color);
+        return 'background:' . role_color_rgba($c, 0.12) . ';color:' . $c . ';';
+    }
+}

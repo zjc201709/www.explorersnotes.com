@@ -3,11 +3,24 @@
 {block name="title"}角色权限{/block}
 
 {block name="content"}
+<style>
+.role-chip { display: inline-block; padding: 1px 10px; border-radius: 10px; font-size: 12.5px; font-weight: 600; line-height: 20px; }
+.role-color-row { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin-bottom: 14px; }
+.role-color-row label { font-size: 13px; color: #646970; }
+.role-color-row input[type="color"] {
+    width: 44px; height: 30px; padding: 2px; border: 1px solid #dcdcde;
+    border-radius: 4px; background: #fff; cursor: pointer;
+}
+.role-color-row .hex { width: 100px; }
+.role-color-row .tip { font-size: 12px; color: #8c8f94; }
+</style>
+
 <div class="admin-head">
-    <div><h1>角色与权限</h1><p>每个角色可勾选能执行的操作，前台「更多操作」菜单会按当前用户的角色自动显示可用项。</p></div>
-    <form action="/admin/role/add" method="post" style="display:flex;gap:8px;">
+    <div><h1>角色与权限</h1><p>每个角色可勾选能执行的操作，并给角色标签设置独立颜色（用户列表、前台身份标签都会用到）。</p></div>
+    <form action="/admin/role/add" method="post" style="display:flex;gap:8px;align-items:center;">
         {:csrf_field()}
-        <input class="input" type="text" name="name" placeholder="新角色名" maxlength="20" style="width:150px;">
+        <input class="input" type="text" name="name" placeholder="新角色名" maxlength="20" style="width:140px;">
+        <input type="color" name="color" value="#8c8f94" title="标签颜色" style="width:38px;height:32px;padding:1px;border:1px solid #dcdcde;border-radius:4px;background:#fff;cursor:pointer;">
         <button class="btn btn-primary" type="submit">添加角色</button>
     </form>
 </div>
@@ -15,7 +28,10 @@
 {foreach $list as $r}
 <div class="panel">
     <div class="panel-head">
-        <span>{$r.name} <em style="font-weight:400;color:#646970;font-style:normal;">· {$r.count} 位用户{if $r.id == 1} · 全部权限{/if}</em></span>
+        <span>
+            <span class="role-chip" style="{:role_chip_style($r.id, $r.color)}">{$r.name}</span>
+            <em style="font-weight:400;color:#646970;font-style:normal;">· {$r.count} 位用户{if $r.id == 1} · 全部权限{/if}</em>
+        </span>
         {if $r.id > 3}
         <form action="/admin/role/delete" method="post" data-confirm="删除角色「{$r.name}」？该角色下的用户会变为普通用户。">
             {:csrf_field()}
@@ -26,7 +42,15 @@
     </div>
     <div class="panel-body">
         {if $r.id == 1}
-        <p style="color:#646970;font-size:13px;">管理员拥有全部权限，不可修改。</p>
+        <form action="/admin/role/save" method="post" class="role-color-row">
+            {:csrf_field()}
+            <input type="hidden" name="id" value="{$r.id}">
+            <label>标签颜色</label>
+            <input type="color" name="color" value="{$r.color}">
+            <input class="input hex" type="text" value="{$r.color}" readonly>
+            <button class="btn btn-primary" type="submit">保存颜色</button>
+            <span class="tip">管理员拥有全部权限，权限不可改，只可改标签颜色。</span>
+        </form>
         <div class="perm-grid">
             {foreach $catalog as $group => $items}
                 {foreach $items as $key => $label}
@@ -41,6 +65,12 @@
             <div class="form-row" style="max-width:320px;">
                 <label>角色名称</label>
                 <input class="input" type="text" name="name" value="{$r.name}" maxlength="20">
+            </div>
+            <div class="role-color-row">
+                <label>标签颜色</label>
+                <input type="color" name="color" value="{$r.color}">
+                <input class="input hex" type="text" value="{$r.color}" readonly>
+                <span class="tip">用户列表里的角色标签用这个颜色显示</span>
             </div>
             <div class="perm-grid">
                 {foreach $catalog as $group => $items}
@@ -70,6 +100,22 @@
 document.querySelectorAll('.perm-item input').forEach(function (cb) {
   cb.addEventListener('change', function () {
     cb.closest('.perm-item').classList.toggle('is-on', cb.checked);
+  });
+});
+// 颜色选择后同步十六进制文本，并即时预览标签颜色
+document.querySelectorAll('.role-color-row input[type="color"]').forEach(function (inp) {
+  inp.addEventListener('input', function () {
+    var row = inp.closest('.role-color-row');
+    var hex = row && row.querySelector('.hex');
+    if (hex) hex.value = inp.value;
+    var panel = inp.closest('.panel');
+    var chip = panel && panel.querySelector('.role-chip');
+    if (chip) {
+      var h = inp.value.replace('#', '');
+      var r = parseInt(h.substr(0, 2), 16), g = parseInt(h.substr(2, 2), 16), b = parseInt(h.substr(4, 2), 16);
+      chip.style.background = 'rgba(' + r + ',' + g + ',' + b + ',0.12)';
+      chip.style.color = inp.value;
+    }
   });
 });
 </script>
