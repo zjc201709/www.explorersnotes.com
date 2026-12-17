@@ -4,6 +4,8 @@
 
 {block name="desc"}{if $seoDesc}{$seoDesc}{elseif $site.desc}{$site.desc}{else /}{$site.slogan}{/if}{/block}
 
+{block name="keywords"}{if $seoKeywords}<meta name="keywords" content="{$seoKeywords}">{elseif $site.keywords}<meta name="keywords" content="{$site.keywords}">{/if}{/block}
+
 {block name="content"}
 {if $noticeModal.on && ($noticeModal.title || $noticeModal.body)}
 <section class="forum-hero notice-bar" id="notice-bar" data-freq="{$noticeModal.freq}" hidden>

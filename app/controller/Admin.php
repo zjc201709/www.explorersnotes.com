@@ -276,6 +276,10 @@ class Admin extends BaseController
             'description' => trim((string) $this->request->post('description')),
             'sort'        => (int) $this->request->post('sort', 0),
         ];
+        if (db_has_column('categories', 'meta_keywords')) {
+            $data['meta_keywords'] = mb_substr(trim((string) $this->request->post('meta_keywords')), 0, 200);
+            $data['meta_desc']     = mb_substr(trim((string) $this->request->post('meta_desc')), 0, 200);
+        }
         if (db_has_column('categories', 'color')) {
             $color = role_color_normalize((string) $this->request->post('color'));
             if ($id) {
@@ -533,6 +537,10 @@ class Admin extends BaseController
             'parent_id'   => $parentId,
             'icon'        => $icon,
         ];
+        if (db_has_column('tags', 'meta_keywords')) {
+            $data['meta_keywords'] = mb_substr(trim((string) $this->request->post('meta_keywords')), 0, 200);
+            $data['meta_desc']     = mb_substr(trim((string) $this->request->post('meta_desc')), 0, 200);
+        }
         if ($data['color'] !== '' && !preg_match('/^#[0-9a-fA-F]{3,8}$/', $data['color'])) {
             return redirect(back_url('/admin/tags'))->with('error', '颜色请填 #RRGGBB 格式');
         }

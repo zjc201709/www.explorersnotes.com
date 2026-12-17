@@ -4,70 +4,104 @@
 
 {block name="content"}
 <style>
-.cat-row{display:grid;grid-template-columns:46px 130px 130px 1fr 70px 78px 78px;gap:8px;align-items:center;}
+.cat-item{border-bottom:1px solid #f0f0f1;padding:6px 0;}
+.cat-item:last-child{border-bottom:0;}
+.cat-row{display:grid;grid-template-columns:46px 120px 120px 1fr 64px 70px 70px 54px;gap:8px;align-items:center;}
 .cat-row .input{height:32px;padding:0 8px;font-size:13px;}
-.cat-row .btn{height:32px;padding:0 10px;font-size:13px;}
+.cat-row .btn{height:32px;padding:0 10px;font-size:13px;white-space:nowrap;}
 .cat-color{width:38px;height:26px;padding:0;border:1px solid #dcdfe6;border-radius:4px;background:none;cursor:pointer;}
-.cat-list .cat-row{padding:6px 0;border-bottom:1px solid #f0f0f1;}
 .cat-head{font-size:12px;color:#8a8f99;padding-bottom:4px;}
 .cat-tip{color:#8a8f99;font-size:12px;margin-left:6px;}
+.cat-seo{display:grid;grid-template-columns:1fr 2fr;gap:8px;margin:6px 0 2px;padding:8px 10px;background:#f7f9fc;border:1px solid #eef1f6;border-radius:6px;}
+.cat-seo[hidden]{display:none;}
+.cat-seo label{display:block;font-size:11.5px;color:#8a94a6;margin-bottom:3px;}
+.cat-seo textarea{height:52px;resize:vertical;border:1px solid #d6dbe4;border-radius:5px;padding:6px 8px;font-size:12.5px;width:100%;font-family:inherit;}
+.cat-seo input{width:100%;height:30px;border:1px solid #d6dbe4;border-radius:5px;padding:0 8px;font-size:12.5px;}
 @media(max-width:900px){
-  .cat-row{grid-template-columns:46px 1fr 78px 78px;gap:6px;}
+  .cat-row{grid-template-columns:46px 1fr 70px 54px;gap:6px;}
   .cat-row .c-slug,.cat-row .c-desc,.cat-row .c-sort{grid-column:1/-1;}
   .cat-head{display:none;}
+  .cat-seo{grid-template-columns:1fr;}
 }
 </style>
 
 <div class="admin-head">
-    <div><h1>分类管理</h1><p>文章分类，slug 用于前台 URL：/archives/category/{slug}；颜色用于前台分类标签</p></div>
+    <div><h1>分类管理</h1><p>文章分类，slug 用于前台 URL：/archives/category/{slug}；颜色用于前台分类标签，「SEO」里可单独设置该分类页的关键词和描述</p></div>
 </div>
 
 <div class="panel">
     <div class="panel-head">新增分类</div>
     <div class="panel-body">
-        <form action="/admin/category/save" method="post" class="cat-row" style="grid-template-columns:46px 130px 130px 1fr 70px 78px;">
-            {:csrf_field()}
-            <input type="hidden" name="id" value="0">
-            <input type="color" class="cat-color" name="color" value="#2271b1" title="标签颜色">
-            <input class="input" type="text" name="name" placeholder="分类名" required>
-            <input class="input" type="text" name="slug" placeholder="slug（英文）">
-            <input class="input" type="text" name="description" placeholder="描述">
-            <input class="input" type="number" name="sort" placeholder="排序" value="0">
-            <button class="btn btn-primary" type="submit">添加</button>
+        <form action="/admin/category/save" method="post">
+            <div class="cat-row" style="grid-template-columns:46px 120px 120px 1fr 64px 70px;">
+                {:csrf_field()}
+                <input type="hidden" name="id" value="0">
+                <input type="color" class="cat-color" name="color" value="#2271b1" title="标签颜色">
+                <input class="input" type="text" name="name" placeholder="分类名" required>
+                <input class="input" type="text" name="slug" placeholder="slug（英文）">
+                <input class="input" type="text" name="description" placeholder="描述">
+                <input class="input" type="number" name="sort" placeholder="排序" value="0">
+                <button class="btn btn-primary" type="submit">添加</button>
+            </div>
+            <div class="cat-seo">
+                <div><label>SEO 关键词（留空用网站关键词）</label><input type="text" name="meta_keywords" placeholder="多个关键词用英文逗号分隔"></div>
+                <div><label>SEO 描述（留空用自动生成的描述）</label><textarea name="meta_desc" placeholder="该分类页的 meta description"></textarea></div>
+            </div>
         </form>
     </div>
 </div>
 
 <div class="panel">
-    <div class="panel-head">已有分类<span class="cat-tip">点左侧色块改颜色，改完点保存</span></div>
-    <div class="panel-body cat-list">
+    <div class="panel-head">已有分类<span class="cat-tip">点左侧色块改颜色，点「SEO」填关键词与描述，改完点保存</span></div>
+    <div class="panel-body">
         <div class="cat-row cat-head">
-            <span>颜色</span><span>分类名</span><span>slug</span><span>描述</span><span>排序</span><span></span><span></span>
+            <span>颜色</span><span>分类名</span><span>slug</span><span>描述</span><span>排序</span><span></span><span></span><span></span>
         </div>
         {volist name="list" id="c"}
-        <div class="cat-row">
-            <form action="/admin/category/save" method="post" style="display:contents;">
-                {:csrf_field()}
-                <input type="hidden" name="id" value="{$c.id}">
-                <input type="color" class="cat-color" name="color" value="{$c.color|default='#2271b1'}" title="标签颜色">
-                <input class="input" type="text" name="name" value="{$c.name}">
-                <input class="input c-slug" type="text" name="slug" value="{$c.slug}">
-                <input class="input c-desc" type="text" name="description" value="{$c.description}">
-                <input class="input c-sort" type="number" name="sort" value="{$c.sort}">
-                <button class="btn btn-ghost" type="submit">保存</button>
-            </form>
-            <form action="/admin/category/delete" method="post" data-confirm="确定删除分类「{$c.name}」？">
-                {:csrf_field()}
-                <input type="hidden" name="id" value="{$c.id}">
-                {if $c.count > 0}
-                <button class="btn btn-ghost" type="button" disabled title="该分类下还有 {$c.count} 篇文章" style="color:#a7aaad;border-color:#e6e8eb;cursor:not-allowed;">{$c.count}篇</button>
-                {else}
-                <button class="btn btn-ghost" type="submit" style="color:#b32d2e;border-color:#c3c4c7;">删除</button>
-                {/if}
-            </form>
+        <div class="cat-item">
+            <div class="cat-row">
+                <form id="catf-{$c.id}" action="/admin/category/save" method="post" style="display:contents;">
+                    {:csrf_field()}
+                    <input type="hidden" name="id" value="{$c.id}">
+                    <input type="color" class="cat-color" name="color" value="{$c.color|default='#2271b1'}" title="标签颜色">
+                    <input class="input" type="text" name="name" value="{$c.name}">
+                    <input class="input c-slug" type="text" name="slug" value="{$c.slug}">
+                    <input class="input c-desc" type="text" name="description" value="{$c.description}">
+                    <input class="input c-sort" type="number" name="sort" value="{$c.sort}">
+                    <button class="btn btn-ghost" type="submit">保存</button>
+                </form>
+                <button class="btn btn-ghost" type="button" data-seo-toggle="{$c.id}" title="设置该分类页关键词与描述">SEO</button>
+                <form action="/admin/category/delete" method="post" data-confirm="确定删除分类「{$c.name}」？">
+                    {:csrf_field()}
+                    <input type="hidden" name="id" value="{$c.id}">
+                    {if $c.count > 0}
+                    <button class="btn btn-ghost" type="button" disabled title="该分类下还有 {$c.count} 篇文章" style="color:#a7aaad;border-color:#e6e8eb;cursor:not-allowed;">{$c.count}篇</button>
+                    {else}
+                    <button class="btn btn-ghost" type="submit" style="color:#b32d2e;border-color:#c3c4c7;">删除</button>
+                    {/if}
+                </form>
+            </div>
+            <div class="cat-seo" id="seo-{$c.id}" hidden>
+                <div><label>SEO 关键词（留空用网站关键词）</label><input type="text" form="catf-{$c.id}" name="meta_keywords" value="{$c.meta_keywords|default=''}" placeholder="多个关键词用英文逗号分隔"></div>
+                <div><label>SEO 描述（留空用自动生成的描述）</label><textarea form="catf-{$c.id}" name="meta_desc" placeholder="该分类页的 meta description">{$c.meta_desc|default=''}</textarea></div>
+            </div>
         </div>
         {/volist}
         {empty name="list"}<div style="color:#646970;">还没有分类</div>{/empty}
     </div>
 </div>
+{/block}
+
+{block name="script"}
+<script>
+document.addEventListener('click', function (e) {
+    var btn = e.target.closest('[data-seo-toggle]');
+    if (!btn) return;
+    var box = document.getElementById('seo-' + btn.getAttribute('data-seo-toggle'));
+    if (!box) return;
+    box.hidden = !box.hidden;
+    btn.style.borderColor = box.hidden ? '' : '#1677ff';
+    btn.style.color = box.hidden ? '' : '#1677ff';
+});
+</script>
 {/block}

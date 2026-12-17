@@ -176,6 +176,17 @@
                 <label>描述</label>
                 <textarea class="input" name="description" id="f-desc" maxlength="120" placeholder="一句话说明这个标签"></textarea>
 
+                <div class="tg-row2">
+                    <div>
+                        <label>SEO 关键词（留空用网站关键词）</label>
+                        <input class="input" type="text" name="meta_keywords" id="f-mkw" placeholder="多个关键词用英文逗号分隔">
+                    </div>
+                    <div>
+                        <label>SEO 描述（留空用自动生成）</label>
+                        <input class="input" type="text" name="meta_desc" id="f-mdesc" placeholder="该标签页的 meta description">
+                    </div>
+                </div>
+
                 <label>颜色</label>
                 <div class="tg-color-row">
                     <input type="color" id="f-color-pick" value="#2f6fed">
@@ -340,6 +351,8 @@
     $('f-name').value = t.name || '';
     $('f-slug').value = isNew ? '' : (t.slug || '');
     $('f-desc').value = t.description || '';
+    if ($('f-mkw')) $('f-mkw').value = t.meta_keywords || '';
+    if ($('f-mdesc')) $('f-mdesc').value = t.meta_desc || '';
     $('f-color').value = t.color || '#2f6fed';
     $('f-color-pick').value = t.color || '#2f6fed';
     $('f-icon') && selectIcon(t.icon || 'fa-solid fa-flask');

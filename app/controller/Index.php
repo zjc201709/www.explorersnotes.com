@@ -64,6 +64,7 @@ class Index extends BaseController
         return view('index/index', [
             'list'           => $list,
             'seoDesc'        => $seoDesc,
+            'seoKeywords'    => '',
             'total'          => $total,
             'page'           => $page,
             'per'            => $per,
@@ -109,18 +110,23 @@ class Index extends BaseController
         }
 
         $catDesc = trim((string) ($category['description'] ?? ''));
-        $seoDesc = seo_desc(
-            '「' . $category['name'] . '」分类'
-            . ($catDesc !== '' ? '：' . rtrim($catDesc, '。，, ') : '')
-            . '。共 ' . $total . ' 篇，来自 ' . setting('site_name', '探索者笔记'),
-            ['这里汇总同主题的实操记录、经验分享与读者讨论，可按发布时间浏览最新内容',
-                '想加入讨论可在站内注册账号，或在论坛对应板块发帖交流'],
-            90
-        );
+        $seoDesc = trim((string) ($category['meta_desc'] ?? ''));
+        if ($seoDesc === '') {
+            $seoDesc = seo_desc(
+                '「' . $category['name'] . '」分类'
+                . ($catDesc !== '' ? '：' . rtrim($catDesc, '。，, ') : '')
+                . '。共 ' . $total . ' 篇，来自 ' . setting('site_name', '探索者笔记'),
+                ['这里汇总同主题的实操记录、经验分享与读者讨论，可按发布时间浏览最新内容',
+                    '想加入讨论可在站内注册账号，或在论坛对应板块发帖交流'],
+                90
+            );
+        }
+        $seoKeywords = trim((string) ($category['meta_keywords'] ?? ''));
 
         return view('index/index', [
             'list'           => $list,
             'seoDesc'        => $seoDesc,
+            'seoKeywords'    => $seoKeywords,
             'total'          => $total,
             'page'           => $page,
             'per'            => $per,

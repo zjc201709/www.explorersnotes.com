@@ -156,15 +156,21 @@ class Forum extends BaseController
         }
 
         $pageTitle = $kw !== '' ? '搜索：' . $kw : ($following ? '我的关注' : ($activeTag ? '#' . $activeTag['name'] : ($boardRow ? $boardRow['name'] : '全部主题')));
-        $seoDesc = seo_desc(
-            setting('site_name', '探索者笔记') . '论坛，' . $pageTitle . '（共 ' . $total . ' 个主题）',
-            ['这里是站内公开讨论区，可以提问、分享经验、查看他人回复；发帖支持富文本与图片上传',
-                '帖子按最新回复排序，也可切换到最新发布浏览'],
-            95
-        );
+        // 标签页优先用后台给标签填的 SEO 关键词与描述
+        $seoDesc     = trim((string) ($activeTag['meta_desc'] ?? ''));
+        $seoKeywords = trim((string) ($activeTag['meta_keywords'] ?? ''));
+        if ($seoDesc === '') {
+            $seoDesc = seo_desc(
+                setting('site_name', '探索者笔记') . '论坛，' . $pageTitle . '（共 ' . $total . ' 个主题）',
+                ['这里是站内公开讨论区，可以提问、分享经验、查看他人回复；发帖支持富文本与图片上传',
+                    '帖子按最新回复排序，也可切换到最新发布浏览'],
+                95
+            );
+        }
 
         return view('forum/index', [
             'seoDesc'       => $seoDesc,
+            'seoKeywords'   => $seoKeywords,
             'topics'        => $topics,
             'pinned'        => $pinned,
             'boards'        => $this->boardsWithCount(),
