@@ -302,6 +302,65 @@
     if (mq.addEventListener) { mq.addEventListener('change', apply); }
     else if (mq.addListener) { mq.addListener(apply); }
 })();
+
+// 移动端：回复改为底部弹出面板（不再滚动跳到底部编辑框）
+(function () {
+    var form = document.getElementById('reply-form');
+    if (!form) { return; }
+    var mask = null, opened = false;
+
+    function isMobile() { return window.matchMedia('(max-width: 760px)').matches; }
+
+    var head = document.createElement('div');
+    head.className = 'reply-sheet-head';
+    head.innerHTML = '<b>回复主题</b><button type="button" class="reply-sheet-x" aria-label="关闭">×</button>';
+    form.insertBefore(head, form.firstChild);
+    head.querySelector('.reply-sheet-x').addEventListener('click', closeSheet);
+
+    function ensureMask() {
+        if (mask) { return; }
+        mask = document.createElement('div');
+        mask.className = 'reply-sheet-mask';
+        mask.hidden = true;
+        mask.addEventListener('click', closeSheet);
+        document.body.appendChild(mask);
+    }
+
+    function openSheet() {
+        if (!isMobile()) { return false; }
+        ensureMask();
+        mask.hidden = false;
+        form.classList.add('is-sheet');
+        document.body.classList.add('sheet-open');
+        opened = true;
+        var box = form.querySelector('.rte-body') || document.getElementById('reply-content');
+        if (box) { setTimeout(function () { try { box.focus(); } catch (e) {} }, 220); }
+        return true;
+    }
+
+    function closeSheet() {
+        if (!opened) { return; }
+        form.classList.remove('is-sheet');
+        document.body.classList.remove('sheet-open');
+        if (mask) { mask.hidden = true; }
+        opened = false;
+    }
+
+    document.addEventListener('click', function (e) {
+        var a = e.target.closest ? e.target.closest('a[href="#reply-form"]') : null;
+        if (a && openSheet()) { e.preventDefault(); }
+    }, true);
+
+    // 楼层「回复」也走弹层
+    document.addEventListener('click', function (e) {
+        var q = e.target.closest ? e.target.closest('.js-quote') : null;
+        if (q && isMobile()) { setTimeout(openSheet, 0); }
+    });
+
+    document.addEventListener('keydown', function (e) {
+        if (e.key === 'Escape') { closeSheet(); }
+    });
+})();
 </script>
 {/block}
 
