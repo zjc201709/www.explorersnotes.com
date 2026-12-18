@@ -22,9 +22,14 @@
 
 {if $active == 'forum'}
 <header class="forum-header">
-    {php}$__fmb = forum_boards_list(); $__bt = isset($board['name']) && $board['name'] ? $board['name'] : '全部讨论';{/php}
+    {php}$__fmb = forum_boards_list(); $__bt = isset($board['name']) && $board['name'] ? $board['name'] : '全部讨论'; $__path = trim((string) request()->pathinfo(), '/'); $__fmbHome = ($__path === 'bbs' || $__path === 'bbs/index');{/php}
     <div class="wrap f-mbar">
         <button class="fm-ico" type="button" id="fm-menu-btn" aria-label="打开菜单">{:icon('list')}</button>
+        {if !$__fmbHome}
+        <button class="fm-ico fm-back" type="button" aria-label="返回上一页" onclick="if(history.length>1){history.back();}else{location.href='/bbs';}">
+            <svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 18l-6-6 6-6"/></svg>
+        </button>
+        {/if}
         <button class="fm-mid" type="button" id="fm-cats-btn" aria-label="选择版块"><span>{$__bt}</span>{:icon('arrow-down')}</button>
         <a class="fm-ico" href="{if $me}/bbs/new{else /}/login{/if}"{if !$me} data-login-open{/if} aria-label="发布主题">{:icon('edit')}</a>
     </div>
