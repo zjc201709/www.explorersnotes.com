@@ -4152,7 +4152,7 @@ html[data-theme="dark"] .map-list li a { color: #c3ccd6; }
 @media (max-width: 900px) {
   input, select, textarea { font-size: 16px !important; }
   .f-search input, .search-mini input, .composer input, .composer textarea { font-size: 16px !important; }
-  body { overflow-x: hidden; }
+  body { overflow-x: clip; }
   img, video, iframe, table { max-width: 100%; }
 }
 
