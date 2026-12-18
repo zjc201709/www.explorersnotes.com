@@ -5512,3 +5512,32 @@ html[data-theme="dark"] .head-search-inner input { background: #232b33; border-c
   .composer .c-publish:hover { background: #2560d8; }
   .c-err { padding: 6px 0 8px; font-size: 12.5px; }
 }
+
+/* ===== PC 端发帖浮层：整体加高，编辑区更宽敞 ===== */
+@media (min-width: 761px) {
+  .composer {
+    height: 68vh;
+    max-height: 760px;
+    display: flex;
+    flex-direction: column;
+    border-radius: 12px 12px 0 0;
+  }
+  .composer-inner {
+    display: flex; flex-direction: column;
+    flex: 1; min-height: 0;
+    padding: 12px 18px 0;
+    overflow: hidden;
+  }
+  .composer-main { flex: 1; min-height: 0; padding: 8px 0 10px; }
+  .c-fields { display: flex; flex-direction: column; flex: 1; min-width: 0; min-height: 0; }
+  .composer .rte { flex: 1; min-height: 0; }
+  .composer .rte-body {
+    flex: 1; min-height: 200px; max-height: none;
+    overflow-y: auto; border: 0;
+  }
+  .composer .rte-toolbar { flex: 0 0 auto; flex-wrap: wrap; row-gap: 6px; padding: 4px 0 10px; }
+  .composer .c-publish { height: 30px; min-width: 66px; flex: 0 0 auto; }
+  .composer.is-min { height: auto; max-height: none; }
+  .composer.is-min .composer-main { flex: 0 0 auto; }
+  .c-err { flex: 0 0 auto; }
+}
