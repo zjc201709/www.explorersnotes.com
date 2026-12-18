@@ -5442,3 +5442,71 @@ html[data-theme="dark"] .head-search-inner input { background: #232b33; border-c
   }
   .topic-row .topic-side .tag-board { display: none; }
 }
+
+/* ===== 移动端发帖浮层（第二版）：更高、工具栏完整可见 ===== */
+@media (max-width: 760px) {
+  body.composer-open { overflow: hidden; }
+  .composer {
+    left: 0; right: 0; bottom: 0; top: auto;
+    transform: none;
+    width: auto; max-width: none;
+    height: 90vh; height: 90dvh;
+    max-height: 90vh; max-height: 90dvh;
+    display: flex; flex-direction: column;
+    border-radius: 18px 18px 0 0;
+    border: 0;
+    box-shadow: 0 -12px 40px rgba(15, 30, 55, .22);
+    padding-bottom: env(safe-area-inset-bottom);
+    animation: replySheetUp .24s ease-out;
+  }
+  .composer.is-full { left: 0; right: 0; top: 0; bottom: 0; height: 100vh; height: 100dvh; max-height: none; border-radius: 0; }
+  .composer-inner {
+    display: flex; flex-direction: column;
+    flex: 1; min-height: 0;
+    padding: 14px 14px 0;
+    overflow: hidden;
+  }
+  .composer-head { flex: 0 0 auto; gap: 8px; padding-top: 2px; }
+  .composer-head::before {
+    content: ''; position: absolute; left: 50%; top: 4px;
+    width: 40px; height: 4px; margin-left: -20px;
+    border-radius: 999px; background: #e3e6ea;
+  }
+  .composer-main {
+    flex: 1; min-height: 0;
+    display: flex; gap: 10px; padding: 10px 0 0;
+  }
+  .c-avatar { flex: 0 0 34px; width: 34px; height: 34px; font-size: 15px; }
+  .c-fields { display: flex; flex-direction: column; flex: 1; min-width: 0; min-height: 0; }
+  .c-title { height: 34px; font-size: 15px; margin-bottom: 6px; }
+  .composer .rte { display: flex; flex-direction: column; flex: 1; min-height: 0; }
+  .composer .rte-body {
+    order: 1;
+    flex: 1; min-height: 120px; max-height: none;
+    overflow-y: auto; -webkit-overflow-scrolling: touch;
+    border: 0; padding: 8px 0 12px;
+    font-size: 16px; line-height: 1.75;
+  }
+  /* 工具栏固定在浮层底部，按钮换行显示完整 */
+  .composer .rte-toolbar {
+    order: 3; flex: 0 0 auto;
+    flex-wrap: wrap !important;
+    overflow: visible !important;
+    row-gap: 6px;
+    margin: 0 -14px; padding: 8px 14px calc(8px + env(safe-area-inset-bottom));
+    background: #fff; border-top: 1px solid #eef1f5;
+    box-shadow: 0 -6px 16px rgba(15, 30, 55, .05);
+    position: relative; z-index: 3;
+  }
+  .composer .rte-btn { min-width: 34px; height: 34px; padding: 0 9px; }
+  .composer .rte-toolbar .rte-select,
+  .composer .rte-toolbar > select { width: 84px !important; min-width: 84px !important; max-width: 84px !important; height: 34px; }
+  .composer .c-publish {
+    height: 34px; min-width: 72px; flex: 0 0 auto; margin: 0 6px 0 0; padding: 0 16px;
+    font-size: 14px; font-weight: 600; color: #fff;
+    background: #2f6fed; border-radius: 8px;
+    box-shadow: 0 2px 6px rgba(47, 111, 237, .28);
+  }
+  .composer .c-publish:hover { background: #2560d8; }
+  .c-err { padding: 6px 0 8px; font-size: 12.5px; }
+}
