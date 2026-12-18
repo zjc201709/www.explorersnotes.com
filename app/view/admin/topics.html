@@ -16,7 +16,7 @@
         <thead><tr><th>ID</th><th>标题</th><th>版块</th><th>作者</th><th>回复</th><th>浏览</th><th>状态</th><th>操作</th></tr></thead>
         <tbody>
         {volist name="list" id="t"}
-        <tr>
+        <tr{if !$t.status} class="is-hidden-row"{/if}>
             <td>{$t.id}</td>
             <td><div class="title-cell"><a href="/bbs/d/{$t.id}" target="_blank">{$t.title}</a><small>{$t.created_at}</small></div></td>
             <td>{$t.board_name}</td>

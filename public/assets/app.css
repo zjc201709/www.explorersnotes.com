@@ -4357,3 +4357,22 @@ html[data-theme="dark"] .r-who .r-time { color: #78828f; }
   color: #9aa3b2; font-size: 12.5px; background: #fafbfc;
 }
 html[data-theme="dark"] .img-missing { border-color: #2b333b; background: #1b2127; color: #78828f; }
+
+/* ================= 被处理（隐藏）内容提醒 ================= */
+/* 前台列表：整行浅红底 + 角标 */
+.topic-row.is-hidden-row {
+  background: #fff5f4;
+  box-shadow: inset 3px 0 0 #e2372c;
+}
+.topic-row.is-hidden-row .title { color: #b8170f; }
+.topic-row.is-hidden-row .sub,
+.topic-row.is-hidden-row .avatar { opacity: .82; }
+.topic-row .pin.is-hidden-pin {
+  background: #e2372c; color: #fff; border-color: #e2372c;
+}
+/* 后台表格：隐藏行浅红底 + 左侧红边 */
+.page-admin .table tr.is-hidden-row td { background: #fff5f4; }
+.page-admin .table tr.is-hidden-row td:first-child { box-shadow: inset 3px 0 0 #e2372c; }
+html[data-theme="dark"] .topic-row.is-hidden-row { background: #2a1b1a; box-shadow: inset 3px 0 0 #e2372c; }
+html[data-theme="dark"] .topic-row.is-hidden-row .title { color: #ff9b93; }
+html[data-theme="dark"] .page-admin .table tr.is-hidden-row td { background: #2a1b1a; }
