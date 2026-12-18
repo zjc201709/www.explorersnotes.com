@@ -44,9 +44,9 @@ class MailTick
 
         [$done, $note] = [0, ''];
 
-        // 服务器端自己守着跑：撞到每小时上限时在这里等到整点再继续，
-        // 不需要计划任务、也不需要浏览器一直开着。
-        $deadline = time() + 3540;
+        // 服务器端自己守着跑：撞到每小时上限后要等满 1 小时，所以预算给到 70 分钟，
+        // 中途不用计划任务、也不用浏览器一直开着。
+        $deadline = time() + 4200;
         $idle = 0;
         while (time() < $deadline) {
             [$d, $note] = \app\service\MailTask::run($id, 50);
@@ -86,8 +86,12 @@ class MailTick
         }
 
         $fresh = Db::name('mail_tasks')->where('id', $id)->find();
-        if ($fresh && (int) $fresh['status'] === 0) {
-            // 还有没发完的，继续链式推进
+        // 还有没发完的（或到了整一小时等待、本次请求预算用尽）就链式推进下一棒
+        $needChain = $fresh && (
+            (int) $fresh['status'] === 0
+            || ((int) $fresh['status'] === 2 && !empty($fresh['auto_resume_at']))
+        );
+        if ($needChain) {
             $url  = rtrim(site_base(), '/') . '/mailtask/tick';
             $body = http_build_query(['id' => $id, 'key' => (string) $fresh['secret']]);
             try {

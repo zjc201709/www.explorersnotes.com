@@ -273,6 +273,41 @@ document.addEventListener('DOMContentLoaded', function () {
       });
   }
 
+  // 帖子右侧栏：点赞 / 收藏 / 不喜欢
+  document.querySelectorAll('[data-react]').forEach(function (btn) {
+    btn.addEventListener('click', function () {
+      var id = btn.getAttribute('data-id');
+      var fd = new FormData();
+      fd.append('_token', csrfToken());
+      fd.append('kind', btn.getAttribute('data-react'));
+      fetch('/d/' + id + '/react', {
+        method: 'POST',
+        body: fd,
+        credentials: 'same-origin',
+        headers: { 'X-Requested-With': 'XMLHttpRequest', 'X-CSRF-Token': csrfToken() }
+      }).then(function (r) { return r.json().catch(function () { return { code: 1, msg: '请求失败' }; }); })
+        .then(function (res) {
+          if (res.code !== 0) {
+            if (window.SyrUI) window.SyrUI.alert(res.msg || '操作失败');
+            else alert(res.msg || '操作失败');
+            return;
+          }
+          var st = res.stats || {};
+          document.querySelectorAll('[data-react]').forEach(function (b) {
+            var k = b.getAttribute('data-react');
+            var num = k === 'like' ? st.like : (k === 'fav' ? st.fav : st.dislike);
+            var n = b.querySelector('b');
+            if (n && typeof num !== 'undefined') n.textContent = num;
+            b.classList.toggle('is-on', k === 'fav' ? !!st.my_fav : st.my === k);
+          });
+          if (res.msg) {
+            if (window.SyrUI) window.SyrUI.toast(res.msg);
+            else if (window.toast) toast(res.msg);
+          }
+        });
+    });
+  });
+
   // 更多菜单开合
   document.querySelectorAll('[data-more]').forEach(function (btn) {
     btn.addEventListener('click', function (e) {

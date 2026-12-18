@@ -4596,3 +4596,77 @@ html[data-theme="dark"] .head-search-inner input { background: #232b33; border-c
 @media (max-width: 900px) {
   .forum-header-inner { padding-left: 14px; padding-right: 14px; }
 }
+
+/* ===== 帖子详情：顶部横幅 + 右侧栏 ===== */
+.topic-hero {
+  border-radius: 14px;
+  padding: 26px 24px 24px;
+  color: #fff;
+  text-align: center;
+  overflow: hidden;
+  margin-bottom: 14px;
+}
+.topic-hero h1 { margin: 10px 0 0; font-size: 24px; line-height: 1.5; font-weight: 600; color: #fff; }
+.topic-hero .hero-flags { display: flex; gap: 8px; justify-content: center; align-items: center; flex-wrap: wrap; }
+.topic-hero .hero-tag { background: rgba(0,0,0,.3); border-radius: 4px; padding: 2px 9px; font-size: 12px; }
+.topic-hero .hero-flag { background: rgba(255,255,255,.22); border-radius: 4px; padding: 2px 9px; font-size: 12px; }
+
+.topic-layout { display: flex; gap: 20px; align-items: flex-start; }
+.topic-layout .topic-main { flex: 1; min-width: 0; }
+
+.topic-side { width: 252px; flex: none; display: flex; flex-direction: column; gap: 12px; }
+.side-box { background: #fff; border: 1px solid var(--border, #e8ebf0); border-radius: 10px; padding: 12px; }
+.side-title { font-size: 13px; color: #5b6472; margin-bottom: 8px; }
+.side-act { display: flex; flex-direction: column; gap: 8px; padding: 10px; }
+.side-main {
+  display: flex; align-items: center; justify-content: center; gap: 6px;
+  height: 38px; border-radius: 6px; background: #4a6b96; color: #fff;
+  font-size: 14px; font-weight: 600;
+}
+.side-main:hover { background: #3f5d84; color: #fff; }
+.side-btn {
+  display: flex; align-items: center; gap: 7px; height: 36px; padding: 0 12px;
+  border: 0; border-radius: 6px; background: #eef1f5; color: #6b7686;
+  font-size: 13.5px; cursor: pointer; width: 100%; text-align: left;
+}
+.side-btn .ico { width: 15px; height: 15px; }
+.side-btn b { margin-left: auto; font-weight: 500; color: #9aa1ad; font-size: 12.5px; }
+.side-btn:hover { background: #e6ebf2; color: #4a6b96; }
+.side-btn.is-on { background: #dfe8f4; color: #35567f; }
+.side-btn.is-on b { color: #35567f; }
+
+.side-tl { padding: 12px 14px; }
+.tl-cap { display: flex; align-items: center; gap: 5px; font-size: 12.5px; color: #8a94a6; }
+.tl-cap .ico { width: 13px; height: 13px; }
+.tl-body { position: relative; padding: 8px 0 8px 18px; }
+.tl-dot { position: absolute; left: 3px; top: 10px; width: 6px; height: 6px; border-radius: 50%; background: #426799; }
+.tl-bar { position: absolute; left: 5.5px; top: 20px; bottom: 4px; width: 1px; background: #cfd8e6; }
+.tl-mid b { display: block; font-size: 13px; color: #1f2430; font-weight: 600; }
+.tl-mid span { font-size: 12px; color: #9aa1ad; }
+.tl-cap.is-bottom { color: #8a94a6; }
+
+.side-rel .rel-item { display: block; padding: 7px 0; border-top: 1px solid #f1f3f6; }
+.side-rel .rel-item:first-of-type { border-top: 0; }
+.side-rel .rel-item .t { display: block; font-size: 13px; color: #2b3444; line-height: 1.5; }
+.side-rel .rel-item:hover .t { color: #426799; }
+.side-rel .rel-item .m { font-size: 11.5px; color: #9aa1ad; }
+
+.side-author .sa-top { display: flex; gap: 10px; align-items: center; }
+.side-author .avatar { width: 42px; height: 42px; border-radius: 50%; }
+.sa-info { min-width: 0; }
+.sa-info a { display: block; font-size: 13.5px; font-weight: 600; color: #1f2430; }
+.sa-bio { display: block; font-size: 12px; color: #9aa1ad; margin-top: 2px; line-height: 1.5; }
+.sa-stats { display: flex; gap: 18px; margin-top: 10px; font-size: 12px; color: #8a94a6; }
+.sa-stats b { color: #1f2430; font-size: 14px; margin-right: 3px; }
+.sa-since { margin-top: 8px; font-size: 11.5px; color: #a7afba; }
+
+@media (max-width: 900px) {
+  .topic-layout { display: block; }
+  .topic-side { width: 100%; margin-top: 14px; }
+  .topic-hero { padding: 20px 16px; border-radius: 10px; }
+  .topic-hero h1 { font-size: 19px; }
+}
+
+/* 帖子页：元信息条（标题已移入顶部横幅） */
+.topic-layout .topic-head { padding: 0 0 14px; border-bottom: 1px solid #eef1f5; }
+.topic-layout .topic-content { padding-top: 16px; }

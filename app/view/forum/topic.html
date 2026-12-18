@@ -19,17 +19,25 @@
         <span>{$topic.title|excerpt_of=22}</span>
     </div>
 
-    <div class="topic-head">
-        {if $topic.is_hidden}
-        <div class="hidden-notice">
-            <span class="hidden-ico">{:icon('shield')}</span>
-            <span>这条主题已被举报并处理。如需恢复，请到后台举报处理或主题管理里操作。</span>
+    {if $topic.is_hidden}
+    <div class="hidden-notice">
+        <span class="hidden-ico">{:icon('shield')}</span>
+        <span>这条主题已被举报并处理。如需恢复，请到后台举报处理或主题管理里操作。</span>
+    </div>
+    {/if}
+
+    <div class="topic-hero" style="background:{$topic.board_color|default='#d9535f'};">
+        <div class="hero-flags">
+            <span class="hero-tag">{$topic.board_name}</span>
+            {if $topic.is_top}<span class="hero-flag">{if $topic.pin_scope == 2}置顶{else}版块置顶{/if}</span>{/if}
+            {if $topic.is_closed}<span class="hero-flag">已关闭</span>{/if}
         </div>
-        {/if}
-        <span class="tag-board" style="--tag-bg:{$topic.board_color};background:{$topic.board_color};">{$topic.board_name}</span>
-        {if $topic.is_top}<span class="pin">{if $topic.pin_scope == 2}置顶{else}版块置顶{/if}</span>{/if}
-        {if $topic.is_closed}<span class="pin">已关闭</span>{/if}
         <h1>{$topic.title}</h1>
+    </div>
+
+    <div class="topic-layout">
+    <div class="topic-main">
+    <div class="topic-head">
         <div class="meta">
             <span class="who">
                 {:avatar_html($topic['avatar'] ?? '', $topic['nickname'] ?? '', $topic['username'] ?? '', 'avatar avatar-sm')}
@@ -82,8 +90,6 @@
             {/if}
         </div>
     </div>
-
-    <div class="topic-main">
         <div class="topic-content">
             {if $topic.need_login && (!$me || !email_ok($me))}
             <div class="login-gate">
@@ -200,19 +206,57 @@
         {/if}
     </div>
 
-    {notempty name="related"}
-    <section class="card" style="margin-top:22px;">
-        <h3 class="card-title"><span>同标签的其他主题</span></h3>
-        {volist name="related" id="rt"}
-        <div class="mini-post">
-            <a href="/d/{$rt.id}">
+
+    <aside class="topic-side">
+        <div class="side-box side-act">
+            {if $me}
+            <a class="side-main" href="#reply-form">{:icon('reply')}<span>回复</span></a>
+            {else /}
+            <a class="side-main" href="/login?redirect={:urlencode('/d/' . $topic['id'])}" data-login-open>{:icon('reply')}<span>登录以回复</span></a>
+            {/if}
+            <button class="side-btn js-react{if $react.my == 'like'} is-on{/if}" type="button" data-react="like" data-id="{$topic.id}">{:icon('thumb')}<span>点赞</span><b>{$react.like}</b></button>
+            <button class="side-btn js-react{if $react.my_fav} is-on{/if}" type="button" data-react="fav" data-id="{$topic.id}">{:icon('bookmark')}<span>收藏</span><b>{$react.fav}</b></button>
+            <button class="side-btn js-react{if $react.my == 'dislike'} is-on{/if}" type="button" data-react="dislike" data-id="{$topic.id}">{:icon('minus')}<span>不喜欢</span><b>{$react.dislike}</b></button>
+        </div>
+
+        <div class="side-box side-tl">
+            <div class="tl-cap">{:icon('arrow-up')} 最早内容</div>
+            <div class="tl-body">
+                <span class="tl-dot"></span>
+                <span class="tl-bar"></span>
+                <div class="tl-mid"><b>1 / {$topic.replies + 1} 条</b><span>{$topic.created_at|substr=0,7}</span></div>
+            </div>
+            <div class="tl-cap is-bottom">{:icon('arrow-down')} 最新回复</div>
+        </div>
+
+        {notempty name="related"}
+        <div class="side-box side-rel">
+            <div class="side-title">相关主题</div>
+            {volist name="related" id="rt"}
+            <a class="rel-item" href="/d/{$rt.id}">
                 <span class="t">{$rt.title}</span>
                 <span class="m">{$rt.replies} 回复 · {$rt.last_reply_at|time_ago}</span>
             </a>
+            {/volist}
         </div>
-        {/volist}
-    </section>
-    {/notempty}
+        {/notempty}
+
+        <div class="side-box side-author">
+            <div class="sa-top">
+                {:avatar_html($topic['avatar'] ?? '', $topic['nickname'] ?? '', $topic['username'] ?? '', 'avatar')}
+                <div class="sa-info">
+                    <a href="{:author_url($topic.username, $topic.user_id)}">{$topic.nickname}</a>
+                    <span class="sa-bio">{$topic.bio|default='这位探索者还没有写简介'}</span>
+                </div>
+            </div>
+            <div class="sa-stats">
+                <span><b>{$author.topics}</b>主题</span>
+                <span><b>{$author.replies}</b>回复</span>
+            </div>
+            <div class="sa-since">加入于 {$author.since|substr=0,10}</div>
+        </div>
+    </aside>
+    </div><!-- /topic-layout -->
 </div>
 <script>
 (function () {

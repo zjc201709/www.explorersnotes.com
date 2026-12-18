@@ -4027,3 +4027,72 @@ if (!function_exists('nav_top_entry')) {
         return $cache = ($row ?: null);
     }
 }
+
+if (!function_exists('topic_react_ensure')) {
+    /**
+     * 主题互动（点赞 / 不喜欢 / 收藏）用到的两张表，第一次用到时自动建好，
+     * 不依赖手动执行 SQL，换库部署也能自己补上。
+     */
+    function topic_react_ensure(): void
+    {
+        static $done = false;
+        if ($done) {
+            return;
+        }
+        $done = true;
+        try {
+            \think\facade\Db::execute("CREATE TABLE IF NOT EXISTS `forum_topic_reacts` (
+                `id` int unsigned NOT NULL AUTO_INCREMENT,
+                `topic_id` int unsigned NOT NULL,
+                `user_id` int unsigned NOT NULL,
+                `kind` tinyint NOT NULL DEFAULT 1 COMMENT '1 点赞 2 不喜欢',
+                `created_at` datetime DEFAULT NULL,
+                PRIMARY KEY (`id`),
+                UNIQUE KEY `uk_topic_user` (`topic_id`,`user_id`),
+                KEY `idx_topic_kind` (`topic_id`,`kind`)
+            ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4");
+            \think\facade\Db::execute("CREATE TABLE IF NOT EXISTS `forum_topic_favs` (
+                `id` int unsigned NOT NULL AUTO_INCREMENT,
+                `topic_id` int unsigned NOT NULL,
+                `user_id` int unsigned NOT NULL,
+                `created_at` datetime DEFAULT NULL,
+                PRIMARY KEY (`id`),
+                UNIQUE KEY `uk_topic_user` (`topic_id`,`user_id`)
+            ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4");
+        } catch (\Throwable $e) {
+        }
+    }
+}
+
+if (!function_exists('topic_react_stats')) {
+    /** 某个主题的点赞 / 不喜欢 / 收藏数量，以及当前用户的表态 */
+    function topic_react_stats(int $topicId, int $uid = 0): array
+    {
+        $out = ['like' => 0, 'dislike' => 0, 'fav' => 0, 'my' => '', 'my_fav' => 0];
+        if ($topicId <= 0) {
+            return $out;
+        }
+        topic_react_ensure();
+        try {
+            foreach (\think\facade\Db::name('forum_topic_reacts')
+                ->where('topic_id', $topicId)->field('kind,count(*) as n')
+                ->group('kind')->select()->toArray() as $r) {
+                if ((int) $r['kind'] === 2) {
+                    $out['dislike'] = (int) $r['n'];
+                } else {
+                    $out['like'] = (int) $r['n'];
+                }
+            }
+            $out['fav'] = (int) \think\facade\Db::name('forum_topic_favs')->where('topic_id', $topicId)->count();
+            if ($uid > 0) {
+                $kind = (int) \think\facade\Db::name('forum_topic_reacts')
+                    ->where('topic_id', $topicId)->where('user_id', $uid)->value('kind');
+                $out['my'] = $kind === 1 ? 'like' : ($kind === 2 ? 'dislike' : '');
+                $out['my_fav'] = (int) \think\facade\Db::name('forum_topic_favs')
+                    ->where('topic_id', $topicId)->where('user_id', $uid)->count();
+            }
+        } catch (\Throwable $e) {
+        }
+        return $out;
+    }
+}

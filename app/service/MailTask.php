@@ -265,14 +265,15 @@ class MailTask
                 // 每小时发送上限（全站合计）：到量就暂停，下个整点自动继续
                 $hourLimit = (int) setting('mail_hour_limit', '45');
                 if ($hourLimit > 0 && self::hourlyUsed() >= $hourLimit) {
-                    $nextHour = strtotime(date('Y-m-d H:00:00')) + 3600;
+                    // 撞到每小时上限后，整整等 1 小时再继续（不按正点算）
+        $nextHour = time() + 3600;
                     Db::name('mail_tasks')->where('id', $id)->update([
                         'status'         => 2,
                         'auto_resume_at' => date('Y-m-d H:i:s', $nextHour),
-                        'note'           => '已达每小时上限 ' . $hourLimit . ' 封，' . date('H:00', $nextHour) . ' 自动继续',
+                        'note'           => '已达每小时上限 ' . $hourLimit . ' 封，' . date('H:i', $nextHour) . ' 自动继续',
                         'updated_at'     => date('Y-m-d H:i:s'),
                     ]);
-                    return [$done, '已达每小时上限 ' . $hourLimit . ' 封，' . date('H:00', $nextHour) . ' 后自动继续'];
+                    return [$done, '已达每小时上限 ' . $hourLimit . ' 封，' . date('H:i', $nextHour) . ' 后自动继续'];
                 }
                 if ($i > 0) {
                     usleep($interval * 1000);

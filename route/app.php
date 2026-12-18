@@ -69,7 +69,8 @@ Route::post('d/:id/action', 'Forum/action')->pattern(['id' => '\d+']);
 Route::get('d/:id/raw', 'Forum/raw')->pattern(['id' => '\d+']);
 Route::post('d/:id/reply', 'Forum/reply')->pattern(['id' => '\d+']);
 Route::get('d/:id', 'Forum/topic')->pattern(['id' => '\d+']);
-Route::get('d/:tag', 'Forum/index')->pattern(['tag' => '[A-Za-z0-9_\-]+']);
+Route::post('d/:id/react', 'Forum/react')->pattern(['id' => '\d+']);
+Route::get('d/:tag', 'Forum/index')->pattern(['tag' => '[A-Za-z_\-][A-Za-z0-9_\-]*']);
 
 // 旧 /bbs 系列地址 301 跳到 /d，别让收藏和外链失效
 Route::get('bbs', function () { return redirect('/d', 301); });

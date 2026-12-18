@@ -398,6 +398,15 @@ class Forum extends BaseController
             ->where('board_id', $topic['board_id'])->where('id', '<>', $topic['id'])
             ->where('status', 1)->order('last_reply_at desc')->limit(5)->select()->toArray();
 
+        // 右侧栏用：互动数据 + 作者档案
+        $me = current_user();
+        $react = topic_react_stats((int) $topic['id'], $me ? (int) $me['id'] : 0);
+        $author = [
+            'topics'  => Db::name('topics')->where('user_id', $topic['user_id'])->where('status', 1)->count(),
+            'replies' => Db::name('replies')->where('user_id', $topic['user_id'])->where('status', 1)->count(),
+            'since'   => (string) Db::name('users')->where('id', $topic['user_id'])->value('created_at'),
+        ];
+
         return view('forum/topic', [
             'topic'     => $topic,
             'replies'   => $replies,
@@ -405,9 +414,55 @@ class Forum extends BaseController
             'floorBase' => $floorBase,
             'pager'     => $allInOne ? '' : pager($page, $total, $per, '/d/' . $topic['id']),
             'related'   => $related,
+            'react'     => $react,
+            'author'    => $author,
             'identities' => identity_options(),
             'active'    => 'forum',
         ]);
+    }
+
+    /** 主题互动：点赞 / 不喜欢 / 收藏（再点一次取消） */
+    public function react($id = 0)
+    {
+        $this->needLogin();
+        $me  = current_user();
+        $id  = (int) $id;
+        $kind = (string) $this->request->post('kind', 'like');
+        $topic = Db::name('topics')->where('id', $id)->field('id,user_id,status')->find();
+        if (!$topic) {
+            return json(['code' => 1, 'msg' => '主题不存在']);
+        }
+        topic_react_ensure();
+        if ($kind === 'fav') {
+            $has = Db::name('forum_topic_favs')->where('topic_id', $id)->where('user_id', $me['id'])->find();
+            if ($has) {
+                Db::name('forum_topic_favs')->where('id', $has['id'])->delete();
+                $msg = '已取消收藏';
+            } else {
+                Db::name('forum_topic_favs')->insert([
+                    'topic_id' => $id, 'user_id' => $me['id'], 'created_at' => date('Y-m-d H:i:s'),
+                ]);
+                $msg = '已收藏';
+            }
+        } else {
+            $k = $kind === 'dislike' ? 2 : 1;
+            $has = Db::name('forum_topic_reacts')->where('topic_id', $id)->where('user_id', $me['id'])->find();
+            if ($has && (int) $has['kind'] === $k) {
+                Db::name('forum_topic_reacts')->where('id', $has['id'])->delete();
+                $msg = $k === 2 ? '已取消不喜欢' : '已取消点赞';
+            } elseif ($has) {
+                Db::name('forum_topic_reacts')->where('id', $has['id'])->update(['kind' => $k]);
+                $msg = $k === 2 ? '已标记不喜欢' : '已点赞';
+            } else {
+                Db::name('forum_topic_reacts')->insert([
+                    'topic_id' => $id, 'user_id' => $me['id'], 'kind' => $k,
+                    'created_at' => date('Y-m-d H:i:s'),
+                ]);
+                $msg = $k === 2 ? '已标记不喜欢' : '已点赞';
+            }
+        }
+        $stats = topic_react_stats($id, (int) $me['id']);
+        return json(['code' => 0, 'msg' => $msg, 'stats' => $stats]);
     }
 
     /** 发布主题页 */
