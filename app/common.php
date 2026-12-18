@@ -1078,6 +1078,24 @@ if (!function_exists('render_content')) {
         // 迁移残留清理
         $c = flarum_cleanup($c);
 
+        // 旧站（bbs.explorersnotes.com/assets/files）图片未迁移过来，直接放破图很难看，改成可读提示
+        $c = preg_replace(
+            '/<img\b[^>]*src=("|\')https?:\/\/bbs\.explorersnotes\.com\/assets\/files\/[^"\']*\1[^>]*>/i',
+            '<span class="img-missing">（原图在旧站已失效）</span>',
+            $c
+        );
+        // 旧站 Markdown 图片语法残留（[alt=…](`…url=…`)），能取到地址就转成图片，取不到就丢掉
+        $c = preg_replace_callback(
+            '/\[alt=[^\]]*\]\]?\([^)]*?url=(https?:\/\/[^\s"\'<>()]+?\.(?:jpg|jpeg|png|gif|webp))[^)]*\)/is',
+            function ($m) {
+                if (preg_match('~bbs\.explorersnotes\.com/assets/files~i', $m[1])) {
+                    return '<span class="img-missing">（原图在旧站已失效）</span>';
+                }
+                return '<img src="' . htmlspecialchars($m[1], ENT_QUOTES) . '" alt="" loading="lazy">';
+            },
+            $c
+        );
+
         // WordPress 区块注释与类名
         $c = preg_replace('/<!--\s*\/?wp:.*?-->/s', '', $c);
         $c = preg_replace('/<!--more-->/i', '', $c);

@@ -4349,3 +4349,11 @@ html[data-theme="dark"] .r-who .r-time { color: #78828f; }
   }
   .toolbar { top: 52px; z-index: 60; }
 }
+
+/* 旧站图片失效提示 */
+.img-missing {
+  display: inline-block; padding: 2px 8px; margin: 2px 0;
+  border: 1px dashed #d9dde3; border-radius: 6px;
+  color: #9aa3b2; font-size: 12.5px; background: #fafbfc;
+}
+html[data-theme="dark"] .img-missing { border-color: #2b333b; background: #1b2127; color: #78828f; }

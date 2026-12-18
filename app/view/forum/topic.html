@@ -65,7 +65,7 @@
                     <button type="button" data-act="move" data-id="{$topic.id}">{:icon('list')} 移动标签</button>
                     {/if}
                     {if $topic.user_id == $me.id || can('forum.topic.delete')}
-                    <button type="button" class="is-danger" data-act="delete" data-id="{$topic.id}">{:icon('file')} 删除</button>
+                    <button type="button" class="is-danger" data-act="delete" data-id="{$topic.id}"{if !empty($topic['is_hidden'])} data-hard="1"{/if}>{:icon('file')} {if !empty($topic['is_hidden']) && can('forum.topic.delete')}彻底删除{else}删除{/if}</button>
                     {/if}
                 </div>
             </div>

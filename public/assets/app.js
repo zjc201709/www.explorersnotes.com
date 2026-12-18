@@ -366,11 +366,15 @@ document.addEventListener('DOMContentLoaded', function () {
         return;
       }
       if (act === 'delete') {
-        window.SyrUI.confirm('删除后该主题和它下面的回复都会消失，确定继续？', function () {
+        var hard = item.dataset.hard === '1';
+        var tip = hard
+          ? '这条内容当前处于「已被处理」的隐藏状态，继续操作会彻底删除主题及其全部回复，无法恢复。确定继续？'
+          : '删除后普通用户将看不到该主题及其回复，管理员仍可在列表中查看并恢复。确定继续？';
+        window.SyrUI.confirm(tip, function () {
           topicAction(id, 'delete', null, function (res) {
             location.href = res.redirect || '/bbs';
           });
-        }, { title: '删除主题', okText: '确认删除', danger: true });
+        }, { title: hard ? '彻底删除主题' : '处理主题', okText: hard ? '彻底删除' : '确认处理', danger: true });
         return;
       }
       topicAction(id, act, null, function () { location.reload(); });

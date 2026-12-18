@@ -1,10 +1,10 @@
-<div class="topic-row{if $t.is_top} is-pinned{/if}">
+<div class="topic-row{if $t.is_top} is-pinned{/if}{if !empty($t['is_hidden'])} is-hidden-row{/if}">
     <a href="{:author_url($t.username, $t.user_id)}">
         {:avatar_html($t['avatar'] ?? '', $t['nickname'] ?? '', $t['username'] ?? '', 'avatar')}
     </a>
     <div>
         <a class="title" href="/bbs/d/{$t.id}">
-            {if $t.is_top}<span class="pin">置顶</span>{/if}{if $t.is_closed}<span class="pin">已关闭</span>{/if}{$t.title}
+            {if $t.is_top}<span class="pin">置顶</span>{/if}{if $t.is_closed}<span class="pin">已关闭</span>{/if}{if !empty($t['is_hidden'])}<span class="pin is-hidden-pin">已被处理</span>{/if}{$t.title}
         </a>
         <div class="sub">
             {if $t.last_reply_name}
@@ -41,7 +41,7 @@
                 <button type="button" data-act="move" data-id="{$t.id}">{:icon('list')} 移动标签</button>
                 {/if}
                 {if $t.user_id == $me.id || can('forum.topic.delete')}
-                <button type="button" class="is-danger" data-act="delete" data-id="{$t.id}">{:icon('file')} 删除</button>
+                <button type="button" class="is-danger" data-act="delete" data-id="{$t.id}"{if !empty($t['is_hidden'])} data-hard="1"{/if}>{:icon('file')} {if !empty($t['is_hidden']) && can('forum.topic.delete')}彻底删除{else}删除{/if}</button>
                 {/if}
                 <button type="button" class="is-danger" data-report data-type="topic" data-id="{$t.id}">{:icon('shield')} 举报</button>
             </div>

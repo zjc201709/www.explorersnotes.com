@@ -46,8 +46,15 @@ class Forum extends BaseController
             ->leftJoin('users u', 'u.id = t.user_id')
             ->leftJoin('users r', 'r.id = t.last_reply_uid')
             ->leftJoin('boards b', 'b.id = t.board_id')
-            ->field('t.*,u.nickname,u.username,u.avatar,b.name as board_name,b.slug as board_slug,b.color as board_color,r.nickname as last_reply_name')
-            ->where('t.status', 1);
+            ->field('t.*,u.nickname,u.username,u.avatar,b.name as board_name,b.slug as board_slug,b.color as board_color,r.nickname as last_reply_name');
+
+        // 被隐藏（举报处理 / 管理员删除）的主题只给管理员看，列表里要能区分出来
+        $adminView = can_see_hidden($me);
+        if ($adminView) {
+            $query->whereIn('t.status', [0, 1]);
+        } else {
+            $query->where('t.status', 1);
+        }
 
         // 「不在首页显示」的版块：只在版块页露出，首页列表与侧栏都不出现
         $hiddenBoards = Db::name('boards')->where('hide_home', 1)->column('id');
@@ -82,12 +89,22 @@ class Forum extends BaseController
             $pinned = (clone $query)->where('t.is_top', 1)
                 ->order('t.last_reply_at desc,t.id desc')->select()->toArray();
             if ($pinned) {
+                foreach ($pinned as &$__p) {
+                    $__p['is_hidden'] = (int) ($__p['status'] ?? 1) !== 1;
+                }
+                unset($__p);
                 $query->where('t.is_top', 0);
                 $total = (clone $query)->count();
             }
         }
 
         $topics = $query->order($order)->page($page, $per)->select()->toArray();
+
+        // 标记隐藏内容，模板据此加底色和「已被处理」角标
+        foreach ($topics as &$__t) {
+            $__t['is_hidden'] = (int) ($__t['status'] ?? 1) !== 1;
+        }
+        unset($__t);
 
         // 当前用户在每个主题里还有多少条没看的回帖（列表上显示成「新」角标）
         if ($me) {
@@ -751,6 +768,15 @@ class Forum extends BaseController
             case 'delete':
                 if (!$isOwner && !can('forum.topic.delete')) {
                     return json(['code' => 1, 'msg' => '没有删除权限']);
+                }
+                // 已经是被处理（隐藏）状态的帖子，管理员再点就是彻底删除
+                if (can('forum.topic.delete') && (int) $topic['status'] !== 1) {
+                    Db::name('replies')->where('topic_id', $id)->delete();
+                    Db::name('topic_tags')->where('topic_id', $id)->delete();
+                    Db::name('topic_follows')->where('topic_id', $id)->delete();
+                    try { Db::name('reports')->where('target_type', 'topic')->where('target_id', $id)->delete(); } catch (\Throwable $e) {}
+                    Db::name('topics')->where('id', $id)->delete();
+                    return json(['code' => 0, 'redirect' => '/bbs', 'msg' => '主题已彻底删除']);
                 }
                 Db::name('topics')->where('id', $id)->update(['status' => 0]);
                 Db::name('replies')->where('topic_id', $id)->update(['status' => 0]);
