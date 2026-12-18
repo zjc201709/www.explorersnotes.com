@@ -5225,33 +5225,53 @@ html[data-theme="dark"] .head-search-inner input { background: #232b33; border-c
   .topic-main .side-act.side-act-inline {
     display: flex;
     flex-direction: row;
-    align-items: stretch;
-    gap: 8px;
+    align-items: center;
+    flex-wrap: nowrap;
+    gap: 6px;
     padding: 0;
     margin: 14px 0 6px;
     width: 100%;
   }
   .topic-main .side-act.side-act-inline .side-split { flex: 0 0 auto; }
+  .topic-main .side-act.side-act-inline .side-main,
+  .topic-main .side-act.side-act-inline .side-more,
+  .topic-main .side-act.side-act-inline .side-btn { height: 34px; }
   .topic-main .side-act.side-act-inline .side-main {
     width: auto;
     min-width: 0;
-    padding: 7px 14px;
+    padding: 0 14px;
     font-size: 13px;
+    letter-spacing: .2px;
     border-radius: 999px;
+    box-shadow: none;
   }
-  .topic-main .side-act.side-act-inline .side-more { border-radius: 0 999px 999px 0; }
+  .topic-main .side-act.side-act-inline .side-more { width: 34px; padding: 0; border-radius: 0 999px 999px 0; }
   .topic-main .side-act.side-act-inline .side-split .side-main { border-radius: 999px 0 0 999px; }
   .topic-main .side-act.side-act-inline .side-btn {
-    flex: 1 1 0;
+    flex: 1 1 auto;
     min-width: 0;
     justify-content: center;
     gap: 4px;
-    padding: 7px 6px;
+    padding: 7px 8px;
     font-size: 12.5px;
     border-radius: 999px;
     white-space: nowrap;
   }
-  .topic-main .side-act.side-act-inline .side-btn span { overflow: hidden; text-overflow: ellipsis; }
-  .topic-main .side-act.side-act-inline .side-btn b { margin-left: 2px; font-size: 12px; }
-  .topic-main .side-act.side-act-inline .side-drop { right: 0; left: auto; top: calc(100% + 6px); }
+  .topic-main .side-act.side-act-inline .side-btn .ico { flex: none; width: 15px; height: 15px; }
+  .topic-main .side-act.side-act-inline .side-btn span { overflow: visible; text-overflow: clip; white-space: nowrap; }
+  .topic-main .side-act.side-act-inline .side-btn b { margin-left: 1px; font-size: 12px; }
+  .topic-main .side-act.side-act-inline .side-drop {
+    left: 0;
+    right: auto;
+    top: calc(100% + 6px);
+    min-width: 132px;
+    z-index: 60;
+  }
+}
+
+@media (max-width: 420px) {
+  .topic-main .side-act.side-act-inline { gap: 5px; }
+  .topic-main .side-act.side-act-inline .side-main { padding: 0 10px; font-size: 12.5px; }
+  .topic-main .side-act.side-act-inline .side-btn { padding: 0 6px; font-size: 12px; gap: 3px; }
+  .topic-main .side-act.side-act-inline .side-btn b { font-size: 11.5px; }
 }
