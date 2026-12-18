@@ -365,6 +365,18 @@ document.addEventListener('DOMContentLoaded', function () {
         }
         return;
       }
+      if (act === 'pin') {
+        var scope = item.dataset.scope;
+        var tip = scope === '0'
+          ? '取消置顶后，这条主题会回到正常的时间排序里。'
+          : (scope === '1'
+              ? '仅在这个主题所属的版块 / 标签页里置顶，首页与全站其它列表不显示在置顶区。'
+              : '全站置顶：论坛首页、各版块与标签页的顶部都会显示这条主题。');
+        window.SyrUI.confirm(tip, function () {
+          topicAction(id, 'pin', scope, function () { location.reload(); });
+        }, { title: scope === '0' ? '取消置顶' : '设置置顶范围', okText: '确认' });
+        return;
+      }
       if (act === 'delete') {
         var hard = item.dataset.hard === '1';
         var tip = hard

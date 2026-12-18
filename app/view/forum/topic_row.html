@@ -4,7 +4,7 @@
     </a>
     <div>
         <a class="title" href="/bbs/d/{$t.id}">
-            {if $t.is_top}<span class="pin">置顶</span>{/if}{if $t.is_closed}<span class="pin">已关闭</span>{/if}{if !empty($t['is_hidden'])}<span class="pin is-hidden-pin">已被处理</span>{/if}{$t.title}
+            {if $t.is_top}<span class="pin">{if $t.pin_scope == 2}置顶{else}版块置顶{/if}</span>{/if}{if $t.is_closed}<span class="pin">已关闭</span>{/if}{if !empty($t['is_hidden'])}<span class="pin is-hidden-pin">已被处理</span>{/if}{$t.title}
         </a>
         <div class="sub">
             {if $t.last_reply_name}
@@ -35,7 +35,17 @@
                 <button type="button" data-act="lock" data-id="{$t.id}">{:icon('shield')} {if $t.is_closed}解锁主题{else}锁定主题{/if}</button>
                 {/if}
                 {if can('forum.topic.pin')}
-                <button type="button" data-act="pin" data-id="{$t.id}">{:icon('arrow-up')} {if $t.is_top}取消置顶{else}置顶主题{/if}</button>
+                {if $t.is_top}
+                <button type="button" data-act="pin" data-id="{$t.id}" data-scope="0">{:icon('arrow-down')} 取消置顶</button>
+                {if $t.pin_scope == 2}
+                <button type="button" data-act="pin" data-id="{$t.id}" data-scope="1">{:icon('layers')} 改为仅本版块置顶</button>
+                {else /}
+                <button type="button" data-act="pin" data-id="{$t.id}" data-scope="2">{:icon('arrow-up')} 改为全站置顶</button>
+                {/if}
+                {else /}
+                <button type="button" data-act="pin" data-id="{$t.id}" data-scope="2">{:icon('arrow-up')} 全站置顶</button>
+                <button type="button" data-act="pin" data-id="{$t.id}" data-scope="1">{:icon('layers')} 仅本版块置顶</button>
+                {/if}
                 {/if}
                 {if can('forum.topic.move')}
                 <button type="button" data-act="move" data-id="{$t.id}">{:icon('list')} 移动标签</button>

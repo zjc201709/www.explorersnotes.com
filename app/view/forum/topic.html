@@ -27,7 +27,7 @@
         </div>
         {/if}
         <span class="tag-board" style="--tag-bg:{$topic.board_color};background:{$topic.board_color};">{$topic.board_name}</span>
-        {if $topic.is_top}<span class="pin">置顶</span>{/if}
+        {if $topic.is_top}<span class="pin">{if $topic.pin_scope == 2}置顶{else}版块置顶{/if}</span>{/if}
         {if $topic.is_closed}<span class="pin">已关闭</span>{/if}
         <h1>{$topic.title}</h1>
         <div class="meta">
@@ -59,7 +59,17 @@
                     <button type="button" data-act="lock" data-id="{$topic.id}">{:icon('shield')} {if $topic.is_closed}解锁主题{else}锁定主题{/if}</button>
                     {/if}
                     {if can('forum.topic.pin')}
-                    <button type="button" data-act="pin" data-id="{$topic.id}">{:icon('arrow-up')} {if $topic.is_top}取消置顶{else}置顶主题{/if}</button>
+                    {if $topic.is_top}
+                    <button type="button" data-act="pin" data-id="{$topic.id}" data-scope="0">{:icon('arrow-down')} 取消置顶</button>
+                    {if $topic.pin_scope == 2}
+                    <button type="button" data-act="pin" data-id="{$topic.id}" data-scope="1">{:icon('layers')} 改为仅本版块置顶</button>
+                    {else /}
+                    <button type="button" data-act="pin" data-id="{$topic.id}" data-scope="2">{:icon('arrow-up')} 改为全站置顶</button>
+                    {/if}
+                    {else /}
+                    <button type="button" data-act="pin" data-id="{$topic.id}" data-scope="2">{:icon('arrow-up')} 全站置顶</button>
+                    <button type="button" data-act="pin" data-id="{$topic.id}" data-scope="1">{:icon('layers')} 仅本版块置顶</button>
+                    {/if}
                     {/if}
                     {if can('forum.topic.move')}
                     <button type="button" data-act="move" data-id="{$topic.id}">{:icon('list')} 移动标签</button>

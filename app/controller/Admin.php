@@ -620,6 +620,20 @@ class Admin extends BaseController
     {
         $id    = (int) $this->request->post('id');
         $field = (string) $this->request->post('field');
+        if ($field === 'pin') {
+            $scope = (int) $this->request->post('value', 0);
+            if (!in_array($scope, [0, 1, 2], true)) {
+                return redirect(back_url())->with('error', '置顶范围不正确');
+            }
+            if (!Db::name('topics')->where('id', $id)->find()) {
+                return redirect(back_url())->with('error', '主题不存在');
+            }
+            Db::name('topics')->where('id', $id)->update([
+                'is_top'    => $scope > 0 ? 1 : 0,
+                'pin_scope' => $scope,
+            ]);
+            return redirect(back_url())->with('success', ['已取消置顶', '已设为仅本版块/标签置顶', '已设为全站置顶'][$scope]);
+        }
         if (!in_array($field, ['is_top', 'is_closed', 'status'], true)) {
             return redirect(back_url())->with('error', '参数错误');
         }

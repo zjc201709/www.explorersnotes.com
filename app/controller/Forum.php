@@ -84,16 +84,22 @@ class Forum extends BaseController
         };
 
         // 置顶主题：始终固定在列表顶部，不参与翻页
+        // pin_scope=2 全站置顶；pin_scope=1 仅在本版块/标签内置顶（首页不出现）
         $pinned = [];
+        $pinnedIds = [];
         if ($sort === 'latest') {
-            $pinned = (clone $query)->where('t.is_top', 1)
-                ->order('t.last_reply_at desc,t.id desc')->select()->toArray();
+            $pq = (clone $query)->where('t.is_top', 1);
+            if ($onHome) {
+                $pq->where('t.pin_scope', 2);
+            }
+            $pinned = $pq->order('t.last_reply_at desc,t.id desc')->select()->toArray();
             if ($pinned) {
                 foreach ($pinned as &$__p) {
                     $__p['is_hidden'] = (int) ($__p['status'] ?? 1) !== 1;
                 }
                 unset($__p);
-                $query->where('t.is_top', 0);
+                $pinnedIds = array_map('intval', array_column($pinned, 'id'));
+                $query->whereNotIn('t.id', $pinnedIds);
                 $total = (clone $query)->count();
             }
         }
@@ -745,9 +751,22 @@ class Forum extends BaseController
                 if (!can('forum.topic.pin')) {
                     return json(['code' => 1, 'msg' => '没有置顶权限']);
                 }
-                $v = (int) $topic['is_top'] ? 0 : 1;
-                Db::name('topics')->where('id', $id)->update(['is_top' => $v]);
-                return json(['code' => 0, 'state' => $v, 'msg' => $v ? '已置顶' : '已取消置顶']);
+                // value：0 取消置顶，1 仅在所在版块/标签置顶，2 全站置顶
+                $raw = $this->request->post('value');
+                if ($raw === null || $raw === '') {
+                    $scope = (int) $topic['is_top'] ? 0 : 2;
+                } else {
+                    $scope = (int) $raw;
+                    if (!in_array($scope, [0, 1, 2], true)) {
+                        return json(['code' => 1, 'msg' => '置顶范围不正确']);
+                    }
+                }
+                Db::name('topics')->where('id', $id)->update([
+                    'is_top'    => $scope > 0 ? 1 : 0,
+                    'pin_scope' => $scope,
+                ]);
+                $msg = ['已取消置顶', '已在所在版块/标签内置顶', '已全站置顶'][$scope];
+                return json(['code' => 0, 'state' => $scope, 'msg' => $msg]);
 
             case 'move':
                 if (!can('forum.topic.move')) {
