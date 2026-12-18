@@ -64,7 +64,12 @@ abstract class BaseController
             $list = Db::name('navs')->where('status', 1)->order('sort asc,id asc')->select()->toArray();
             $role = $me ? ((($me['role'] ?? '') === 'admin') ? 'admin' : 'user') : 'guest';
             $rank = ['all' => 0, 'guest' => 1, 'user' => 2, 'admin' => 3];
+            // 勾了「顶部显示」的那一项只在 logo 后面显示，不再出现在导航菜单里，两处只显示一个
+            $topId = (int) (nav_top_entry()['id'] ?? 0);
             foreach ($list as $item) {
+                if ($topId && (int) $item['id'] === $topId) {
+                    continue;
+                }
                 $need = (string) ($item['role'] ?: 'all');
                 if ($need === 'all' || $need === $role || ($role === 'admin' && $need === 'user')) {
                     $navs[] = $item;
