@@ -13,11 +13,26 @@
 
 {block name="content"}
 <div class="wrap topic-wrap">
-    <div class="breadcrumb">
-        <a href="/d">{$site.forum}</a> <span>/</span>
-        <a href="/d/{$topic.board_slug}">{$topic.board_name}</a> <span>/</span>
-        <span>{$topic.title|excerpt_of=22}</span>
+
+    <!-- 左侧返回按钮：悬停展开全部帖子 -->
+    <div class="topic-back">
+        <a class="tb-btn" href="/d" aria-label="返回上一页" title="返回上一页">
+            <svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 18l-6-6 6-6"/></svg>
+        </a>
+        {notempty name="sideTopics"}
+        <div class="tb-panel">
+            <div class="tb-cap">全部帖子</div>
+            {volist name="sideTopics" id="st"}
+            <a class="tb-item{if $st.id == $topic.id} is-on{/if}" href="/d/{$st.id}">
+                <span class="tb-t">{$st.title}</span>
+                <span class="tb-m"><em style="background:{$st.board_color|default='#8a94a6'}"></em>{$st.board_name|default='未分类'} · {$st.replies} 回复 · {$st.last_reply_at|time_ago}</span>
+            </a>
+            {/volist}
+            <a class="tb-all" href="/d">查看全部帖子 →</a>
+        </div>
+        {/notempty}
     </div>
+
 
     {if $topic.is_hidden}
     <div class="hidden-notice">

@@ -406,6 +406,11 @@ class Forum extends BaseController
             'replies' => Db::name('replies')->where('user_id', $topic['user_id'])->where('status', 1)->count(),
             'since'   => (string) Db::name('users')->where('id', $topic['user_id'])->value('created_at'),
         ];
+        // 左侧返回按钮悬停时展开的「全部帖子」
+        $sideTopics = Db::name('topics')->alias('t')
+            ->leftJoin('boards b', 'b.id = t.board_id')
+            ->field('t.id,t.title,t.replies,t.last_reply_at,b.name as board_name,b.color as board_color')
+            ->where('t.status', 1)->order('t.last_reply_at desc,t.id desc')->limit(20)->select()->toArray();
 
         return view('forum/topic', [
             'topic'     => $topic,
@@ -416,6 +421,7 @@ class Forum extends BaseController
             'related'   => $related,
             'react'     => $react,
             'author'    => $author,
+            'sideTopics' => $sideTopics,
             'identities' => identity_options(),
             'active'    => 'forum',
         ]);
