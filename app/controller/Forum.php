@@ -491,11 +491,8 @@ class Forum extends BaseController
         $tagId   = (int) $this->request->post('primary_tag', 0);
         $title   = trim((string) $this->request->post('title'));
         $content = trim((string) $this->request->post('content'));
-        $tags    = trim((string) $this->request->post('tags', ''));
-        // 没有「自定义标签」权限的用户，即使伪造了字段也不写入
-        if ($tags !== '' && !can('forum.topic.tag', $me)) {
-            $tags = '';
-        }
+        // 二级标签只能勾选主标签下的子标签，不接受手写
+        $subIds = $this->request->post('sub_tags/a', []);
         $needLogin = (int) $this->request->post('need_login', 0) ? 1 : 0;
         $content = render_content($content);
 
@@ -530,7 +527,7 @@ class Forum extends BaseController
             'updated_at'     => $now,
         ]);
 
-        $this->syncTags($id, $tags);
+        $this->syncSubTags($id, (int) $tagRow['id'], $subIds);
         // 主标签一定要挂上
         if (!Db::name('topic_tags')->where('topic_id', $id)->where('tag_id', $tagRow['id'])->find()) {
             Db::name('topic_tags')->insert(['topic_id' => $id, 'tag_id' => $tagRow['id']]);
@@ -1023,29 +1020,52 @@ class Forum extends BaseController
         return $tags;
     }
 
+    /**
+     * 兼容旧的「编辑标签」入口：只挂已存在的标签，不再自动创建新标签
+     */
     protected function syncTags(int $topicId, string $tags): void
     {
-        if ($tags === '') {
+        if (trim($tags) === '') {
             return;
         }
         $names = array_filter(array_map('trim', preg_split('/[,，\s]+/u', $tags)));
         $names = array_slice(array_unique($names), 0, 5);
         foreach ($names as $name) {
-            if (mb_strlen($name) > 12) {
-                continue;
-            }
             $tag = Db::name('tags')->where('name', $name)->find();
             if (!$tag) {
-                $slug = 'tag' . bin2hex(random_bytes(3));
-                $tagId = Db::name('tags')->insertGetId([
-                    'name' => $name, 'slug' => $slug, 'created_at' => date('Y-m-d H:i:s'),
-                ]);
-            } else {
-                $tagId = $tag['id'];
+                continue;
             }
-            $exists = Db::name('topic_tags')->where('topic_id', $topicId)->where('tag_id', $tagId)->find();
+            $exists = Db::name('topic_tags')->where('topic_id', $topicId)->where('tag_id', $tag['id'])->find();
             if (!$exists) {
-                Db::name('topic_tags')->insert(['topic_id' => $topicId, 'tag_id' => $tagId]);
+                Db::name('topic_tags')->insert(['topic_id' => $topicId, 'tag_id' => $tag['id']]);
+            }
+        }
+    }
+
+    /**
+     * 挂二级标签：只接受主标签下面的子标签，最多 5 个
+     */
+    protected function syncSubTags(int $topicId, int $parentId, array $subIds): void
+    {
+        if (!$subIds) {
+            return;
+        }
+        $ids = [];
+        foreach ($subIds as $sid) {
+            $sid = (int) $sid;
+            if ($sid > 0) {
+                $ids[$sid] = $sid;
+            }
+        }
+        if (!$ids) {
+            return;
+        }
+        $ids = array_slice(array_values($ids), 0, 5);
+        $rows = Db::name('tags')->whereIn('id', $ids)->where('parent_id', $parentId)->field('id')->select()->toArray();
+        foreach ($rows as $r) {
+            $exists = Db::name('topic_tags')->where('topic_id', $topicId)->where('tag_id', $r['id'])->find();
+            if (!$exists) {
+                Db::name('topic_tags')->insert(['topic_id' => $topicId, 'tag_id' => $r['id']]);
             }
         }
     }

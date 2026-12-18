@@ -17,7 +17,7 @@
 
         <div class="form-row">
             <label>标签</label>
-            <select class="select" name="primary_tag" required>
+            <select class="select js-primary-tag" name="primary_tag" required>
                 <option value="">请选择标签</option>
                 {volist name="boards" id="b"}
                 <option value="{$b.id}" {if $boardId == $b.id}selected{/if}>{$b.name}</option>
@@ -35,9 +35,9 @@
             <textarea class="textarea" name="content" id="content" data-rte></textarea>
         </div>
 
-        <div class="form-row">
-            <label>标签 <span class="tip">选填，用逗号分隔，最多 5 个</span></label>
-            <input class="input" type="text" name="tags" maxlength="60" placeholder="例如：新人, 装备, 安全">
+        <div class="form-row js-subtags-row" hidden>
+            <label>二级标签 <span class="tip">可多选，最多 5 个</span></label>
+            <div class="js-subtags subtag-grid"></div>
         </div>
 
         <div class="form-row">

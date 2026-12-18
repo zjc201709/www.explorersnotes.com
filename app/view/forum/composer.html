@@ -25,10 +25,10 @@ $__cIds  = isset($identities) ? $identities : identity_options();
                 </label>
                 {/volist}
             </div>
-            {if can('forum.topic.tag')}
-            <div class="c-pop-title">附加标签（用逗号分隔，最多 5 个）</div>
-            <input type="text" id="c-tags" class="c-input" placeholder="例如：经验, 新手">
-            {/if}
+            <div class="c-subwrap" id="c-subwrap" hidden>
+                <div class="c-pop-title">二级标签 <span class="c-pop-tip">可多选，最多 5 个</span></div>
+                <div class="js-subtags subtag-grid" id="c-subtags"></div>
+            </div>
             {if !empty($__cIds)}
             <div class="c-pop-title">发布身份</div>
             <select id="c-identity" class="c-input">

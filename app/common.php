@@ -4034,6 +4034,34 @@ if (!function_exists('forum_tags_list')) {
     }
 }
 
+if (!function_exists('forum_sub_tags_map')) {
+    /**
+     * 二级标签：parent_id => [['id'=>, 'name'=>], ...]（发帖时随主标签联动，进程内缓存）
+     */
+    function forum_sub_tags_map(): array
+    {
+        static $cache = null;
+        if (is_array($cache)) {
+            return $cache;
+        }
+        $cache = [];
+        try {
+            $rows = \think\facade\Db::name('tags')
+                ->where('parent_id', '>', 0)
+                ->order('sort asc,id asc')
+                ->field('id,name,parent_id')
+                ->select()->toArray();
+            foreach ($rows as $r) {
+                $pid = (int) $r['parent_id'];
+                $cache[$pid][] = ['id' => (int) $r['id'], 'name' => (string) $r['name']];
+            }
+        } catch (\Throwable $e) {
+            $cache = [];
+        }
+        return $cache;
+    }
+}
+
 if (!function_exists('nav_top_entry')) {
     /**
      * 站点顶部 logo 后面要显示的那个入口（后台导航里勾了「顶部显示」的，只有一个）

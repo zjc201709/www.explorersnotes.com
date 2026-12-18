@@ -8,7 +8,7 @@
   var tagBtn = document.getElementById('c-tag-btn');
   var tagView = document.getElementById('c-tag-view');
   var tagPop = document.getElementById('c-tag-pop');
-  var tagsEl = document.getElementById('c-tags');
+  var subBox = document.getElementById('c-subtags');
   var identityEl = document.getElementById('c-identity');
   var needLoginEl = document.getElementById('c-need-login');
   var errEl = document.getElementById('c-err');
@@ -70,11 +70,16 @@
   function renderTagView() {
     var bits = [];
     if (board) bits.push('<b>' + board.name + '</b>');
-    var tags = (tagsEl && tagsEl.value || '').trim();
-    if (tags) bits.push(tags);
+    var subs = checkedSubs();
+    if (subs.length) bits.push(subs.join('、'));
     tagView.innerHTML = bits.join(' · ');
   }
-  if (tagsEl) tagsEl.addEventListener('input', renderTagView);
+
+  function checkedSubs() {
+    if (!subBox) return [];
+    return Array.prototype.slice.call(subBox.querySelectorAll('input[name="sub_tags[]"]:checked'))
+      .map(function (i) { return i.parentNode.textContent.trim(); });
+  }
 
   // 发布按钮放到编辑器工具栏最前面
   function mountPublish() {
@@ -101,8 +106,13 @@
     fd.append('primary_tag', board ? board.id : '');
     fd.append('title', titleEl.value.trim());
     fd.append('content', (contentEl.value || '').trim());
-    fd.append('tags', (tagsEl && tagsEl.value) || '');
+    fd.append('tags', '');
     fd.append('need_login', needLoginEl && needLoginEl.checked ? '1' : '0');
+    if (subBox) {
+      subBox.querySelectorAll('input[name="sub_tags[]"]:checked').forEach(function (i) {
+        fd.append('sub_tags[]', i.value);
+      });
+    }
     if (identityEl) fd.append('as_user_id', identityEl.value || '0');
 
     if (!board) { showErr('请先选择标签'); tagPop.hidden = false; return; }

@@ -5397,3 +5397,24 @@ html[data-theme="dark"] .head-search-inner input { background: #232b33; border-c
   .head-user .hu-short { display: inline; }
   .head-user { padding: 0 10px; min-width: 44px; justify-content: center; }
 }
+
+/* ===== 发帖二级标签（只能勾选） ===== */
+.subtag-grid {
+  display: flex; flex-wrap: wrap; gap: 8px;
+  padding: 2px 0 6px;
+}
+.subtag {
+  display: inline-flex; align-items: center; gap: 6px;
+  height: 30px; padding: 0 12px;
+  border: 1px solid #dcdfe4; border-radius: 999px;
+  background: #fff; color: #3c434a;
+  font-size: 13px; cursor: pointer; user-select: none;
+  transition: .15s;
+}
+.subtag:hover { border-color: #b6d0ea; color: #2271b1; }
+.subtag input { position: absolute; opacity: 0; width: 0; height: 0; }
+.subtag:has(input:checked) {
+  background: #eef4ff; border-color: #2f6fed; color: #2f6fed; font-weight: 500;
+}
+.subtag:has(input:focus-visible) { outline: 2px solid #cfe0fb; outline-offset: 2px; }
+.c-pop-tip { font-weight: 400; color: #98a1ad; font-size: 12px; margin-left: 4px; }
