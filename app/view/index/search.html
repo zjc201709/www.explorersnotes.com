@@ -1,10 +1,11 @@
 {extend name="layout/base" /}
 
-{block name="title"}搜索 {$kw} · {$site.name}{/block}
+{block name="title"}{if $kw}搜索「{$kw}」的结果 · 文章与论坛帖子 · {$site.name}{else /}全站搜索 · 在{$site.name}查找文章与论坛帖子{/if}{/block}
+{block name="desc"}{if $kw}在{$site.name}全站搜索「{$kw}」，同时检索文章标题、摘要与正文，以及探索论坛的主题和回复内容，结果按发布时间排序，可分别只看文章或只看帖子。{else /}在{$site.name}全站搜索文章与论坛帖子：输入关键词即可同时命中文章标题、摘要、正文和论坛主题，支持按范围筛选，快速找到你想看的内容。{/if}{/block}
 
 {block name="content"}
 <div class="wrap search-page">
-    <div class="section-head"><h2>站内搜索</h2><span>{if $kw}博客 {:count($articles)} 条 · 帖子 {$topicCount} 条{/if}</span></div>
+    <div class="section-head"><h1>站内搜索</h1><span>{if $kw}博客 {:count($articles)} 条 · 帖子 {$topicCount} 条{/if}</span></div>
 
     <form action="/search" method="get" class="search-bar">
         <input class="input" type="search" name="q" value="{$kw}" placeholder="输入关键词，搜索博客文章与论坛帖子">

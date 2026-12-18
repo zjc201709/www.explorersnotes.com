@@ -1,6 +1,8 @@
 {extend name="layout/base" /}
 
-{block name="title"}我的主题 · {$site.forum}{/block}
+{block name="title"}我的主题 · 我发布的全部帖子 · {$site.forum}{/block}
+{block name="desc"}在{$site.forum}查看自己发布过的全部主题：标题、所属版块、回复数与最后回复时间一目了然，支持直接进入帖子继续编辑或回复。（此页为登录后个人视图，不需要搜索引擎收录。）{/block}
+{block name="seo"}<meta name="robots" content="noindex,follow">{/block}
 
 {block name="content"}
 <div class="wrap" style="padding: 34px 0 72px; max-width: 920px;">

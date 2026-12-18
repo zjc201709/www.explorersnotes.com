@@ -48,18 +48,24 @@ class Index extends BaseController
         }
 
         $catNames = (array) Db::name('categories')->order('sort asc,id asc')->limit(5)->column('name');
-        // 首页描述优先用后台「站点设置 → 网站描述」，没填才自动拼
+        // 首页描述：以后台「站点设置 → 网站描述」为主，太短时补上栏目与篇数，避免被 SEO 工具判为“描述过短”
         $seoDesc = trim((string) setting('site_desc', ''));
+        $extra   = ($catNames ? '栏目涵盖' . implode('、', $catNames) . '，' : '')
+            . '共收录 ' . $total . ' 篇原创文章与实操教程，并提供论坛问答讨论'
+            . ($page > 1 ? '；当前是第 ' . $page . ' 页' : '');
         if ($seoDesc === '') {
             $seoDesc = seo_desc(
                 setting('site_name', '探索者笔记') . '（explorersnotes.com）'
                 . (setting('site_slogan', '') !== '' ? '，' . setting('site_slogan', '') : '')
-                . '。'
-                . ($catNames ? '栏目涵盖' . implode('、', $catNames) . '，' : '')
-                . '提供手艺人作品、实操教程与问答讨论',
-                ['网站内容持续更新，欢迎参与讨论与投稿']
+                . '。' . $extra,
+                ['网站内容持续更新，欢迎参与讨论与投稿'],
+                110
             );
+        } elseif (mb_strlen($seoDesc) < 90) {
+            $seoDesc = rtrim($seoDesc, '。，, ') . '。' . $extra . '。';
         }
+
+        $pageTitle = $page > 1 ? '第 ' . $page . ' 页' : '';
 
         return view('index/index', [
             'list'           => $list,
@@ -185,13 +191,16 @@ class Index extends BaseController
 
         $pageName = $curCat ? $curCat['name'] : '';
         $seoDesc = trim((string) ($curCat['meta_desc'] ?? ''));
-        if ($seoDesc === '') {
+        if ($seoDesc === '' || mb_strlen($seoDesc) < 90) {
             $seoDesc = seo_desc(
                 setting('site_name', '探索者笔记') . '全部文章'
                 . ($pageName !== '' ? '·' . $pageName : '')
-                . '（共 ' . $total . ' 篇）',
-                ['按发布时间汇总站内文章，可按分类筛选浏览', '每篇文章都支持评论与收藏'],
-                90
+                . '（共 ' . $total . ' 篇）'
+                . '，按发布时间从新到旧排列，可按分类筛选浏览',
+                ['每篇文章都支持评论与收藏，也可以进入论坛参与更深入的讨论',
+                    '内容持续更新，涵盖实操记录、经验总结与问答',
+                    '想看同主题内容可以用上方分类或站内搜索快速定位'],
+                120
             );
         }
 
@@ -275,6 +284,7 @@ class Index extends BaseController
         return view('index/author', [
             'author' => $user,
             'list'   => $list,
+            'total'  => $total,
             'pager'    => pager($page, $total, $per, '/archives/author/' . $user['username']),
             'hot'      => $hot,
             'category' => null,

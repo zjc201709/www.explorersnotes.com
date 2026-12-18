@@ -1,6 +1,7 @@
 {extend name="layout/base" /}
 
-{block name="title"}{$author.display} 的主页 · {$site.name}{/block}
+{block name="title"}{$author.display} 的个人主页 · 文章与论坛主题合集 · {$site.name}{/block}
+{block name="desc"}{$author.display}{if $author.bio}：{$author.bio}{else /}在{$site.name}发布的全部文章与论坛主题{/if}。包含个人简介、发帖与回复数据、加入时间和最新动态，可直接点开任意文章或主题阅读全文。{/block}
 
 {block name="content"}
 <div class="wrap author-page">

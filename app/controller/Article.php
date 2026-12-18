@@ -77,10 +77,14 @@ class Article extends BaseController
         $siteKeywords = trim((string) setting('site_keywords', ''));
         $siteDesc     = trim((string) setting('site_desc', ''));
         $article['meta_title']    = trim((string) ($article['seo_title'] ?? '')) ?: $article['title'];
+        // 标题过短（SEO 判定 <20 字）时补上分类名，让 <title> 更有信息量
+        if (mb_strlen($article['meta_title']) < 16 && !empty($article['category_name'])) {
+            $article['meta_title'] .= ' - ' . $article['category_name'];
+        }
         $article['meta_keywords'] = trim((string) ($article['seo_keywords'] ?? '')) ?: $siteKeywords;
-        // 优先用文章单独填的描述；没填就用网站描述；网站也没填才退回正文摘要
+        // 优先用文章单独填的描述；没填就用正文摘要（每页唯一，SEO 更友好）；正文也空才退回网站描述
         $article['meta_desc']     = trim((string) ($article['seo_desc'] ?? ''))
-            ?: ($siteDesc !== '' ? $siteDesc : (trim((string) ($article['excerpt'] ?? '')) ?: excerpt_of($plain, 120)));
+            ?: (excerpt_of(trim((string) ($article['excerpt'] ?? '')) ?: $plain, 150) ?: $siteDesc);
         $article['meta_desc']  = excerpt_of($article['meta_desc'], 160);
         $article['canonical']  = (string) request()->domain() . '/archives/' . $article['id'];
 

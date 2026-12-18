@@ -1,6 +1,8 @@
 {extend name="layout/base" /}
 
-{block name="title"}消息通知 · {$site.forum}{/block}
+{block name="title"}消息通知 · 回复与 @ 提醒 · {$site.forum}{/block}
+{block name="desc"}查看{$site.forum}发给你的消息通知：谁回复了你的主题、谁在帖子里 @ 了你、关注的主题有没有新动态，点开任意一条即可跳到对应楼层查看上下文。（登录后个人视图，不需要收录。）{/block}
+{block name="seo"}<meta name="robots" content="noindex,follow">{/block}
 
 {block name="content"}
 <div class="wrap forum-wrap">
@@ -8,7 +10,7 @@
 
     <section class="card" style="padding:0;background:none;border:0;">
         <div class="notify-head">
-            <h2 class="card-title" style="margin:0;"><span>消息通知</span>{if $unreadTotal > 0}<em class="notify-badge">{$unreadTotal}</em>{/if}</h2>
+            <h1 class="card-title" style="margin:0;"><span>消息通知</span>{if $unreadTotal > 0}<em class="notify-badge">{$unreadTotal}</em>{/if}</h1>
             <div class="notify-acts">
                 <button type="button" class="n-act" id="n-refresh" title="刷新">{:icon('refresh')}<span>刷新</span></button>
                 <button type="button" class="n-act is-on" id="n-readall" title="全部已读">{:icon('check')}<span>全部已读</span></button>

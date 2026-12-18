@@ -1,6 +1,7 @@
 {extend name="layout/base" /}
 
-{block name="title"}{$user.nickname} 的主页 · {$site.forum}{/block}
+{block name="title"}{$user.nickname} 的论坛主页 · 主题与回复 · {$site.forum}{/block}
+{block name="desc"}查看会员 {$user.nickname} 在{$site.forum}的公开资料：加入时间、发帖与回复数量，以及其发布的全部主题列表，点击即可进入帖子参与讨论。{/block}
 
 {block name="content"}
 <div class="wrap" style="padding: 34px 0 72px;">

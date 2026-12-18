@@ -1,6 +1,7 @@
 {extend name="layout/base" /}
 
-{block name="title"}{$author.nickname} 的文章 · {$site.name}{/block}
+{block name="title"}{$author.nickname} 的文章主页 · 共 {$total} 篇 · {$site.name}{/block}
+{block name="desc"}作者 {$author.nickname} 在{$site.name}发布的全部文章，共 {$total} 篇，按发布时间倒序排列。{$author.bio ?: '点击任意标题即可阅读全文，也可以进入作者主页查看其论坛主题与回复。'}——{$site.name}，{$site.slogan}{/block}
 
 {block name="content"}
 <div class="wrap" style="padding: 34px 0 72px; max-width: 920px;">

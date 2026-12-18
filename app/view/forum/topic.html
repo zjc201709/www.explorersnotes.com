@@ -1,7 +1,7 @@
 {extend name="layout/base" /}
 
 {block name="title"}{$topic.title} · {$site.forum}{/block}
-{block name="desc"}{if $site.desc}{$site.desc}{else /}{$topic.content|excerpt_of=80}{/if}{/block}
+{block name="desc"}{if $topic.content}{$topic.content|excerpt_of=110}{elseif $site.desc}{$site.desc}{else /}{$site.slogan}{/if}——{$site.forum}帖子「{$topic.title}」，已有 {$topic.replies|default=0} 条回复，欢迎参与讨论。{/block}
 {block name="seo"}
     <link rel="canonical" href="{:request()->domain()}/d/{$topic.id}">
     <meta name="robots" content="index,follow">

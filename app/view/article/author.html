@@ -1,6 +1,7 @@
 {extend name="layout/base" /}
 
-{block name="title"}{$author.display} 的主页 · {$site.name}{/block}
+{block name="title"}{$author.display} 的个人主页 · 文章与帖子合集 · {$site.name}{/block}
+{block name="desc"}{$author.display}{if $author.bio}：{$author.bio}{else /}在{$site.name}发布的全部文章与论坛主题{/if}。共 {:$total ?? 0} 篇文章{if $topicCount}、{$topicCount} 个论坛主题{/if}，按发布时间倒序排列，可直接点开阅读全文。{/block}
 
 {block name="content"}
 <div class="wrap author-page">

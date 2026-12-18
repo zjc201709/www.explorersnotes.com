@@ -1,6 +1,8 @@
 {extend name="layout/base" /}
 
-{block name="title"}发布主题 · {$site.forum}{/block}
+{block name="title"}发布新主题 · 在{$site.forum}发起讨论{/block}
+{block name="desc"}在{$site.forum}发布新主题：选择版块或标签、填写标题与正文即可发起讨论，支持上传图片和 @ 提及成员，发布后可随时编辑或补充回复。（登录后的编辑页，不需要搜索引擎收录。）{/block}
+{block name="seo"}<meta name="robots" content="noindex,follow">{/block}
 
 {block name="content"}
 <div class="wrap" style="max-width: 860px; padding: 34px 0 72px;">

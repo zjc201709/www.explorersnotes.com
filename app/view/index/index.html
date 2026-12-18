@@ -1,6 +1,6 @@
 {extend name="layout/base" /}
 
-{block name="title"}{if $archivesHead}全部文章 · {/if}{if $category}{$category.name} · {/if}{$site.name} · {$site.slogan}{/block}
+{block name="title"}{if $page > 1}第 {$page} 页 · {/if}{if $archivesHead}全部文章 · {/if}{if $category}{$category.name} · {/if}{$site.name} · {$site.slogan}{/block}
 
 {block name="desc"}{if $seoDesc}{$seoDesc}{elseif $site.desc}{$site.desc}{else /}{$site.slogan}{/if}{/block}
 

@@ -1,6 +1,7 @@
 {extend name="layout/base" /}
 
-{block name="title"}标签 · {$site.forum}{/block}
+{block name="title"}全部标签与版块 · {$site.forum} - {$site.name}讨论社区{/block}
+{block name="desc"}浏览{$site.forum}的全部标签与版块，按主题分类查看讨论：{volist name="tags" id="t"}{$t.name}（{$t.count} 个主题）{if $i lt 6}、{/if}{/volist}。每个标签下有最新帖子与回复时间，点开即可进入对应讨论区。{/block}
 
 {block name="content"}
 <style>
@@ -23,7 +24,7 @@
     <div class="breadcrumb"><a href="/d">{$site.forum}</a> <span>/</span> <span>标签</span></div>
 
     <div class="section-head">
-        <h2>全部标签</h2>
+        <h1>全部标签</h1>
         <span>共 {:$tags ? count($tags) : 0} 个</span>
     </div>
 

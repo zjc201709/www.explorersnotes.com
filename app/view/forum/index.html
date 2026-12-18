@@ -1,6 +1,6 @@
 {extend name="layout/base" /}
 
-{block name="title"}{$pageTitle} · {$site.forum}{/block}
+{block name="title"}{$pageTitle} · {$site.forum} - {$site.name}讨论社区{/block}
 
 {block name="desc"}{if $seoDesc}{$seoDesc}{elseif $site.desc}{$site.desc}{else /}{$site.slogan}{/if}{/block}
 

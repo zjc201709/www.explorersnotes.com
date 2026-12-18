@@ -1202,6 +1202,9 @@ if (!function_exists('render_content')) {
             . 'iframe|video|audio|source|details|summary|small|big|center|img';
         $c = preg_replace('#<(?!/?(' . $allowed . ')\b)(/?)([a-zA-Z][a-zA-Z0-9-]*)([^>]*)>#', '', $c);
 
+        // 单页只能有一个 h1（标题在模板里），正文里的 h1 一律降为 h2，避免「页面包含多个标题」
+        $c = preg_replace('#<(/?)h1\b#i', '<$1h2', $c);
+
         // 兜底：如果没有块级标签，就按 Markdown / 纯文本处理
         if (!preg_match('#<(p|div|br|img|ul|ol|li|blockquote|h[1-6]|figure|table|iframe|pre)\b#i', $c)) {
             return content_seo_imgs(md_to_html($c), $alt);
