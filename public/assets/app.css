@@ -4338,3 +4338,14 @@ html[data-theme="dark"] .r-who .r-time { color: #78828f; }
     top: 0;
   }
 }
+
+/* 移动端：论坛顶栏恢复吸顶固定，列表工具栏贴在其下沿 */
+@media (max-width: 760px) {
+  .forum-header {
+    position: -webkit-sticky;
+    position: sticky;
+    top: 0;
+    z-index: 95;
+  }
+  .toolbar { top: 52px; z-index: 60; }
+}
