@@ -168,6 +168,10 @@
 </div>
 {/if}
 
+<button type="button" class="to-top" id="to-top" aria-label="回到顶部">
+    <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 15l6-6 6 6"/></svg>
+</button>
+
 <script src="/assets/editor.js?v={:substr(md5((string) @filemtime(public_path() . 'assets/editor.js')), 0, 8)}" defer></script>
 <script src="/assets/ui.js?v={:substr(md5((string) @filemtime(public_path() . 'assets/ui.js')), 0, 8)}"></script>
 <script src="/assets/app.js?v={:substr(md5((string) @filemtime(public_path() . 'assets/app.js')), 0, 8)}"></script>
@@ -200,6 +204,19 @@
     if (e.target.closest('.fm-drop') || e.target.closest('.f-mbar')) return;
     closeAll();
   });
+
+  // 右下角一键回到顶部：仅在移动端、滚动离开顶部后出现
+  var topBtn = document.getElementById('to-top');
+  if (topBtn) {
+    topBtn.addEventListener('click', function () {
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    });
+    var toggleTop = function () {
+      topBtn.classList.toggle('show', window.scrollY > 260);
+    };
+    window.addEventListener('scroll', toggleTop, { passive: true });
+    toggleTop();
+  }
 })();
 </script>
 {/if}

@@ -4391,3 +4391,36 @@ html[data-theme="dark"] .page-admin .table tr.is-hidden-row td { background: #2a
   body.page-forum .forum-body { padding-top: 12px; }
   body.page-forum .toolbar { top: 52px; z-index: 60; }
 }
+
+/* 一键回到顶部（移动端右下角，停留在顶部时隐藏） */
+.to-top {
+  display: none;
+  position: fixed;
+  right: 16px;
+  bottom: 84px;
+  z-index: 90;
+  width: 44px;
+  height: 44px;
+  align-items: center;
+  justify-content: center;
+  border: 1px solid rgba(0, 0, 0, .06);
+  border-radius: 50%;
+  background: #fff;
+  color: #4a5568;
+  box-shadow: 0 6px 18px rgba(15, 23, 42, .16);
+  cursor: pointer;
+  padding: 0;
+  opacity: 0;
+  visibility: hidden;
+  transform: translateY(10px);
+  transition: opacity .22s ease, transform .22s ease, visibility .22s;
+  -webkit-tap-highlight-color: transparent;
+}
+.to-top:active { transform: scale(.94); }
+@media (max-width: 760px) {
+  .to-top { display: flex; }
+  .to-top.show { opacity: 1; visibility: visible; transform: none; }
+}
+@media (prefers-color-scheme: dark) {
+  .to-top { background: #1f2430; color: #e6eaf2; border-color: rgba(255, 255, 255, .08); }
+}
