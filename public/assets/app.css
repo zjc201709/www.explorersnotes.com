@@ -4584,3 +4584,15 @@ html[data-theme="dark"] .head-search-inner input { background: #232b33; border-c
   .header-actions { order: 3; }
   .nav { order: 4; }
 }
+
+/* ===== 顶栏左右留白（.header-inner 同时是 .wrap，前面几次改 padding 把横向内边距清零了） ===== */
+.header-inner { padding-left: 24px; padding-right: 24px; }
+@media (max-width: 900px) {
+  .header-inner { padding-left: 14px; padding-right: 14px; }
+}
+
+/* 论坛顶栏同样恢复左右留白 */
+.forum-header-inner { padding-left: 24px; padding-right: 24px; }
+@media (max-width: 900px) {
+  .forum-header-inner { padding-left: 14px; padding-right: 14px; }
+}
