@@ -27,6 +27,10 @@
                 <p class="field-tip is-warn">密码不正确，已连续错误 <b>{$loginFails}</b> 次</p>
                 {/if}
             </div>
+            <label class="remember-row">
+                <input type="checkbox" name="remember" value="1">
+                <span>保持登录（勾选后长期有效，不勾选记住 7 天）</span>
+            </label>
             <button class="btn btn-primary btn-block" type="submit">登录</button>
             <a class="btn btn-ghost btn-block auth-forgot-btn" href="/forgot">找回密码</a>
         </form>

@@ -10,6 +10,84 @@ if (!function_exists('e')) {
     }
 }
 
+if (!function_exists('remember_login_name')) {
+    /** 免登录 cookie 名 */
+    function remember_login_name(): string
+    {
+        return 'syr_remember';
+    }
+}
+
+if (!function_exists('remember_login_sign')) {
+    /** 用密码哈希做签名：改密码后旧 cookie 自动失效 */
+    function remember_login_sign(int $uid, int $expires, string $hash): string
+    {
+        return hash_hmac('sha256', $uid . '|' . $expires, (string) $hash);
+    }
+}
+
+if (!function_exists('remember_login_set')) {
+    /** 记住登录：days 天有效（勾选「保持登录」时给 3650 天） */
+    function remember_login_set(int $uid, string $hash, int $days = 7): void
+    {
+        $expires = time() + max(1, $days) * 86400;
+        $value   = $uid . '|' . $expires . '|' . remember_login_sign($uid, $expires, $hash);
+        \think\facade\Cookie::set(remember_login_name(), $value, [
+            'expire'   => max(1, $days) * 86400,
+            'path'     => '/',
+            'httponly' => true,
+            'samesite' => 'lax',
+        ]);
+    }
+}
+
+if (!function_exists('remember_login_clear')) {
+    function remember_login_clear(): void
+    {
+        \think\facade\Cookie::delete(remember_login_name(), '/');
+    }
+}
+
+if (!function_exists('remember_login_try')) {
+    /** 用 cookie 免登录：成功返回用户 id */
+    function remember_login_try(): int
+    {
+        $raw = (string) request()->cookie(remember_login_name(), '');
+        if ($raw === '') {
+            return 0;
+        }
+        $parts = explode('|', $raw);
+        if (count($parts) !== 3) {
+            return 0;
+        }
+        [$uid, $expires, $sign] = $parts;
+        $uid     = (int) $uid;
+        $expires = (int) $expires;
+        if ($uid <= 0 || $expires < time()) {
+            remember_login_clear();
+            return 0;
+        }
+        try {
+            $user = Db::name('users')->where('id', $uid)->where('status', 1)->find();
+        } catch (\Throwable $e) {
+            return 0;
+        }
+        if (!$user) {
+            remember_login_clear();
+            return 0;
+        }
+        if (!hash_equals(remember_login_sign($uid, $expires, (string) $user['password']), (string) $sign)) {
+            remember_login_clear();
+            return 0;
+        }
+        // 长期登录：剩余不足 30 天时自动续期，活跃用户不会掉线
+        if ($expires - time() < 30 * 86400) {
+            remember_login_set($uid, (string) $user['password'], 3650);
+        }
+        return $uid;
+    }
+}
+
 if (!function_exists('current_user')) {
     /** 当前登录用户（含缓存） */
     function current_user(): ?array
@@ -23,6 +101,12 @@ if (!function_exists('current_user')) {
         $loaded = true;
 
         $id = session('user_id');
+        if (!$id) {
+            $id = remember_login_try();
+            if ($id) {
+                session('user_id', $id);
+            }
+        }
         if (!$id) {
             return $cache = null;
         }

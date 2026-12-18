@@ -75,6 +75,10 @@ class Auth extends BaseController
         session('user_id', $user['id']);
         \think\facade\Session::regenerate();
 
+        // 记住登录：勾选「保持登录」长期有效（10 年，活跃自动续期）；未勾选保持 7 天
+        $remember = (string) $this->request->post('remember', '') !== '';
+        remember_login_set((int) $user['id'], (string) $user['password'], $remember ? 3650 : 7);
+
         // 异地 / 新设备登录检测：先用旧记录比对，再写回本次信息
         $ip     = (string) $this->request->ip();
         $ua     = (string) $this->request->header('user-agent', '');
@@ -376,6 +380,7 @@ class Auth extends BaseController
 
     public function logout()
     {
+        remember_login_clear();
         session('user_id', null);
         session('_csrf', null);
         return redirect('/');

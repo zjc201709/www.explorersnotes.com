@@ -4473,3 +4473,25 @@ html[data-theme="dark"] .page-admin .table tr.is-hidden-row td { background: #2a
     font-weight: 600;
   }
 }
+
+/* 登录页 / 登录弹窗：保持登录勾选 */
+.remember-row {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  margin: 4px 0 14px;
+  font-size: 13px;
+  line-height: 1.5;
+  color: #6b7688;
+  cursor: pointer;
+  user-select: none;
+}
+.remember-row input[type="checkbox"] {
+  width: 16px;
+  height: 16px;
+  margin: 1px 0 0;
+  flex: none;
+  accent-color: #42679a;
+  cursor: pointer;
+}
+html[data-theme="dark"] .remember-row { color: #9aa5b5; }
