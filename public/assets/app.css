@@ -2497,6 +2497,7 @@ body.page-forum .site-footer { background: #f7f8fa; border-top: 1px solid #eef1f
     }
     .rte-toolbar::-webkit-scrollbar { height: 0; }
     .rte-btn { flex: 0 0 auto; min-width: 34px; height: 34px; padding: 0 9px; font-size: 14px; }
+    .rte-toolbar .rte-select { min-width: 78px; height: 34px; font-size: 13px; }
     .rte-btn-code { margin-left: 0; }
     .rte-body { min-height: 200px; max-height: none; padding: 12px 12px; font-size: 16px; line-height: 1.8; }
     .rte-code { min-height: 200px; font-size: 13px; }
@@ -3079,6 +3080,8 @@ select.ui-select {
     background: #fff; border: 1px solid #dcdfe4; border-radius: 4px; cursor: pointer;
 }
 .rte-select:hover { border-color: #b6d0ea; }
+/* 工具条里的段落格式下拉：不能被 flex 压成空白小方块 */
+.rte-toolbar .rte-select { flex: 0 0 auto; width: auto; min-width: 86px; max-width: 120px; }
 .rte-sep { width: 1px; height: 20px; margin: 0 4px; background: #dcdfe4; }
 .rte-b { font-weight: 700; }
 .rte-i { font-style: italic; }
