@@ -5042,3 +5042,17 @@ html[data-theme="dark"] .head-search-inner input { background: #232b33; border-c
 @media (max-width: 1200px) {
   .tl-body { min-height: 210px; }
 }
+
+/* 返回按钮：贴到顶部导航条最左侧 */
+.forum-header-inner .topic-back {
+  position: fixed;
+  left: 12px;
+  top: 7px;
+  margin: 0;
+  z-index: 96;
+}
+.forum-header-inner .topic-back .tb-btn { width: 34px; height: 34px; }
+.forum-header-inner .topic-back .tb-panel { left: 0; top: calc(100% + 10px); }
+@media (max-width: 760px) {
+  .forum-header-inner .topic-back { display: none; }
+}
