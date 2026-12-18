@@ -7,6 +7,7 @@
             {if $t.is_top}<span class="pin">{if $t.pin_scope == 2}置顶{else}版块置顶{/if}</span>{/if}{if $t.is_closed}<span class="pin">已关闭</span>{/if}{if !empty($t['is_hidden'])}<span class="pin is-hidden-pin">已被处理</span>{/if}{$t.title}
         </a>
         <div class="sub">
+            {if !empty($t.board_name)}<span class="tag-board tag-inline" style="--tag-bg:{$t.board_color};">{$t.board_name}</span>{/if}
             {if $t.last_reply_name}
             {:icon('reply')}<span class="sub-who">{$t.last_reply_name} 回复于 {$t.last_reply_at|time_ago}</span>
             {else /}

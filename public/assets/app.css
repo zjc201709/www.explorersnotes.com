@@ -5418,3 +5418,27 @@ html[data-theme="dark"] .head-search-inner input { background: #232b33; border-c
 }
 .subtag:has(input:focus-visible) { outline: 2px solid #cfe0fb; outline-offset: 2px; }
 .c-pop-tip { font-weight: 400; color: #98a1ad; font-size: 12px; margin-left: 4px; }
+
+/* ===== 移动端主题列表：标签移到用户前、头像保持正方形 ===== */
+.tag-inline { display: none; }
+@media (max-width: 760px) {
+  .topic-row > a {
+    display: block; width: 32px; height: 32px; flex: none; overflow: hidden;
+  }
+  .topic-row > a .avatar {
+    width: 32px !important; height: 32px !important;
+    border-radius: 50%; object-fit: cover; display: block;
+  }
+  .topic-row > a .avatar-ch {
+    display: flex; width: 32px !important; height: 32px !important;
+    font-size: 13px;
+  }
+  .topic-row .sub { gap: 6px; align-items: center; }
+  .topic-row .tag-inline {
+    display: inline-flex; align-items: center;
+    height: 18px; padding: 0 6px; margin: 0 2px 0 0;
+    border-radius: 3px; font-size: 11px; line-height: 1;
+    color: #fff; flex: none;
+  }
+  .topic-row .topic-side .tag-board { display: none; }
+}
