@@ -3,19 +3,19 @@
 {block name="title"}{$topic.title} · {$site.forum}{/block}
 {block name="desc"}{if $site.desc}{$site.desc}{else /}{$topic.content|excerpt_of=80}{/if}{/block}
 {block name="seo"}
-    <link rel="canonical" href="{:request()->domain()}/bbs/d/{$topic.id}">
+    <link rel="canonical" href="{:request()->domain()}/d/{$topic.id}">
     <meta name="robots" content="index,follow">
     <meta property="og:type" content="article">
     <meta property="og:title" content="{$topic.title}">
     <meta property="og:description" content="{if $site.desc}{$site.desc}{else /}{$topic.content|excerpt_of=80}{/if}">
-    <meta property="og:url" content="{:request()->domain()}/bbs/d/{$topic.id}">
+    <meta property="og:url" content="{:request()->domain()}/d/{$topic.id}">
 {/block}
 
 {block name="content"}
 <div class="wrap topic-wrap">
     <div class="breadcrumb">
-        <a href="/bbs">{$site.forum}</a> <span>/</span>
-        <a href="/bbs/t/{$topic.board_slug}">{$topic.board_name}</a> <span>/</span>
+        <a href="/d">{$site.forum}</a> <span>/</span>
+        <a href="/d/{$topic.board_slug}">{$topic.board_name}</a> <span>/</span>
         <span>{$topic.title|excerpt_of=22}</span>
     </div>
 
@@ -168,7 +168,7 @@
         {if $topic.is_closed}
         <div class="empty" style="margin-top:20px;">该主题已关闭回复。</div>
         {elseif $me}
-        <form class="reply-editor" action="/bbs/d/{$topic.id}/reply" method="post" id="reply-form">
+        <form class="reply-editor" action="/d/{$topic.id}/reply" method="post" id="reply-form">
             {:csrf_field()}
             <input type="hidden" name="topic_id" value="{$topic.id}">
             <input type="hidden" name="quote_id" id="quote_id" value="0">
@@ -195,7 +195,7 @@
         </form>
         {else /}
         <div class="empty" style="margin-top:20px;">
-            登录后即可回复 · <a href="/login?redirect={:urlencode('/bbs/d/' . $topic['id'])}" style="color:#426799;">立即登录</a>
+            登录后即可回复 · <a href="/login?redirect={:urlencode('/d/' . $topic['id'])}" style="color:#426799;">立即登录</a>
         </div>
         {/if}
     </div>
@@ -205,7 +205,7 @@
         <h3 class="card-title"><span>同标签的其他主题</span></h3>
         {volist name="related" id="rt"}
         <div class="mini-post">
-            <a href="/bbs/d/{$rt.id}">
+            <a href="/d/{$rt.id}">
                 <span class="t">{$rt.title}</span>
                 <span class="m">{$rt.replies} 回复 · {$rt.last_reply_at|time_ago}</span>
             </a>

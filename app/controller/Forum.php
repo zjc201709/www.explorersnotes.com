@@ -17,13 +17,13 @@ class Forum extends BaseController
         $per   = 15;
         $me    = current_user();
         // 「我的关注」和首页共用一套列表页，只是数据源换成关注的主题
-        $following = $this->request->param('following') || trim($this->request->pathinfo(), '/') === 'bbs/following';
+        $following = $this->request->param('following') || trim($this->request->pathinfo(), '/') === 'd/following';
         if ($following) {
             $this->needLogin();
         }
 
         $boardRow = null;
-        // 标签页也走这套列表：/bbs/tag/{slug}
+        // 标签页也走这套列表：/d/{slug}
         $tagSlug = trim((string) ($tag !== '' ? $tag : $this->request->param('tag', '')));
         $activeTag = null;
         if (!$following && $tagSlug !== '') {
@@ -32,7 +32,7 @@ class Forum extends BaseController
                 abort(404, '标签不存在');
             }
         } elseif (!$following && $board !== '') {
-            // 兼容老链接 /bbs/t/{slug}：先当标签找，找不到再当版块
+            // 兼容老链接 /d/{slug}：先当标签找，找不到再当版块
             $activeTag = Db::name('tags')->where('slug', $board)->find();
             if (!$activeTag) {
                 $boardRow = Db::name('boards')->where('slug', $board)->find();
@@ -174,10 +174,10 @@ class Forum extends BaseController
             $qs[] = 'kw=' . urlencode($kw);
         }
         $pagerBase = $following
-            ? '/bbs/following'
+            ? '/d/following'
             : ($activeTag
-                ? '/bbs/tag/' . $activeTag['slug']
-                : ('/bbs' . ($boardRow ? '/t/' . $boardRow['slug'] : '')));
+                ? '/d/' . $activeTag['slug']
+                : ('/d' . ($boardRow ? '/t/' . $boardRow['slug'] : '')));
         $pagerBase .= $qs ? '?' . implode('&', $qs) : '';
         $moreUrl   = $pagerBase . ($qs ? '&' : '?') . 'page=' . ($page + 1);
 
@@ -234,10 +234,10 @@ class Forum extends BaseController
             'kw'            => $kw,
             'following'     => $following,
             'listBase'      => $following
-                ? '/bbs/following'
+                ? '/d/following'
                 : ($activeTag
-                    ? '/bbs/tag/' . $activeTag['slug']
-                    : ('/bbs' . ($boardRow ? '/t/' . $boardRow['slug'] : ''))),
+                    ? '/d/' . $activeTag['slug']
+                    : ('/d' . ($boardRow ? '/t/' . $boardRow['slug'] : ''))),
             'pageTitle'     => $pageTitle,
         ]);
     }
@@ -403,7 +403,7 @@ class Forum extends BaseController
             'replies'   => $replies,
             'quotes'    => $quotes,
             'floorBase' => $floorBase,
-            'pager'     => $allInOne ? '' : pager($page, $total, $per, '/bbs/d/' . $topic['id']),
+            'pager'     => $allInOne ? '' : pager($page, $total, $per, '/d/' . $topic['id']),
             'related'   => $related,
             'identities' => identity_options(),
             'active'    => 'forum',
@@ -485,14 +485,14 @@ class Forum extends BaseController
         notify_mentions((int) $as['id'], $content, [
             'topic_id' => $id,
             'excerpt'  => mb_substr(trim(strip_tags($content)), 0, 100),
-            'url'      => '/bbs/d/' . $id,
+            'url'      => '/d/' . $id,
         ]);
 
         if ($this->request->isAjax()) {
-            return json(['code' => 0, 'redirect' => '/bbs/d/' . $id, 'msg' => '发布成功']);
+            return json(['code' => 0, 'redirect' => '/d/' . $id, 'msg' => '发布成功']);
         }
 
-        return redirect('/bbs/d/' . $id);
+        return redirect('/d/' . $id);
     }
 
     /** 回复主题 */
@@ -513,7 +513,7 @@ class Forum extends BaseController
 
         $topic = Db::name('topics')->where('id', $topicId)->find();
         if (!$topic) {
-            return redirect('/bbs');
+            return redirect('/d');
         }
         if ((int) $topic['is_closed']) {
             return $this->back('该主题已关闭回复');
@@ -548,7 +548,7 @@ class Forum extends BaseController
         Db::name('users')->where('id', $as['id'])->inc('replies')->update();
 
         $excerpt = mb_substr(trim(strip_tags($content)), 0, 100);
-        $url     = '/bbs/d/' . $topicId . '#reply-' . $replyId;
+        $url     = '/d/' . $topicId . '#reply-' . $replyId;
 
         // 被 @ 的人收到提及通知
         notify_mentions((int) $as['id'], $content, [
@@ -582,7 +582,7 @@ class Forum extends BaseController
         $count = Db::name('replies')->where('topic_id', $topicId)->where('status', 1)->count();
         $lastPage = max(1, (int) ceil($count / 20));
 
-        return redirect('/bbs/d/' . $topicId . ($lastPage > 1 ? '?page=' . $lastPage : '') . '#reply-' . $replyId);
+        return redirect('/d/' . $topicId . ($lastPage > 1 ? '?page=' . $lastPage : '') . '#reply-' . $replyId);
     }
 
     /** 标签广场 */
@@ -813,7 +813,7 @@ class Forum extends BaseController
                     Db::name('topic_follows')->where('topic_id', $id)->delete();
                     try { Db::name('reports')->where('target_type', 'topic')->where('target_id', $id)->delete(); } catch (\Throwable $e) {}
                     Db::name('topics')->where('id', $id)->delete();
-                    return json(['code' => 0, 'redirect' => '/bbs', 'msg' => '主题已彻底删除']);
+                    return json(['code' => 0, 'redirect' => '/d', 'msg' => '主题已彻底删除']);
                 }
                 Db::name('topics')->where('id', $id)->update(['status' => 0]);
                 Db::name('replies')->where('topic_id', $id)->update(['status' => 0]);
@@ -821,9 +821,9 @@ class Forum extends BaseController
                 notification_add((int) $topic['user_id'], (int) $me['id'], 'deleted', [
                     'topic_id' => $id,
                     'excerpt'  => '你的主题《' . mb_substr((string) $topic['title'], 0, 40) . '》' . ($isOwner ? '已删除' : '被管理员删除'),
-                    'url'      => '/bbs/d/' . $id,
+                    'url'      => '/d/' . $id,
                 ]);
-                return json(['code' => 0, 'redirect' => '/bbs', 'msg' => '主题已删除']);
+                return json(['code' => 0, 'redirect' => '/d', 'msg' => '主题已删除']);
         }
 
         return json(['code' => 1, 'msg' => '未知操作']);
@@ -906,9 +906,9 @@ class Forum extends BaseController
                     'topic_id' => $topicId,
                     'reply_id' => $id,
                     'excerpt'  => '你在主题里的回复' . ($isOwner ? '已删除' : '被管理员删除'),
-                    'url'      => '/bbs/d/' . $topicId,
+                    'url'      => '/d/' . $topicId,
                 ]);
-                return json(['code' => 0, 'redirect' => '/bbs/d/' . $topicId, 'msg' => '回复已删除']);
+                return json(['code' => 0, 'redirect' => '/d/' . $topicId, 'msg' => '回复已删除']);
         }
 
         return json(['code' => 1, 'msg' => '未知操作']);
@@ -1067,7 +1067,7 @@ class Forum extends BaseController
         return view('forum/notify', [
             'rows'        => $rows,
             'unreadTotal' => unread_notifications((int) $me['id']),
-            'pager'       => pager($page, $total, $per, '/bbs/notify'),
+            'pager'       => pager($page, $total, $per, '/d/notify'),
             'active'      => 'forum',
         ]);
     }

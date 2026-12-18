@@ -18,7 +18,7 @@
         {volist name="list" id="t"}
         <tr{if !$t.status} class="is-hidden-row"{/if}>
             <td>{$t.id}</td>
-            <td><div class="title-cell"><a href="/bbs/d/{$t.id}" target="_blank">{$t.title}</a><small>{$t.created_at}</small></div></td>
+            <td><div class="title-cell"><a href="/d/{$t.id}" target="_blank">{$t.title}</a><small>{$t.created_at}</small></div></td>
             <td>{$t.board_name}</td>
             <td>{$t.nickname}</td>
             <td><a href="/admin/replies?topic_id={$t.id}" title="管理该帖回复">{$t.replies}</a></td>

@@ -8,7 +8,7 @@ use think\facade\Db;
 
 /**
  * 统一用户主页：论坛与博客共用同一个页面
- * /bbs/u/:id 与 /archives/author/:username 都落到这里
+ * /d/u/:id 与 /archives/author/:username 都落到这里
  */
 class Profile extends BaseController
 {

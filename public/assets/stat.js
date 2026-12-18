@@ -141,15 +141,15 @@
         if (!f || !f.getAttribute) return;
         var p = '';
         try { p = new URL(f.getAttribute('action') || location.href, location.href).pathname; } catch (err) { return; }
-        if (p === '/search' || p === '/bbs/search') {
+        if (p === '/search' || p === '/d/search') {
             var inp = f.querySelector('[name="q"]');
             ev('search', { kw: String((inp && inp.value) || '').slice(0, 40) });
             return;
         }
         var map = { '/login': 'login_submit', '/register': 'register_submit', '/report': 'report_submit' };
         if (map[p]) { ev(map[p]); return; }
-        if (/^\/bbs\/d\/\d+\/reply/.test(p) || /reply/i.test(p)) { ev('reply_submit'); return; }
-        if (/^\/(posts?|articles?|bbs\/new|bbs\/create)/.test(p)) { ev('post_submit'); }
+        if (/^\/d\/d\/\d+\/reply/.test(p) || /reply/i.test(p)) { ev('reply_submit'); return; }
+        if (/^\/(posts?|articles?|d\/new|d\/create)/.test(p)) { ev('post_submit'); }
     }, true);
 
     // 阅读完成：正文滚动到八成

@@ -149,7 +149,7 @@ class ExceptionHandle extends Handle
         $accept = (string) $request->header('accept', '');
         $path   = '/' . ltrim((string) $request->pathinfo(), '/');
         return stripos($accept, 'application/json') !== false
-            && !in_array($path, ['/', '/archives', '/bbs'], true);
+            && !in_array($path, ['/', '/archives', '/d'], true);
     }
 
     /** 渲染带站点外壳的错误页，失败时返回 null */
@@ -208,6 +208,6 @@ class ExceptionHandle extends Handle
             . 'a{display:inline-flex;align-items:center;justify-content:center;height:44px;padding:0 24px;border-radius:12px;'
             . 'background:linear-gradient(135deg,#4d8dff,#7c5cff);color:#fff;text-decoration:none;font-size:14px;margin:0 6px}'
             . '</style></head><body><div class="c"><div class="k">' . $code . '</div><h1>' . $title . '</h1>'
-            . '<p>' . $msg . '</p><a href="/">返回首页</a><a href="/bbs">进入论坛</a></div></body></html>';
+            . '<p>' . $msg . '</p><a href="/">返回首页</a><a href="/d">进入论坛</a></div></body></html>';
     }
 }

@@ -3,7 +3,7 @@
         {:avatar_html($t['avatar'] ?? '', $t['nickname'] ?? '', $t['username'] ?? '', 'avatar')}
     </a>
     <div>
-        <a class="title" href="/bbs/d/{$t.id}">
+        <a class="title" href="/d/{$t.id}">
             {if $t.is_top}<span class="pin">{if $t.pin_scope == 2}置顶{else}版块置顶{/if}</span>{/if}{if $t.is_closed}<span class="pin">已关闭</span>{/if}{if !empty($t['is_hidden'])}<span class="pin is-hidden-pin">已被处理</span>{/if}{$t.title}
         </a>
         <div class="sub">

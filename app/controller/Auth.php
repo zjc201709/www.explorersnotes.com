@@ -232,7 +232,7 @@ class Auth extends BaseController
             return redirect('/login');
         }
         if (email_ok($me)) {
-            return redirect('/bbs');
+            return redirect('/d');
         }
         return view('auth/verify_pending', [
             'active' => '',

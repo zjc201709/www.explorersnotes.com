@@ -518,7 +518,7 @@
     }
 
     function loadMentions(q) {
-      var url = '/bbs/mention/search' + (q ? ('?q=' + encodeURIComponent(q)) : '');
+      var url = '/d/mention/search' + (q ? ('?q=' + encodeURIComponent(q)) : '');
       fetch(url, { headers: { 'X-Requested-With': 'XMLHttpRequest' } })
         .then(function (r) { return r.json(); })
         .then(function (d) { renderMentionList((d && d.data) || []); })
@@ -543,7 +543,7 @@
         sel.removeAllRanges();
         sel.addRange(range);
         body.focus();
-        document.execCommand('insertHTML', false, '<a class="mention" href="/bbs/u/' + u.id + '">@' + u.nickname + '</a>&nbsp;');
+        document.execCommand('insertHTML', false, '<a class="mention" href="/d/u/' + u.id + '">@' + u.nickname + '</a>&nbsp;');
         sync();
       } catch (e) {}
       closeMentions();

@@ -16,7 +16,7 @@
 
 {if $topicRow}
 <div class="filter-chip">
-    只看帖子：<a href="/bbs/d/{$topicRow.id}" target="_blank">{$topicRow.title}</a>
+    只看帖子：<a href="/d/{$topicRow.id}" target="_blank">{$topicRow.title}</a>
     <a class="chip-x" href="/admin/replies" title="取消筛选">×</a>
 </div>
 {/if}
@@ -45,7 +45,7 @@
                 <small style="display:block;color:#8b96a5;">{$r.email|excerpt_of=18}</small>
             </td>
             <td>
-                <a href="/bbs/d/{$r.topic_id}#reply-{$r.id}" target="_blank">{$r.topic_title|excerpt_of=18}</a>
+                <a href="/d/{$r.topic_id}#reply-{$r.id}" target="_blank">{$r.topic_title|excerpt_of=18}</a>
                 <small style="display:block;color:#8b96a5;">{$r.board_name}</small>
             </td>
             <td>{$r.created_at}</td>

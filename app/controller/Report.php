@@ -64,8 +64,8 @@ class Report extends BaseController
         $ownerId = (int) ($row['user_id'] ?? 0);
         if ($ownerId > 0 && $ownerId !== (int) $me['id']) {
             $urls = [
-                'topic'   => '/bbs/d/' . $target,
-                'reply'   => '/bbs/d/' . $parentId,
+                'topic'   => '/d/' . $target,
+                'reply'   => '/d/' . $parentId,
                 'article' => '/archives/' . $target,
                 'comment' => '/archives/' . $parentId,
             ];

@@ -252,7 +252,7 @@ document.addEventListener('DOMContentLoaded', function () {
     fd.append('act', act);
     if (value !== undefined && value !== null) fd.append('value', value);
     if (arguments.length > 4 && arguments[4]) fd.append('need_login', arguments[4]);
-    return fetch('/bbs/d/' + id + '/action', {
+    return fetch('/d/' + id + '/action', {
       method: 'POST',
       body: fd,
       credentials: 'same-origin',
@@ -300,7 +300,7 @@ document.addEventListener('DOMContentLoaded', function () {
         return;
       }
       if (act === 'edit') {
-        fetch('/bbs/d/' + id + '/raw', { credentials: 'same-origin' })
+        fetch('/d/' + id + '/raw', { credentials: 'same-origin' })
           .then(function (r) { return r.json(); })
           .then(function (res) {
             if (res.code !== 0) {
@@ -384,7 +384,7 @@ document.addEventListener('DOMContentLoaded', function () {
           : '删除后普通用户将看不到该主题及其回复，管理员仍可在列表中查看并恢复。确定继续？';
         window.SyrUI.confirm(tip, function () {
           topicAction(id, 'delete', null, function (res) {
-            location.href = res.redirect || '/bbs';
+            location.href = res.redirect || '/d';
           });
         }, { title: hard ? '彻底删除主题' : '处理主题', okText: hard ? '彻底删除' : '确认处理', danger: true });
         return;
@@ -400,7 +400,7 @@ document.addEventListener('DOMContentLoaded', function () {
     fd.append('id', id);
     fd.append('act', act);
     if (value !== undefined && value !== null) fd.append('value', value);
-    return fetch('/bbs/r/action', {
+    return fetch('/d/r/action', {
       method: 'POST',
       body: fd,
       credentials: 'same-origin',
@@ -428,7 +428,7 @@ document.addEventListener('DOMContentLoaded', function () {
       document.querySelectorAll('.topic-more.is-open').forEach(function (m) { m.classList.remove('is-open'); });
 
       if (act === 'edit') {
-        fetch('/bbs/r/' + id + '/raw', { credentials: 'same-origin' })
+        fetch('/d/r/' + id + '/raw', { credentials: 'same-origin' })
           .then(function (r) { return r.json(); })
           .then(function (res) {
             if (res.code !== 0) {

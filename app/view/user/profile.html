@@ -79,7 +79,7 @@
                 <div class="simple-row">
                     <span class="tag-board" style="color:{$t.board_color};background:rgba(20,20,20,.05);">{$t.board_name}</span>
                     <div class="grow">
-                        <a href="/bbs/d/{$t.id}">{$t.title}</a>
+                        <a href="/d/{$t.id}">{$t.title}</a>
                         <div style="font-size:12px;color:#9a9a9a;">{$t.replies} 回复 · {$t.views|fmt_num} 阅读 · {$t.created_at|substr=0,16}</div>
                     </div>
                     <span class="time">{$t.last_reply_at|time_ago}</span>
@@ -94,7 +94,7 @@
                 {volist name="replies" id="r"}
                 <div class="simple-row">
                     <div class="grow">
-                        <a href="/bbs/d/{$r.topic_id}#reply-{$r.id}">{$r.content|excerpt_of=46}</a>
+                        <a href="/d/{$r.topic_id}#reply-{$r.id}">{$r.content|excerpt_of=46}</a>
                         <div style="font-size:12px;color:#9a9a9a;">回复于《{$r.topic_title|excerpt_of=24}》</div>
                     </div>
                     <span class="time">{$r.created_at|time_ago}</span>
@@ -159,7 +159,7 @@
             <div class="card">
                 <h3 class="card-title"><span>TA 的论坛热帖</span></h3>
                 {volist name="hotTopics" id="t"}
-                <div class="mini-post"><a href="/bbs/d/{$t.id}">
+                <div class="mini-post"><a href="/d/{$t.id}">
                     <span class="t">{$t.title}</span>
                     <span class="m"><em class="dot" style="background:{$t.board_color}"></em>{$t.board_name} · {$t.replies} 回复</span>
                 </a></div>

@@ -35,7 +35,7 @@ class Sitemap extends BaseController
                 if ((string) $r['slug'] === '') {
                     continue;
                 }
-                $tags[] = ['name' => (string) $r['name'], 'url' => '/bbs/tag/' . $r['slug']];
+                $tags[] = ['name' => (string) $r['name'], 'url' => '/d/' . $r['slug']];
             }
         } catch (\Throwable $e) {
         }
@@ -46,7 +46,7 @@ class Sitemap extends BaseController
                 if ((string) $r['slug'] === '') {
                     continue;
                 }
-                $boards[] = ['name' => (string) $r['name'], 'url' => '/bbs/t/' . $r['slug']];
+                $boards[] = ['name' => (string) $r['name'], 'url' => '/d/' . $r['slug']];
             }
         } catch (\Throwable $e) {
         }
@@ -70,7 +70,7 @@ class Sitemap extends BaseController
                 ->field('id,title,created_at')->order('created_at desc,id desc')->select()->toArray() as $r) {
                 $topics[] = [
                     'name' => (string) $r['title'],
-                    'url'  => '/bbs/d/' . (int) $r['id'],
+                    'url'  => '/d/' . (int) $r['id'],
                     'date' => mb_substr((string) $r['created_at'], 0, 10),
                 ];
             }
@@ -107,7 +107,7 @@ class Sitemap extends BaseController
 
         $urls = [];
         $urls[] = ['loc' => $base . '/', 'lastmod' => $now, 'changefreq' => 'daily', 'priority' => '1.0'];
-        $urls[] = ['loc' => $base . '/bbs', 'lastmod' => $now, 'changefreq' => 'daily', 'priority' => '0.9'];
+        $urls[] = ['loc' => $base . '/d', 'lastmod' => $now, 'changefreq' => 'daily', 'priority' => '0.9'];
 
         foreach ($data['cats'] as $c) {
             $urls[] = ['loc' => $base . $c['url'], 'lastmod' => $now, 'changefreq' => 'weekly', 'priority' => '0.8'];

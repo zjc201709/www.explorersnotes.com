@@ -20,7 +20,7 @@
 </style>
 
 <div class="wrap" style="padding: 30px 20px 72px;">
-    <div class="breadcrumb"><a href="/bbs">{$site.forum}</a> <span>/</span> <span>标签</span></div>
+    <div class="breadcrumb"><a href="/d">{$site.forum}</a> <span>/</span> <span>标签</span></div>
 
     <div class="section-head">
         <h2>全部标签</h2>
@@ -29,7 +29,7 @@
 
     <div class="tag-grid">
         {volist name="tags" id="t"}
-        <a class="tag-card{if $t.count == 0} tag-card-empty{/if}" href="/bbs/tag/{$t.slug}" style="background:{$t.color};">
+        <a class="tag-card{if $t.count == 0} tag-card-empty{/if}" href="/d/{$t.slug}" style="background:{$t.color};">
             <div>
                 <div class="tag-card-head">
                     <span class="ico">{:tag_icon((string)$t.icon)}</span>

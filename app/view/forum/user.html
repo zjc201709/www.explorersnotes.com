@@ -4,7 +4,7 @@
 
 {block name="content"}
 <div class="wrap" style="padding: 34px 0 72px;">
-    <div class="breadcrumb"><a href="/bbs">{$site.forum}</a> <span>/</span> <span>{$user.nickname}</span></div>
+    <div class="breadcrumb"><a href="/d">{$site.forum}</a> <span>/</span> <span>{$user.nickname}</span></div>
 
     <div class="profile-hero">
         {:avatar_html($user['avatar'] ?? '', $user['nickname'] ?? '', $user['username'] ?? '', 'avatar avatar-xl')}
@@ -24,7 +24,7 @@
         {volist name="topics" id="t"}
         <div class="simple-row">
             <span class="tag-board" style="color:{$t.board_color};background:rgba(20,20,20,.05);">{$t.board_name}</span>
-            <div class="grow"><a href="/bbs/d/{$t.id}">{$t.title}</a></div>
+            <div class="grow"><a href="/d/{$t.id}">{$t.title}</a></div>
             <span class="time">{$t.replies} 回复 · {$t.last_reply_at|time_ago}</span>
         </div>
         {/volist}
@@ -36,7 +36,7 @@
         {volist name="replies" id="r"}
         <div class="simple-row">
             <div class="grow">
-                <a href="/bbs/d/{$r.topic_id}#reply-{$r.id}">{$r.content|excerpt_of=40}</a>
+                <a href="/d/{$r.topic_id}#reply-{$r.id}">{$r.content|excerpt_of=40}</a>
                 <div style="font-size:12px;color:#9a9a9a;">回复于《{$r.topic_title|excerpt_of=20}》</div>
             </div>
             <span class="time">{$r.created_at|time_ago}</span>

@@ -113,7 +113,7 @@
     if (btn) { btn.disabled = true; btn.textContent = '发布中…'; }
     showErr('');
 
-    fetch('/bbs/new', {
+    fetch('/d/new', {
       method: 'POST',
       headers: { 'X-Requested-With': 'XMLHttpRequest' },
       body: fd

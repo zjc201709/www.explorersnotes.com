@@ -5,10 +5,10 @@
 {block name="content"}
 <div class="wrap" style="max-width: 860px; padding: 34px 0 72px;">
     <div class="breadcrumb">
-        <a href="/bbs">{$site.forum}</a> <span>/</span> <span>发布主题</span>
+        <a href="/d">{$site.forum}</a> <span>/</span> <span>发布主题</span>
     </div>
 
-    <form class="form-card" action="/bbs/new" method="post">
+    <form class="form-card" action="/d/new" method="post">
         {:csrf_field()}
         <h1>发布主题</h1>
         <p class="sub">请选择标签并写清楚标题与正文，方便他人快速理解。</p>
@@ -59,7 +59,7 @@
 
         <div class="form-actions">
             <button class="btn btn-primary" type="submit">发布</button>
-            <a class="btn btn-ghost" href="/bbs">取消</a>
+            <a class="btn btn-ghost" href="/d">取消</a>
         </div>
     </form>
 </div>

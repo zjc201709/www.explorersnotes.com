@@ -994,7 +994,7 @@ if (!function_exists('flarum_mentions')) {
             $uid   = $map[$name];
             $inner = '@' . $name;
             return $uid > 0
-                ? '<a class="mention" href="/bbs/u/' . $uid . '">' . $inner . '</a>'
+                ? '<a class="mention" href="/d/u/' . $uid . '">' . $inner . '</a>'
                 : '<span class="mention">' . $inner . '</span>';
         }, $text);
     }
@@ -1166,7 +1166,7 @@ if (!function_exists('render_content')) {
 
         // 旧站（bbs.explorersnotes.com/assets/files）图片未迁移过来，直接放破图很难看，改成可读提示
         $c = preg_replace(
-            '/<img\b[^>]*src=("|\')https?:\/\/bbs\.explorersnotes\.com\/assets\/files\/[^"\']*\1[^>]*>/i',
+            '/<img\b[^>]*src=("|\')https?:\/\/d\.explorersnotes\.com\/assets\/files\/[^"\']*\1[^>]*>/i',
             '<span class="img-missing">（原图在旧站已失效）</span>',
             $c
         );
@@ -1929,7 +1929,7 @@ if (!function_exists('mail_pick_content')) {
                     'author'     => $author,
                     'meta'       => $author . ' · ' . mb_substr((string) $r['created_at'], 0, 10)
                         . ' · ' . (int) $r['views'] . ' 阅读 · ' . (int) $r['replies'] . ' 回复',
-                    'url'        => site_base() . '/bbs/d/' . (int) $r['id'],
+                    'url'        => site_base() . '/d/' . (int) $r['id'],
                 ];
             }
 
@@ -2642,7 +2642,7 @@ if (!function_exists('mention_uids')) {
     function mention_uids(string $html): array
     {
         $ids = [];
-        if (preg_match_all('#<a[^>]+href="[^"]*?/bbs/u/(\d+)"#u', $html, $m)) {
+        if (preg_match_all('#<a[^>]+href="[^"]*?/d/u/(\d+)"#u', $html, $m)) {
             $ids = array_map('intval', $m[1]);
         }
         if (preg_match_all('~@"?[^"\n<>]{1,30}"?#u(\d+)~u', $html, $m2)) {
@@ -3199,7 +3199,7 @@ if (!function_exists('author_url')) {
         } else {
             $name = trim((string) $user);
         }
-        $url = $name !== '' ? '/archives/author/' . rawurlencode($name) : ($id > 0 ? '/bbs/u/' . $id : '/bbs');
+        $url = $name !== '' ? '/archives/author/' . rawurlencode($name) : ($id > 0 ? '/d/u/' . $id : '/d');
         if ($tab !== '') {
             $url .= '?tab=' . $tab;
         }
@@ -3504,7 +3504,7 @@ if (!function_exists('render_widget')) {
                     $tgt = 'both';
                 }
                 if ($tgt === 'forum') {
-                    $act = '/bbs/search';
+                    $act = '/d/search';
                     $nm  = 'kw';
                 } else {
                     $act = '/search';
@@ -3625,7 +3625,7 @@ if (!function_exists('render_widget')) {
                 $body = '<div class="widget-tags">';
                 foreach ($rows as $r) {
                     $count = isset($r['use_count']) ? (int) $r['use_count'] : Db::name('topic_tags')->where('tag_id', $r['id'])->count();
-                    $body .= '<a class="tag-item" href="/bbs/tag/' . e($r['slug']) . '">' . e($r['name']);
+                    $body .= '<a class="tag-item" href="/d/' . e($r['slug']) . '">' . e($r['name']);
                     if ($showCount) {
                         $body .= '<i>' . (int) $count . '</i>';
                     }
@@ -3646,7 +3646,7 @@ if (!function_exists('render_widget')) {
                 $showBoard = (int) ($cfg['show_board'] ?? 1) === 1;
                 $body = '';
                 foreach ($rows as $r) {
-                    $body .= '<div class="mini-post"><a href="/bbs/d/' . (int) $r['id'] . '">'
+                    $body .= '<div class="mini-post"><a href="/d/' . (int) $r['id'] . '">'
                         . '<span class="t">' . e($r['title']) . '</span>';
                     if ($showBoard) {
                         $body .= '<span class="m"><em class="dot" style="background:' . e($r['board_color']) . '"></em>'
@@ -3713,7 +3713,7 @@ if (!function_exists('nav_active')) {
      * 判断导航项是否处于当前页面（用于高亮）
      * - 精确命中路径直接激活
      * - 首页 "/" 在文章列表、文章详情、翻页时也激活
-     * - 其它项按路径前缀激活（如 /bbs、/user、/admin）
+     * - 其它项按路径前缀激活（如 /d、/user、/admin）
      */
     function nav_active(string $url): bool
     {

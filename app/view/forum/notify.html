@@ -4,7 +4,7 @@
 
 {block name="content"}
 <div class="wrap forum-wrap">
-    <div class="forum-crumb"><a href="/bbs">探索论坛</a> <span>/</span> 消息通知</div>
+    <div class="forum-crumb"><a href="/d">探索论坛</a> <span>/</span> 消息通知</div>
 
     <section class="card" style="padding:0;background:none;border:0;">
         <div class="notify-head">
@@ -116,7 +116,7 @@
 
     // 一键全部已读：整页变灰，角标清零
     if (btnAll) btnAll.addEventListener('click', function () {
-        post('/bbs/notify/read-all').then(setReadAll);
+        post('/d/notify/read-all').then(setReadAll);
     });
 
     // 点某一条：先标已读再跳
@@ -124,7 +124,7 @@
         var item = e.target.closest('.notify-item');
         if (!item || item.classList.contains('is-read-once')) return;
         if (e.target.closest('a[href^="/archives/author/"]') && !e.target.closest('.notify-body')) return;
-        post('/bbs/notify/read/' + item.getAttribute('data-id'));
+        post('/d/notify/read/' + item.getAttribute('data-id'));
         item.classList.remove('is-unread');
         item.classList.add('is-read-once');
         var c = item.querySelector('.n-count');

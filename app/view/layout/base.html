@@ -22,20 +22,20 @@
 
 {if $active == 'forum'}
 <header class="forum-header">
-    {php}$__fmb = forum_boards_list(); $__bt = isset($board['name']) && $board['name'] ? $board['name'] : '全部讨论'; $__path = trim((string) request()->pathinfo(), '/'); $__fmbHome = ($__path === 'bbs' || $__path === 'bbs/index');{/php}
+    {php}$__fmb = forum_boards_list(); $__bt = isset($board['name']) && $board['name'] ? $board['name'] : '全部讨论'; $__path = trim((string) request()->pathinfo(), '/'); $__fmbHome = ($__path === 'd' || $__path === 'd/index');{/php}
     <div class="wrap f-mbar">
         <button class="fm-ico" type="button" id="fm-menu-btn" aria-label="打开菜单">{:icon('list')}</button>
         {if !$__fmbHome}
-        <button class="fm-ico fm-back" type="button" aria-label="返回上一页" onclick="if(history.length>1){history.back();}else{location.href='/bbs';}">
+        <button class="fm-ico fm-back" type="button" aria-label="返回上一页" onclick="if(history.length>1){history.back();}else{location.href='/d';}">
             <svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 18l-6-6 6-6"/></svg>
         </button>
         {/if}
         <button class="fm-mid" type="button" id="fm-cats-btn" aria-label="选择版块"><span>{$__bt}</span>{:icon('arrow-down')}</button>
         <button class="fm-ico" type="button" id="fm-search-btn" aria-label="搜索主题">{:icon('search')}</button>
-        <a class="fm-ico" href="{if $me}/bbs/new{else /}/login{/if}"{if !$me} data-login-open{/if} aria-label="发布主题">{:icon('edit')}</a>
+        <a class="fm-ico" href="{if $me}/d/new{else /}/login{/if}"{if !$me} data-login-open{/if} aria-label="发布主题">{:icon('edit')}</a>
     </div>
     <div class="fm-search" id="fm-search" hidden>
-        <form action="/bbs/search" method="get" role="search">
+        <form action="/d/search" method="get" role="search">
             {:icon('search')}
             <input type="search" name="kw" id="fm-search-input" placeholder="搜索主题、作者、内容" value="{$kw|default=''}" autocomplete="off">
             <button type="submit">搜索</button>
@@ -43,25 +43,25 @@
     </div>
     <div class="fm-drop" id="fm-menu" hidden>
         <a href="/">{:icon('home')} {$site.name}首页</a>
-        <a href="/bbs">{:icon('forum')} 全部讨论</a>
-        {if $me}<a href="/bbs/notify">{:icon('bell')} 消息通知</a>{/if}
+        <a href="/d">{:icon('forum')} 全部讨论</a>
+        {if $me}<a href="/d/notify">{:icon('bell')} 消息通知</a>{/if}
         <a href="{if $me}/user{else /}/login{/if}"{if !$me} data-login-open{/if}>{:icon('user')} 我的主页</a>
-        <a href="{if $me}/bbs/new{else /}/login{/if}"{if !$me} data-login-open{/if}>{:icon('edit')} 发布主题</a>
+        <a href="{if $me}/d/new{else /}/login{/if}"{if !$me} data-login-open{/if}>{:icon('edit')} 发布主题</a>
         {if $me}<a href="/logout" onclick="event.preventDefault();document.getElementById('fm-logout').submit();">{:icon('logout')} 退出登录</a>{/if}
     </div>
     <div class="fm-drop" id="fm-cats" hidden>
-        <a href="/bbs"{if empty($board)} class="is-active"{/if}>全部讨论</a>
+        <a href="/d"{if empty($board)} class="is-active"{/if}>全部讨论</a>
         {foreach $__fmb as $__b}
-        <a href="/bbs/t/{$__b.slug}"{if !empty($board) && $board['slug'] == $__b['slug']} class="is-active"{/if}>{$__b.name}</a>
+        <a href="/d/{$__b.slug}"{if !empty($board) && $board['slug'] == $__b['slug']} class="is-active"{/if}>{$__b.name}</a>
         {/foreach}
     </div>
     {if $me}<form id="fm-logout" action="/logout" method="post" hidden>{:csrf_field()}</form>{/if}
     <div class="wrap forum-header-inner">
-        <a class="f-logo" href="/bbs">{$site.forum}</a>
+        <a class="f-logo" href="/d">{$site.forum}</a>
         <a class="f-home" href="/" title="返回{$site.name}首页">{$site.name}</a>
         <a class="f-sub" href="/">{$site.name}</a>
 
-        <form class="f-search" action="/bbs/search" method="get">
+        <form class="f-search" action="/d/search" method="get">
             {:icon('search')}
             <input type="search" name="kw" placeholder="搜索主题" value="{$kw|default=''}">
         </form>
@@ -70,7 +70,7 @@
             <button class="f-theme" id="site-theme" type="button" title="夜间模式" aria-label="切换夜间模式">☾</button>
             {if $me}
             {if !email_ok($me)}<a href="/verify/pending" class="f-verify">邮箱未激活</a>{/if}
-            <a href="/bbs/notify" class="f-bell" title="消息通知">{:icon('bell')}<span class="f-bell-t">消息</span>{php}$__unread = unread_notifications((int) $me['id']);{/php}{if $__unread}<span class="dot">{$__unread > 99 ? '99+' : $__unread}</span>{/if}</a>
+            <a href="/d/notify" class="f-bell" title="消息通知">{:icon('bell')}<span class="f-bell-t">消息</span>{php}$__unread = unread_notifications((int) $me['id']);{/php}{if $__unread}<span class="dot">{$__unread > 99 ? '99+' : $__unread}</span>{/if}</a>
             <a href="/user" class="f-me">{$me.nickname}</a>
             <form action="/logout" method="post" class="f-logout" onsubmit="return confirm('确定退出登录吗？')">
                 {:csrf_field()}
@@ -155,7 +155,7 @@
 <footer class="site-footer">
     <div class="wrap bottom">
         <span>© {$site.name}{if $site.icp} · {$site.icp}{/if}</span>
-        <a href="/bbs">{$site.forum}</a>
+        <a href="/d">{$site.forum}</a>
         <a href="/">返回{$site.name}</a>
         <a href="/archives">全部文章</a>
         <a href="/about">关于我们</a>

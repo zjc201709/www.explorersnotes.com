@@ -51,7 +51,7 @@
                     <div class="pc-item">
                         <div class="pc-item-top">
                             <span class="pc-board" style="color:{$t.board_color};border-color:{$t.board_color}">{$t.board_name}</span>
-                            <a class="pc-title" href="/bbs/d/{$t.id}">{$t.title}</a>
+                            <a class="pc-title" href="/d/{$t.id}">{$t.title}</a>
                         </div>
                         <div class="pc-item-meta">
                             <span>{:icon('clock')} {$t.created_at|time_ago}</span>
@@ -61,14 +61,14 @@
                     </div>
                     {/volist}
                     {empty name="topics"}
-                    <div class="pc-empty">{:icon('chat')}<p>还没有发过主题</p><a class="btn btn-primary" href="/bbs">去论坛逛逛</a></div>
+                    <div class="pc-empty">{:icon('chat')}<p>还没有发过主题</p><a class="btn btn-primary" href="/d">去论坛逛逛</a></div>
                     {/empty}
                 </div>
 
                 <div class="pc-pane" data-pane="replies" hidden>
                     {volist name="replies" id="r"}
                     <div class="pc-item">
-                        <a class="pc-title" href="/bbs/d/{$r.topic_id}#reply-{$r.id}">{$r.content|excerpt_of=60}</a>
+                        <a class="pc-title" href="/d/{$r.topic_id}#reply-{$r.id}">{$r.content|excerpt_of=60}</a>
                         <div class="pc-item-meta">
                             <span class="pc-quote">《{$r.topic_title|excerpt_of=22}》</span>
                             <span>{:icon('clock')} {$r.created_at|time_ago}</span>

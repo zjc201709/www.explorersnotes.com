@@ -656,7 +656,7 @@ class Admin extends BaseController
             notification_add((int) $topic['user_id'], 0, 'deleted', [
                 'topic_id' => $id,
                 'excerpt'  => '你的主题《' . mb_substr((string) $topic['title'], 0, 40) . '》已被管理员删除',
-                'url'      => '/bbs',
+                'url'      => '/d',
             ]);
         }
 
@@ -713,12 +713,12 @@ class Admin extends BaseController
 
             if ($t === 'topic') {
                 $row['target_title']  = (string) $c['title'];
-                $row['target_url']    = '/bbs/d/' . $c['id'];
+                $row['target_url']    = '/d/' . $c['id'];
                 $row['target_hidden'] = (int) $c['status'] === 0 ? 1 : 0;
             } elseif ($t === 'reply') {
                 $tp = Db::name('topics')->where('id', $c['topic_id'])->find();
                 $row['target_title']  = $tp ? (string) $tp['title'] : '（帖子已删除）';
-                $row['target_url']    = '/bbs/d/' . (int) $c['topic_id'] . '#reply-' . $c['id'];
+                $row['target_url']    = '/d/' . (int) $c['topic_id'] . '#reply-' . $c['id'];
                 $row['target_hidden'] = (int) $c['status'] === 0 ? 1 : 0;
                 $row['topic_id']      = (int) $c['topic_id'];
             } elseif ($t === 'article') {
@@ -780,7 +780,7 @@ class Admin extends BaseController
                 : ($hide ? '已核实并删除 / 隐藏该' . $label : '已核实并处理');
             notification_add((int) $row['reporter_id'], 0, 'report', [
                 'excerpt' => '你举报的' . $label . '：' . $result,
-                'url'     => '/bbs',
+                'url'     => '/d',
             ]);
         }
 
@@ -797,7 +797,7 @@ class Admin extends BaseController
                 notification_add((int) $row['user_id'], 0, 'deleted', [
                     'topic_id' => $id,
                     'excerpt'  => '你的主题《' . mb_substr((string) $row['title'], 0, 40) . '》因违规已被隐藏',
-                    'url'      => '/bbs',
+                    'url'      => '/d',
                 ]);
             }
         } elseif ($type === 'reply') {
@@ -809,7 +809,7 @@ class Admin extends BaseController
                     'topic_id' => (int) $row['topic_id'],
                     'reply_id' => $id,
                     'excerpt'  => '你在主题里的一条回复因违规已被隐藏',
-                    'url'      => '/bbs/d/' . (int) $row['topic_id'],
+                    'url'      => '/d/' . (int) $row['topic_id'],
                 ]);
             }
         } elseif ($type === 'article') {
@@ -1619,7 +1619,7 @@ class Admin extends BaseController
             'reset'    => site_base() . '/reset/' . $demo,
             'activate' => site_base() . '/verify/' . $demo,
             'login'    => site_base() . '/user',
-            default    => site_base() . '/bbs',
+            default    => site_base() . '/d',
         };
         // 「内容推荐」模板：没选内容时自动拿最新一篇文章当样例，保证预览有东西看
         if ($scene === 'recommend' && $rec === null) {
@@ -1699,7 +1699,7 @@ class Admin extends BaseController
                         'cover'      => '',
                         'meta'       => $author . ' · ' . mb_substr((string) $r['created_at'], 0, 10)
                             . ' · ' . (int) $r['views'] . ' 阅读 · ' . (int) $r['replies'] . ' 回复',
-                        'url'        => site_base() . '/bbs/d/' . (int) $r['id'],
+                        'url'        => site_base() . '/d/' . (int) $r['id'],
                     ];
                 }
             } else {
@@ -2775,7 +2775,7 @@ class Admin extends BaseController
             'single-sidebar' => ['name' => '文章页 - 侧栏',  'preview' => '/'],
             'author-sidebar' => ['name' => '作者页 - 侧栏',  'preview' => '/'],
             'search-sidebar' => ['name' => '搜索页 - 侧栏',  'preview' => '/search?q=a'],
-            'forum-sidebar'  => ['name' => '论坛 - 左侧栏',  'preview' => '/bbs'],
+            'forum-sidebar'  => ['name' => '论坛 - 左侧栏',  'preview' => '/d'],
         ];
 
         // 预览地址：用真实页面看效果
@@ -3307,7 +3307,7 @@ class Admin extends BaseController
                         continue;
                     }
                     $seen[$t] = 1;
-                    $out[] = ['title' => '#' . $t, 'sub' => '帖子标签', 'url' => '/bbs/tag/' . rawurlencode($t)];
+                    $out[] = ['title' => '#' . $t, 'sub' => '帖子标签', 'url' => '/d/' . rawurlencode($t)];
                 }
             }
             $out = array_slice($out, 0, 200);
@@ -3317,7 +3317,7 @@ class Admin extends BaseController
                 $q->whereLike('title', '%' . $kw . '%');
             }
             foreach ($q->field('id,title,created_at')->limit(50)->select()->toArray() as $r) {
-                $out[] = ['title' => (string) $r['title'], 'sub' => '帖子 #' . $r['id'] . ' · ' . substr((string) $r['created_at'], 0, 10), 'url' => '/bbs/d/' . $r['id']];
+                $out[] = ['title' => (string) $r['title'], 'sub' => '帖子 #' . $r['id'] . ' · ' . substr((string) $r['created_at'], 0, 10), 'url' => '/d/' . $r['id']];
             }
         } elseif ($type === 'board') {
             $q = Db::name('boards')->order('sort asc,id asc');
@@ -3325,12 +3325,12 @@ class Admin extends BaseController
                 $q->whereLike('name', '%' . $kw . '%');
             }
             foreach ($q->field('id,name,slug')->limit(100)->select()->toArray() as $r) {
-                $out[] = ['title' => (string) $r['name'], 'sub' => '论坛版块', 'url' => '/bbs/t/' . $r['slug']];
+                $out[] = ['title' => (string) $r['name'], 'sub' => '论坛版块', 'url' => '/d/' . $r['slug']];
             }
         } elseif ($type === 'page') {
             $fixed = [
                 ['首页', '/'], ['全部文章', '/archives'], ['关于我们', '/about'],
-                ['探索论坛', '/bbs'], ['论坛标签', '/bbs/tags'], ['我的关注', '/bbs/following'],
+                ['探索论坛', '/d'], ['论坛标签', '/d/tags'], ['我的关注', '/d/following'],
                 ['个人中心', '/user'], ['登录', '/login'], ['注册', '/register'], ['找回密码', '/forgot'],
                 ['网站地图', '/sitemap'],
             ];

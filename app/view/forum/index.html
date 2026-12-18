@@ -21,18 +21,18 @@
 
 <div class="wrap forum-body">
     <aside class="sidebar">
-        <a class="btn-new" href="/bbs/new" data-composer-open>发布主题</a>
+        <a class="btn-new" href="/d/new" data-composer-open>发布主题</a>
 
         <ul class="fnav">
-            <li><a href="/bbs" class="{if !$boardRow && !$following && !$activeTag}is-active{/if}">{:icon('chat')}<span>全部主题</span></a></li>
+            <li><a href="/d" class="{if !$boardRow && !$following && !$activeTag}is-active{/if}">{:icon('chat')}<span>全部主题</span></a></li>
             {if $me}
-            <li><a href="/bbs/following" class="{if $following}is-active{/if}">{:icon('heart')}<span>我的关注</span></a></li>
+            <li><a href="/d/following" class="{if $following}is-active{/if}">{:icon('heart')}<span>我的关注</span></a></li>
             {/if}
-            <li><a href="/bbs/tags">{:icon('grid')}<span>标签</span></a></li>
+            <li><a href="/d/tags">{:icon('grid')}<span>标签</span></a></li>
             <li class="sep"></li>
             {volist name="sideTags" id="b"}
             <li>
-                <a href="/bbs/tag/{$b.slug}" class="{if $activeTag && $activeTag.slug == $b.slug}is-active{/if}">
+                <a href="/d/{$b.slug}" class="{if $activeTag && $activeTag.slug == $b.slug}is-active{/if}">
                     <span style="color:{$b.color};display:flex;">{:tag_icon((string)$b.icon)}</span>
                     <span>{$b.name}</span>
                 </a>
@@ -56,7 +56,7 @@
     <div class="main-col">
         {if $kw}
         <div class="search-tip">
-            搜索「<b>{$kw}</b>」，找到 {$total} 个主题 · <a href="/bbs">清除</a>
+            搜索「<b>{$kw}</b>」，找到 {$total} 个主题 · <a href="/d">清除</a>
         </div>
         {/if}
         <div class="toolbar">
@@ -146,7 +146,7 @@
     var readAll = document.getElementById('tb-readall');
     if (readAll) readAll.addEventListener('click', function () {
         var meta = document.querySelector('meta[name=csrf-token]');
-        fetch('/bbs/read-all', {
+        fetch('/d/read-all', {
             method: 'POST',
             credentials: 'same-origin',
             headers: { 'X-Requested-With': 'XMLHttpRequest', 'X-CSRF-TOKEN': meta ? meta.getAttribute('content') : '' }
