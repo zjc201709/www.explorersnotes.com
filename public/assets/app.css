@@ -5388,3 +5388,12 @@ html[data-theme="dark"] .head-search-inner input { background: #232b33; border-c
   .composer .rte-body { max-height: none; min-height: 150px; }
   .composer.is-full { left: 0; right: 0; top: 0; bottom: 0; border-radius: 0; }
 }
+
+/* ===== 顶栏：昵称在小屏显示为「我」，保证一行放得下 ===== */
+.hu-short { display: none; }
+@media (max-width: 760px) {
+  .header-actions { flex-wrap: nowrap; }
+  .head-user .hu-full { display: none; }
+  .head-user .hu-short { display: inline; }
+  .head-user { padding: 0 10px; min-width: 44px; justify-content: center; }
+}

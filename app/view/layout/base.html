@@ -108,7 +108,7 @@
             <button class="f-theme" id="site-theme" type="button" title="夜间模式" aria-label="切换夜间模式">☾</button>
             <button class="head-search-btn" id="head-search-btn" type="button" aria-label="搜索">{:icon('search')}</button>
             {if $me}
-            <a class="head-user" href="/user">{$me.nickname}</a>
+            <a class="head-user" href="/user"><span class="hu-full">{$me.nickname}</span><span class="hu-short">我</span></a>
             {else /}
             <a class="head-login" href="/login" data-login-open>登录</a>
             {/if}
