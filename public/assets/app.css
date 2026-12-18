@@ -4327,3 +4327,14 @@ html[data-theme="dark"] .r-actions .r-time { color: #78828f; }
   .r-who .r-time { display: inline; margin-left: 6px; font-size: 11.5px; }
 }
 html[data-theme="dark"] .r-who .r-time { color: #78828f; }
+
+/* 移动端：论坛顶栏不再常驻吸顶，跟随页面滚动；改成列表工具栏吸到最顶部 */
+@media (max-width: 760px) {
+  .forum-header {
+    position: static;
+    top: auto;
+  }
+  .toolbar {
+    top: 0;
+  }
+}
