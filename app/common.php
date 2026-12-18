@@ -4015,6 +4015,15 @@ if (!function_exists('nav_top_entry')) {
         } catch (\Throwable $e) {
             $row = null;
         }
+        if ($row) {
+            // 论坛地址已从 /bbs 换成 /d，老数据里的链接自动纠正
+            $u = (string) ($row['url'] ?? '');
+            if ($u === '/bbs' || $u === '/bbs/index') {
+                $row['url'] = '/d';
+            } elseif (strpos($u, '/bbs/') === 0) {
+                $row['url'] = '/d' . substr($u, 4);
+            }
+        }
         return $cache = ($row ?: null);
     }
 }
