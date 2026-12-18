@@ -5121,3 +5121,99 @@ html[data-theme="dark"] .head-search-inner input { background: #232b33; border-c
   color: #a3aebc;
 }
 .sa-since .ico { width: 12px; height: 12px; }
+
+/* ===== 论坛首页列表重做 ===== */
+.topic-list {
+  background: #fff;
+  border: 1px solid #eef1f5;
+  border-radius: 12px;
+  overflow: hidden;
+}
+.topic-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 13px 16px;
+  border-radius: 0;
+  border-bottom: 1px solid #f2f4f8;
+  transition: background .15s;
+}
+.topic-row:last-child { border-bottom: 0; }
+.topic-row:hover { background: #f8fafd; }
+.topic-row .avatar { width: 40px; height: 40px; margin-top: 0; border-radius: 50%; }
+.topic-row > div { flex: 1 1 auto; min-width: 0; }
+.topic-row .title { font-size: 15px; font-weight: 500; line-height: 1.5; color: #1f2b3a; }
+.topic-row .sub { margin-top: 3px; font-size: 12.2px; color: #98a2b3; gap: 6px; }
+.topic-row .sub .ico { width: 12px; height: 12px; color: #b3bcc9; }
+
+/* 行内右侧操作区：横排、贴右、垂直居中 */
+.topic-row .topic-side {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 14px;
+  width: auto;
+  min-width: 0;
+  flex: none;
+  position: static;
+  top: auto;
+  z-index: auto;
+  max-height: none;
+  overflow: visible;
+  padding: 0;
+  margin: 0;
+}
+.topic-row .tag-board {
+  height: 22px;
+  padding: 0 9px;
+  border-radius: 6px;
+  font-size: 11.5px;
+  letter-spacing: .2px;
+  max-width: 110px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.topic-row .reply-count {
+  min-width: 46px;
+  justify-content: flex-end;
+  font-size: 12.5px;
+  color: #98a2b3;
+}
+.topic-row .reply-count .ico { width: 13px; height: 13px; }
+.topic-row .reply-count.is-new { color: #3f6390; }
+.topic-row .topic-more { position: relative; }
+.topic-row .more-btn {
+  width: 28px; height: 28px;
+  border-radius: 8px;
+  color: #b3bcc9;
+  opacity: 0;
+  transition: opacity .15s, background .15s;
+}
+.topic-row:hover .more-btn { opacity: 1; }
+.topic-row .more-btn:hover { background: #eef2f7; color: #5b6472; }
+
+/* 置顶行 */
+.topic-row.is-pinned { background: #f9fbff; }
+.topic-row.is-pinned:hover { background: #f3f7fe; }
+.topic-row .pin {
+  height: 18px;
+  padding: 0 6px;
+  border-radius: 4px;
+  font-size: 11px;
+  font-weight: 500;
+  background: #eef4fd;
+  color: #3f6390;
+  border: 0;
+  margin-right: 6px;
+  vertical-align: 1px;
+}
+
+@media (max-width: 760px) {
+  .topic-row { padding: 12px 12px; gap: 10px; }
+  .topic-row .avatar { width: 36px; height: 36px; }
+  .topic-row .topic-side { gap: 8px; }
+  .topic-row .tag-board { max-width: 78px; font-size: 11px; padding: 0 7px; }
+  .topic-row .more-btn { opacity: 1; }
+}
