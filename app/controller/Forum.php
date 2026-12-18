@@ -394,10 +394,6 @@ class Forum extends BaseController
         // 树状展示时楼层号按拍平后的顺序连续编号
         $floorBase = $allInOne ? 0 : ($page - 1) * $per;
 
-        $related = Db::name('topics')
-            ->where('user_id', $topic['user_id'])->where('id', '<>', $topic['id'])
-            ->where('status', 1)->order('last_reply_at desc')->limit(5)->select()->toArray();
-
         // 右侧栏用：互动数据 + 作者档案
         $me = current_user();
         $react = topic_react_stats((int) $topic['id'], $me ? (int) $me['id'] : 0);
@@ -418,7 +414,6 @@ class Forum extends BaseController
             'quotes'    => $quotes,
             'floorBase' => $floorBase,
             'pager'     => $allInOne ? '' : pager($page, $total, $per, '/d/' . $topic['id']),
-            'related'   => $related,
             'react'     => $react,
             'author'    => $author,
             'sideTopics' => $sideTopics,

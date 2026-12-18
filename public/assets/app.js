@@ -628,3 +628,55 @@ document.addEventListener('DOMContentLoaded', function () {
   });
   document.addEventListener('click', function () { closeAll(null); });
 })();
+
+/* 帖子页时间轴：根据阅读位置滚动进度 */
+(function () {
+  var box = document.getElementById('side-tl');
+  if (!box) return;
+  var fill = box.querySelector('.tl-fill');
+  var numEl = box.querySelector('[data-tl-num]');
+  var dateEl = box.querySelector('[data-tl-date]');
+  var posts = [].concat(
+    [].slice.call(document.querySelectorAll('.topic-content')),
+    [].slice.call(document.querySelectorAll('.reply-list .reply'))
+  ).filter(function (el) { return el && el.getBoundingClientRect().height > 0; });
+  if (!posts.length || !fill) return;
+  var total = Math.max(posts.length, parseInt(box.getAttribute('data-total'), 10) || posts.length);
+  var lastIdx = -1;
+
+  function calib() {
+    posts.forEach(function (el) { el.__top = el.getBoundingClientRect().top + window.pageYOffset; });
+  }
+  function update() {
+    var focus = window.pageYOffset + window.innerHeight * 0.42;
+    var idx = 0;
+    for (var i = 0; i < posts.length; i++) {
+      if (posts[i].__top <= focus) idx = i; else break;
+    }
+    var pct = posts.length > 1 ? (idx / (posts.length - 1)) * 100 : 100;
+    fill.style.height = Math.max(4, pct) + '%';
+    if (idx !== lastIdx) {
+      lastIdx = idx;
+      if (numEl) numEl.textContent = (idx + 1) + ' / ' + total + ' 条';
+      if (dateEl) dateEl.textContent = posts[idx].getAttribute('data-ym') || '';
+    }
+  }
+  calib();
+  update();
+  var timer = null;
+  window.addEventListener('scroll', function () {
+    if (timer) return;
+    timer = setTimeout(function () { timer = null; update(); }, 90);
+  }, { passive: true });
+  window.addEventListener('resize', function () { calib(); update(); });
+  setTimeout(function () { calib(); update(); }, 600);
+
+  box.querySelectorAll('[data-tl-jump]').forEach(function (btn) {
+    btn.addEventListener('click', function () {
+      var toFirst = btn.getAttribute('data-tl-jump') === 'first';
+      var target = toFirst ? posts[0] : document.getElementById('reply-form') || posts[posts.length - 1];
+      if (!target) return;
+      window.scrollTo({ top: target.getBoundingClientRect().top + window.pageYOffset - 80, behavior: 'smooth' });
+    });
+  });
+})();

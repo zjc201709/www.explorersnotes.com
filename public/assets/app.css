@@ -4966,3 +4966,79 @@ html[data-theme="dark"] .head-search-inner input { background: #232b33; border-c
 @media (max-width: 760px) {
   .forum-header-inner { display: none; }
 }
+
+/* ===== 右侧栏 v3：时间轴跟随阅读进度 + 细节优化 ===== */
+.topic-side { gap: 18px; }
+.side-act { gap: 10px; }
+.side-main {
+  height: 44px;
+  background: linear-gradient(180deg, #4d7099, #3f6390);
+  font-size: 14.5px;
+  font-weight: 600;
+  border-radius: 10px 0 0 10px;
+}
+.side-more { background: linear-gradient(180deg, #4d7099, #3f6390); border-left: 1px solid rgba(255,255,255,.25); }
+.side-btn {
+  height: 40px;
+  border-radius: 10px;
+  background: #f3f5f9;
+  color: #5f6a79;
+  font-size: 13.8px;
+}
+.side-btn .ico { width: 16px; height: 16px; }
+.side-btn b { font-weight: 400; font-size: 12.8px; color: #a3aebc; }
+
+.side-tl { padding: 0; }
+.tl-cap {
+  display: flex; align-items: center; gap: 6px;
+  font-size: 12.5px; color: #8a94a6;
+  padding: 2px 0;
+  cursor: pointer;
+  transition: color .15s;
+}
+.tl-cap:hover { color: #3f6390; }
+.tl-cap .ico { width: 13px; height: 13px; stroke-width: 2.1; }
+
+.tl-body {
+  position: relative;
+  min-height: 250px;
+  margin: 10px 0;
+  padding: 0 0 0 34px;
+  display: flex;
+  align-items: center;
+}
+.tl-bar {
+  position: absolute; left: 12px; top: 0; bottom: 0;
+  width: 3px; border-radius: 3px; background: #edf1f7;
+}
+.tl-fill {
+  position: absolute; left: 12px; top: 0;
+  width: 3px; height: 4%; border-radius: 3px;
+  background: #3f6390;
+  transition: height .22s ease;
+}
+.tl-fill::after {
+  content: "";
+  position: absolute; left: 50%; bottom: -4px;
+  width: 9px; height: 9px; margin-left: -4.5px;
+  border-radius: 50%;
+  background: #3f6390;
+  box-shadow: 0 0 0 3px rgba(63,99,144,.14);
+}
+.tl-mid b {
+  display: block;
+  font-size: 15px; font-weight: 600; color: #1f2b3a; letter-spacing: .3px;
+}
+.tl-mid span { display: block; margin-top: 4px; font-size: 12.5px; color: #9aa5b4; }
+
+.side-author .sa-top { gap: 12px; }
+.side-author .avatar { width: 44px; height: 44px; }
+.sa-info a { font-size: 14px; color: #1f2b3a; }
+.sa-bio { font-size: 12.3px; color: #9aa5b4; }
+.sa-stats { gap: 24px; margin-top: 14px; font-size: 12.5px; color: #8a94a6; }
+.sa-stats b { font-size: 15px; font-weight: 600; color: #1f2b3a; }
+.sa-since { margin-top: 10px; font-size: 12px; color: #a9b3c0; }
+
+@media (max-width: 1200px) {
+  .tl-body { min-height: 210px; }
+}

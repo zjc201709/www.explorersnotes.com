@@ -104,7 +104,7 @@
             {/if}
         </div>
     </div>
-        <div class="topic-content">
+        <div class="topic-content" data-ym="{$topic.created_at|substr=0,7}">
             {if $topic.need_login && (!$me || !email_ok($me))}
             <div class="login-gate">
                 <h3>本主题正文仅登录用户可见</h3>
@@ -122,7 +122,7 @@
 
         <div class="reply-list">
             {volist name="replies" id="r" key="k"}
-            <div class="reply{if $r.depth > 0} is-child depth-{$r.depth}{/if}{if $r.is_hidden} is-hidden-reply{/if}" id="reply-{$r.id}"{if $r.depth > 0} style="margin-left:{:intval($r['depth']) * 34}px"{/if}>
+            <div class="reply{if $r.depth > 0} is-child depth-{$r.depth}{/if}{if $r.is_hidden} is-hidden-reply{/if}" id="reply-{$r.id}" data-ym="{$r.created_at|substr=0,7}"{if $r.depth > 0} style="margin-left:{:intval($r['depth']) * 34}px"{/if}>
                 <a href="{:author_url($r.username, $r.user_id)}">
                     {:avatar_html($r['avatar'] ?? '', $r['nickname'] ?? '', $r['username'] ?? '', 'avatar')}
                 </a>
@@ -242,28 +242,15 @@
             <button class="side-btn js-react{if $react.my == 'dislike'} is-on{/if}" type="button" data-react="dislike" data-id="{$topic.id}"><svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10.6 5.1A9 9 0 0 1 12 5c5 0 9 4.5 9 7 0 .9-.6 2.1-1.6 3.3"/><path d="M6.2 6.6C3.9 8.2 3 10.3 3 12c0 2.5 4 7 9 7 1.6 0 3.1-.5 4.4-1.2"/><path d="M9.9 9.9a3 3 0 0 0 4.2 4.2"/><path d="m3 3 18 18"/></svg><span>不喜欢</span><b>{$react.dislike}</b></button>
         </div>
 
-        <div class="side-box side-tl">
-            <div class="tl-cap">{:icon('arrow-up')} 最早内容</div>
+        <div class="side-box side-tl" id="side-tl" data-total="{$topic.replies + 1}">
+            <div class="tl-cap is-top" data-tl-jump="first">{:icon('arrow-up')} 最早内容</div>
             <div class="tl-body">
-                <span class="tl-dot"></span>
                 <span class="tl-bar"></span>
                 <span class="tl-fill"></span>
-                <div class="tl-mid"><b>1 / {$topic.replies + 1} 条</b><span>{$topic.created_at|substr=0,7}</span></div>
+                <div class="tl-mid"><b data-tl-num>1 / {$topic.replies + 1} 条</b><span data-tl-date>{$topic.created_at|substr=0,7}</span></div>
             </div>
-            <div class="tl-cap is-bottom">{:icon('arrow-down')} 最新回复</div>
+            <div class="tl-cap is-bottom" data-tl-jump="last">{:icon('arrow-down')} 最新回复</div>
         </div>
-
-        {notempty name="related"}
-        <div class="side-box side-rel">
-            <div class="side-title">相关主题</div>
-            {volist name="related" id="rt"}
-            <a class="rel-item" href="/d/{$rt.id}">
-                <span class="t">{$rt.title}</span>
-                <span class="m">{$rt.replies} 回复 · {$rt.last_reply_at|time_ago}</span>
-            </a>
-            {/volist}
-        </div>
-        {/notempty}
 
         <div class="side-box side-author">
             <div class="sa-top">
