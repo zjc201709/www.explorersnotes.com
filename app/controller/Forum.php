@@ -395,7 +395,7 @@ class Forum extends BaseController
         $floorBase = $allInOne ? 0 : ($page - 1) * $per;
 
         $related = Db::name('topics')
-            ->where('board_id', $topic['board_id'])->where('id', '<>', $topic['id'])
+            ->where('user_id', $topic['user_id'])->where('id', '<>', $topic['id'])
             ->where('status', 1)->order('last_reply_at desc')->limit(5)->select()->toArray();
 
         // 右侧栏用：互动数据 + 作者档案
