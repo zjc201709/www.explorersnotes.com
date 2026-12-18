@@ -22,9 +22,30 @@
 
 {if $active == 'forum'}
 <header class="forum-header">
+    {php}$__fmb = forum_boards_list(); $__bt = isset($board['name']) && $board['name'] ? $board['name'] : '全部讨论';{/php}
+    <div class="wrap f-mbar">
+        <button class="fm-ico" type="button" id="fm-menu-btn" aria-label="打开菜单">{:icon('list')}</button>
+        <button class="fm-mid" type="button" id="fm-cats-btn" aria-label="选择版块"><span>{$__bt}</span>{:icon('arrow-down')}</button>
+        <a class="fm-ico" href="{if $me}/bbs/new{else /}/login{/if}"{if !$me} data-login-open{/if} aria-label="发布主题">{:icon('edit')}</a>
+    </div>
+    <div class="fm-drop" id="fm-menu" hidden>
+        <a href="/">{:icon('home')} {$site.name}首页</a>
+        <a href="/bbs">{:icon('forum')} 全部讨论</a>
+        {if $me}<a href="/bbs/notify">{:icon('bell')} 消息通知</a>{/if}
+        <a href="{if $me}/user{else /}/login{/if}"{if !$me} data-login-open{/if}>{:icon('user')} 我的主页</a>
+        <a href="{if $me}/bbs/new{else /}/login{/if}"{if !$me} data-login-open{/if}>{:icon('edit')} 发布主题</a>
+        {if $me}<a href="/logout" onclick="event.preventDefault();document.getElementById('fm-logout').submit();">{:icon('logout')} 退出登录</a>{/if}
+    </div>
+    <div class="fm-drop" id="fm-cats" hidden>
+        <a href="/bbs"{if empty($board)} class="is-active"{/if}>全部讨论</a>
+        {foreach $__fmb as $__b}
+        <a href="/bbs/t/{$__b.slug}"{if !empty($board) && $board['slug'] == $__b['slug']} class="is-active"{/if}>{$__b.name}</a>
+        {/foreach}
+    </div>
+    {if $me}<form id="fm-logout" action="/logout" method="post" hidden>{:csrf_field()}</form>{/if}
     <div class="wrap forum-header-inner">
         <a class="f-logo" href="/bbs">{$site.forum}</a>
-        <a class="f-home" href="/" title="返回首页">首页</a>
+        <a class="f-home" href="/" title="返回{$site.name}首页">{$site.name}</a>
         <a class="f-sub" href="/">{$site.name}</a>
 
         <form class="f-search" action="/bbs/search" method="get">
@@ -36,8 +57,8 @@
             <button class="f-theme" id="site-theme" type="button" title="夜间模式" aria-label="切换夜间模式">☾</button>
             {if $me}
             {if !email_ok($me)}<a href="/verify/pending" class="f-verify">邮箱未激活</a>{/if}
-            <a href="/bbs/notify" class="f-bell" title="消息通知">{:icon('bell')} 消息{php}$__unread = unread_notifications((int) $me['id']);{/php}{if $__unread}<span class="dot">{$__unread > 99 ? '99+' : $__unread}</span>{/if}</a>
-            <a href="/user">{$me.nickname}</a>
+            <a href="/bbs/notify" class="f-bell" title="消息通知">{:icon('bell')}<span class="f-bell-t">消息</span>{php}$__unread = unread_notifications((int) $me['id']);{/php}{if $__unread}<span class="dot">{$__unread > 99 ? '99+' : $__unread}</span>{/if}</a>
+            <a href="/user" class="f-me">{$me.nickname}</a>
             <form action="/logout" method="post" class="f-logout" onsubmit="return confirm('确定退出登录吗？')">
                 {:csrf_field()}
                 <button type="submit" title="退出登录">{:icon('login')}</button>
@@ -150,6 +171,32 @@
 {if $active == 'forum'}
 <script src="/assets/composer.js?v={:substr(md5((string) @filemtime(public_path() . 'assets/composer.js')), 0, 8)}"></script>
 {/if}
-{block name="script"}{/block}
-</body>
+{if $active == 'forum'}
+<script>
+(function () {
+  var btns = [['fm-menu-btn','fm-menu'],['fm-cats-btn','fm-cats']];
+  function closeAll(except) {
+    btns.forEach(function (b) {
+      var el = document.getElementById(b[1]);
+      if (el && el !== except) el.hidden = true;
+    });
+  }
+  btns.forEach(function (b) {
+    var btn = document.getElementById(b[0]), panel = document.getElementById(b[1]);
+    if (!btn || !panel) return;
+    btn.addEventListener('click', function (e) {
+      e.stopPropagation();
+      var willOpen = panel.hidden;
+      closeAll();
+      panel.hidden = !willOpen;
+    });
+  });
+  document.addEventListener('click', function (e) {
+    if (e.target.closest('.fm-drop') || e.target.closest('.f-mbar')) return;
+    closeAll();
+  });
+})();
+</script>
+{/if}
+{block name="script"}{/block}</body>
 </html>

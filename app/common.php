@@ -3868,3 +3868,25 @@ if (!function_exists('cat_chip_style')) {
         return 'background:' . cat_color($slug, $color) . ';color:#fff;';
     }
 }
+if (!function_exists('forum_boards_list')) {
+    /**
+     * 论坛可见版块（供全局模板渲染手机端版块选择用，进程内缓存）
+     */
+    function forum_boards_list(): array
+    {
+        static $cache = null;
+        if (is_array($cache)) {
+            return $cache;
+        }
+        try {
+            $cache = \think\facade\Db::name('boards')
+                ->where('hide_home', 0)
+                ->order('sort asc,id asc')
+                ->field('id,name,slug')
+                ->select()->toArray();
+        } catch (\Throwable $e) {
+            $cache = [];
+        }
+        return $cache;
+    }
+}
