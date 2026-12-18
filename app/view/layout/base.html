@@ -31,7 +31,15 @@
         </button>
         {/if}
         <button class="fm-mid" type="button" id="fm-cats-btn" aria-label="选择版块"><span>{$__bt}</span>{:icon('arrow-down')}</button>
+        <button class="fm-ico" type="button" id="fm-search-btn" aria-label="搜索主题">{:icon('search')}</button>
         <a class="fm-ico" href="{if $me}/bbs/new{else /}/login{/if}"{if !$me} data-login-open{/if} aria-label="发布主题">{:icon('edit')}</a>
+    </div>
+    <div class="fm-search" id="fm-search" hidden>
+        <form action="/bbs/search" method="get" role="search">
+            {:icon('search')}
+            <input type="search" name="kw" id="fm-search-input" placeholder="搜索主题、作者、内容" value="{$kw|default=''}" autocomplete="off">
+            <button type="submit">搜索</button>
+        </form>
     </div>
     <div class="fm-drop" id="fm-menu" hidden>
         <a href="/">{:icon('home')} {$site.name}首页</a>
@@ -183,7 +191,7 @@
 {if $active == 'forum'}
 <script>
 (function () {
-  var btns = [['fm-menu-btn','fm-menu'],['fm-cats-btn','fm-cats']];
+  var btns = [['fm-menu-btn','fm-menu'],['fm-cats-btn','fm-cats'],['fm-search-btn','fm-search']];
   function closeAll(except) {
     btns.forEach(function (b) {
       var el = document.getElementById(b[1]);
@@ -198,10 +206,14 @@
       var willOpen = panel.hidden;
       closeAll();
       panel.hidden = !willOpen;
+      if (willOpen && b[1] === 'fm-search') {
+        var si = document.getElementById('fm-search-input');
+        if (si) setTimeout(function () { si.focus(); }, 60);
+      }
     });
   });
   document.addEventListener('click', function (e) {
-    if (e.target.closest('.fm-drop') || e.target.closest('.f-mbar')) return;
+    if (e.target.closest('.fm-drop') || e.target.closest('.fm-search') || e.target.closest('.f-mbar')) return;
     closeAll();
   });
 

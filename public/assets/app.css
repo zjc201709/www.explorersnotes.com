@@ -4424,3 +4424,52 @@ html[data-theme="dark"] .page-admin .table tr.is-hidden-row td { background: #2a
 @media (prefers-color-scheme: dark) {
   .to-top { background: #1f2430; color: #e6eaf2; border-color: rgba(255, 255, 255, .08); }
 }
+
+/* 移动端顶栏搜索面板（点放大镜展开，不占常驻空间） */
+.fm-search { display: none; }
+@media (max-width: 760px) {
+  .fm-search {
+    display: block;
+    position: absolute;
+    left: 0;
+    right: 0;
+    top: 100%;
+    padding: 10px 14px 12px;
+    background: #42679a;
+    box-shadow: 0 8px 18px rgba(15, 23, 42, .16);
+  }
+  .fm-search[hidden] { display: none; }
+  .fm-search form {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    height: 38px;
+    padding: 0 6px 0 12px;
+    background: rgba(255, 255, 255, .16);
+    border-radius: 10px;
+  }
+  .fm-search form .ico { width: 17px; height: 17px; color: rgba(255, 255, 255, .72); flex: none; }
+  .fm-search input[type="search"] {
+    flex: 1;
+    min-width: 0;
+    height: 36px;
+    border: 0;
+    background: transparent;
+    color: #fff;
+    font-size: 15px !important;
+    outline: none;
+    padding: 0;
+  }
+  .fm-search input::placeholder { color: rgba(255, 255, 255, .66); }
+  .fm-search button {
+    flex: none;
+    height: 30px;
+    padding: 0 14px;
+    border: 0;
+    border-radius: 8px;
+    background: #fff;
+    color: #42679a;
+    font-size: 13px;
+    font-weight: 600;
+  }
+}
