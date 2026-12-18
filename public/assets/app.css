@@ -1270,7 +1270,10 @@ body.page-forum .card-title { color: var(--f-text); }
   }
   .reply-sheet-mask[hidden] { display: none; }
   body.sheet-open { overflow: hidden; }
+  /* 移动端不在页面底部展示编辑框，只在底部弹层里出现 */
+  .reply-editor { display: none; }
   .reply-editor.is-sheet {
+    display: block;
     position: fixed;
     left: 0;
     right: 0;
