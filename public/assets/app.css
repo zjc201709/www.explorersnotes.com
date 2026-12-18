@@ -3570,11 +3570,11 @@ html[data-theme="dark"] .rte-mention-item.is-active { background: #22303c; color
 .c-err[hidden] { display: none; }
 body.composer-open { padding-bottom: 0; }
 
-/* 发帖浮层里工具栏放到底部（Flarum 观感） */
+/* 发帖浮层里工具栏放在标题下方、正文上方 */
 .composer .rte { display: flex; flex-direction: column; }
-.composer .rte-body { order: 1; }
-.composer .rte-code { order: 2; }
-.composer .rte-toolbar { order: 3; padding: 8px 0 10px; border-top: 1px solid #f0f3f7; }
+.composer .rte-body { order: 2; }
+.composer .rte-code { order: 3; }
+.composer .rte-toolbar { order: 1; padding: 2px 0 8px; border-top: 0; border-bottom: 1px solid #f0f3f7; margin-bottom: 2px; }
 .composer .rte-mentions { z-index: 50; }
 
 /* 发帖浮层居中，不要贴在右边 */
