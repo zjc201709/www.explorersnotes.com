@@ -4574,3 +4574,13 @@ html[data-theme="dark"] .remember-row { color: #9aa5b5; }
 html[data-theme="dark"] .head-search { background: #1b2027; border-top-color: #262d36; }
 html[data-theme="dark"] .head-search-btn { background: #232b33; border-color: #2b343d; color: #c3ccd6; }
 html[data-theme="dark"] .head-search-inner input { background: #232b33; border-color: #2b343d; color: #e6edf3; }
+
+/* ===== 文章详情：分类挪到作者后面；窄屏顶部入口排在 logo 后面 ===== */
+.article-meta .m-cat { gap: 0; }
+.article-meta .m-cat .cat-link { margin-right: 0; height: 19px; padding: 0 8px; border-radius: 3px; font-size: 12px; }
+@media (max-width: 760px) {
+  .logo { order: 1; }
+  .head-forum { order: 2; margin-left: 2px; }
+  .header-actions { order: 3; }
+  .nav { order: 4; }
+}

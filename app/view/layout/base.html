@@ -95,8 +95,9 @@
         {/if}
 
         <nav class="nav">
+            {php}$__curCat = (string) (($article['category_slug'] ?? ''));{/php}
             {foreach $navs as $n}
-            <a href="{$n.url}"{if $n.target == '_blank'} target="_blank" rel="noopener"{/if}{if $n.url == '/login'} data-login-open{/if} class="{if nav_active($n.url)}is-active{/if}">
+            <a href="{$n.url}"{if $n.target == '_blank'} target="_blank" rel="noopener"{/if}{if $n.url == '/login'} data-login-open{/if} class="{if $__curCat && $n.url == '/'}{elseif nav_active($n.url) || ($__curCat && $n.url == '/archives/category/' . $__curCat)}is-active{/if}">
                 {if $n.icon}{:icon($n.icon)}{/if}<span>{if $n.url == '/user' && !empty($me)}{$me.nickname}{else /}{$n.name}{/if}</span>
             </a>
             {/foreach}

@@ -33,10 +33,10 @@
         </div>
         {/if}
         <div class="article-head">
-            <a class="cat-link" data-slug="{$article.category_slug}" style="{:cat_chip_style($article.category_slug)}" href="/archives/category/{$article.category_slug}">{$article.category_name}</a>
             <h1>{$article.title}</h1>
             <div class="article-meta">
                 <span class="m-item">{:icon('user')} 作者：{$article.author_name}</span>
+                <span class="m-item m-cat"><a class="cat-link" data-slug="{$article.category_slug}" style="{:cat_chip_style($article.category_slug)}" href="/archives/category/{$article.category_slug}">{$article.category_name}</a></span>
                 <span class="m-item">{:icon('calendar')} 发布：{$article.created_at}</span>
                 <span class="m-item">{:icon('eye')} 阅读：{$article.views|fmt_num}次</span>
                 <span class="m-item">{:icon('file')} 共计 {$article.chars} 个字符，阅读完成需要 {$article.read_min} 分钟。</span>
