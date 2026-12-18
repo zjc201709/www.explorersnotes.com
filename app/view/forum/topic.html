@@ -12,6 +12,14 @@
 {/block}
 
 {block name="content"}
+<div class="topic-hero" style="background:{$topic.board_color|default='#d9535f'};">
+    <div class="hero-flags">
+        <span class="hero-tag">{$topic.board_name}</span>
+        {if $topic.is_top}<span class="hero-flag">{if $topic.pin_scope == 2}置顶{else}版块置顶{/if}</span>{/if}
+        {if $topic.is_closed}<span class="hero-flag">已关闭</span>{/if}
+    </div>
+    <h1>{$topic.title}</h1>
+</div>
 <div class="wrap topic-wrap">
 
     <!-- 左侧返回按钮：悬停展开全部帖子 -->
@@ -40,15 +48,6 @@
         <span>这条主题已被举报并处理。如需恢复，请到后台举报处理或主题管理里操作。</span>
     </div>
     {/if}
-
-    <div class="topic-hero" style="background:{$topic.board_color|default='#d9535f'};">
-        <div class="hero-flags">
-            <span class="hero-tag">{$topic.board_name}</span>
-            {if $topic.is_top}<span class="hero-flag">{if $topic.pin_scope == 2}置顶{else}版块置顶{/if}</span>{/if}
-            {if $topic.is_closed}<span class="hero-flag">已关闭</span>{/if}
-        </div>
-        <h1>{$topic.title}</h1>
-    </div>
 
     <div class="topic-layout">
     <div class="topic-main">

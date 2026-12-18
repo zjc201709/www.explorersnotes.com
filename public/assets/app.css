@@ -4866,3 +4866,74 @@ html[data-theme="dark"] .head-search-inner input { background: #232b33; border-c
 @media (max-width: 900px) {
   .topic-side { top: auto; z-index: auto; }
 }
+
+/* ===== 帖子页对齐参考样式：通栏横幅 / 去卡片 / 左侧方块返回 ===== */
+.topic-hero {
+  border-radius: 0;
+  margin-left: calc(50% - 50vw);
+  margin-right: calc(50% - 50vw);
+  width: auto;
+  padding: 26px 24px 30px;
+  box-shadow: none;
+  margin-bottom: 22px;
+}
+.topic-wrap { padding-top: 0; }
+.topic-hero .hero-flags { gap: 10px; }
+.topic-hero .hero-tag {
+  background: rgba(0,0,0,.62);
+  border-radius: 6px;
+  padding: 3px 12px;
+  font-size: 12.5px;
+  color: #fff;
+}
+.topic-hero .hero-flag {
+  background: transparent;
+  border: 1px solid rgba(255,255,255,.55);
+  border-radius: 6px;
+  padding: 2px 11px;
+  font-size: 12.5px;
+}
+.topic-hero h1 { margin: 12px 0 0; font-size: 26px; font-weight: 500; letter-spacing: .5px; }
+
+/* 主内容区：去掉卡片感，行间用细线分隔 */
+.topic-layout .topic-head { border-bottom: 0; padding-bottom: 4px; }
+.topic-layout .topic-head .meta { gap: 16px; color: #98a2b3; }
+.topic-layout .topic-content { padding-top: 18px; padding-bottom: 6px; }
+.topic-layout .reply-list { border-top: 1px solid #eef1f5; }
+
+/* 右侧栏：无边框、透明底 */
+.topic-side .side-box {
+  background: transparent;
+  border: 0;
+  border-radius: 0;
+  padding: 0;
+  box-shadow: none;
+}
+.topic-side .side-act { padding: 0; }
+.topic-side .side-tl { padding: 4px 0 0; }
+.topic-side .side-rel { padding: 0; }
+.topic-side .side-author { padding: 0; }
+.topic-side .side-title { padding-top: 2px; }
+.topic-side .side-rel .rel-item { border-top-color: #eef1f5; }
+
+/* 左侧返回：贴近页面左边缘的浅灰方块 */
+.topic-back { left: 10px; top: 78px; }
+.topic-back .tb-btn {
+  width: 40px; height: 40px;
+  border-radius: 6px;
+  background: #eef1f5;
+  border: 0;
+  box-shadow: none;
+  color: #5b6472;
+}
+.topic-back .tb-btn:hover { background: #e4e9f0; color: #3f6390; }
+
+@media (max-width: 900px) {
+  .topic-hero { padding: 20px 16px 24px; margin-left: calc(50% - 50vw); margin-right: calc(50% - 50vw); }
+  .topic-hero h1 { font-size: 20px; }
+}
+
+/* 横幅改为页面通栏（已在 .wrap 之外） */
+.topic-hero { margin: 0; width: 100%; border-radius: 0; padding: 26px 24px 30px; }
+.topic-wrap { padding-top: 20px; }
+@media (max-width: 900px) { .topic-hero { margin: 0; padding: 20px 16px 24px; } }
