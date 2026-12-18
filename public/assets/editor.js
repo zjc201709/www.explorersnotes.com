@@ -646,6 +646,8 @@
       fmt.appendChild(op);
     });
     fmt.addEventListener('change', function () { run('formatBlock', fmt.value); });
+    // 内联样式兜底：任何主题/表单样式都别把这个下拉撑满一行，固定宽度紧跟“B”左边
+    fmt.style.cssText = 'flex:0 0 auto;width:92px;min-width:92px;max-width:92px;';
     bar.appendChild(fmt);
     sep();
 
