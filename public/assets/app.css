@@ -240,6 +240,7 @@ body.page-forum .wrap { max-width: 1180px; }
 /* ---------- 论坛头部 ---------- */
 .forum-header {
     background: var(--f-primary);
+    position: -webkit-sticky;
     position: sticky;
     top: 0;
     z-index: 95;
@@ -4212,7 +4213,8 @@ html[data-theme="dark"] .r-actions .r-time { color: #78828f; }
 
 /* 移动端：彻底禁止横向滚动 + 论坛顶栏收紧，避免 logo 被挤出屏幕 */
 @media (max-width: 900px) {
-  html { overflow-x: hidden; }
+  /* 用 clip 而不是 hidden：hidden 会让 position:sticky 顶栏失效 */
+  html { overflow-x: clip; }
   html, body { width: 100%; max-width: 100%; }
   .wrap { max-width: 100%; }
   pre, code, .r-body, .prose, .topic-content { overflow-wrap: anywhere; word-break: break-word; }
