@@ -34,12 +34,16 @@
     document.body.classList.remove('composer-open');
   }
 
-  document.querySelectorAll('[data-composer-open]').forEach(function (a) {
-    a.addEventListener('click', function (e) {
-      e.preventDefault();
-      open();
-    });
-  });
+  // 所有「发帖」入口（顶部铅笔、菜单、我的主题页等）统一走浮层，不跳页面
+  document.addEventListener('click', function (e) {
+    var t = e.target;
+    if (!t || !t.closest) return;
+    var trigger = t.closest('[data-composer-open]') || t.closest('a[href="/d/new"]');
+    if (!trigger) return;
+    if (trigger.hasAttribute('data-login-open')) return;
+    e.preventDefault();
+    open();
+  }, true);
 
   document.getElementById('c-close').addEventListener('click', close);
   document.getElementById('c-min').addEventListener('click', function () {

@@ -206,7 +206,7 @@
 <script src="/assets/load-more.js?v={:substr(md5((string) @filemtime(public_path() . 'assets/load-more.js')), 0, 8)}" defer></script>
 <script src="/assets/stat.js?v={:substr(md5((string) @filemtime(public_path() . 'assets/stat.js')), 0, 8)}" defer></script>
 {if $active == 'forum'}
-<script src="/assets/composer.js?v={:substr(md5((string) @filemtime(public_path() . 'assets/composer.js')), 0, 8)}"></script>
+<script src="/assets/composer.js?v={:substr(md5((string) @filemtime(public_path() . 'assets/composer.js')), 0, 8)}" defer></script>
 {/if}
 {if $active == 'forum'}
 <script>
