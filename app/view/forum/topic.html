@@ -279,6 +279,29 @@
         name.textContent = sel.value === '0' ? (sel.getAttribute('data-self') || '') : (o.getAttribute('data-name') || o.textContent.split(' · ')[0]);
     });
 })();
+
+// 移动端：把「回复 / 点赞 / 收藏 / 不喜欢」整排移到帖子正文下方，横向显示
+(function () {
+    var act = document.querySelector('.topic-side .side-act');
+    var content = document.querySelector('.topic-content');
+    if (!act || !content) { return; }
+    var side = act.parentNode;
+    var mq = window.matchMedia('(max-width: 760px)');
+    function apply() {
+        if (mq.matches) {
+            if (!act.classList.contains('side-act-inline')) {
+                act.classList.add('side-act-inline');
+                content.parentNode.insertBefore(act, content.nextSibling);
+            }
+        } else if (act.classList.contains('side-act-inline')) {
+            act.classList.remove('side-act-inline');
+            side.insertBefore(act, side.firstChild);
+        }
+    }
+    apply();
+    if (mq.addEventListener) { mq.addEventListener('change', apply); }
+    else if (mq.addListener) { mq.addListener(apply); }
+})();
 </script>
 {/block}
 
