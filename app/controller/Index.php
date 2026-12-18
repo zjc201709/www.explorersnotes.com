@@ -285,7 +285,7 @@ class Index extends BaseController
             'author' => $user,
             'list'   => $list,
             'total'  => $total,
-            'pager'    => pager($page, $total, $per, '/archives/author/' . $user['username']),
+            'pager'    => pager($page, $total, $per, '/archives/author/' . $user['id']),
             'hot'      => $hot,
             'category' => null,
             'archivesHead'   => false,

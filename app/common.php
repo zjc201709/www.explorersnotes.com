@@ -3199,8 +3199,8 @@ if (!function_exists('pager')) {
 
 if (!function_exists('author_url')) {
     /**
-     * 用户公开主页地址：统一走博客侧的 /archives/author/:username
-     * 传 array（含 username 或 user_id）或传 (username, id)
+     * 用户公开主页地址：统一走 /archives/author/:id（用 ID，不暴露账号）
+     * 传 array（含 id / user_id / username）或传 (username, id)；只有拿不到 ID 时才退回 /d/u/:id 或账号
      */
     function author_url($user = [], int $id = 0, string $tab = ''): string
     {
@@ -3211,7 +3211,11 @@ if (!function_exists('author_url')) {
         } else {
             $name = trim((string) $user);
         }
-        $url = $name !== '' ? '/archives/author/' . rawurlencode($name) : ($id > 0 ? '/d/u/' . $id : '/d');
+        if ($id > 0) {
+            $url = '/archives/author/' . $id;
+        } else {
+            $url = $name !== '' ? '/archives/author/' . rawurlencode($name) : '/d';
+        }
         if ($tab !== '') {
             $url .= '?tab=' . $tab;
         }

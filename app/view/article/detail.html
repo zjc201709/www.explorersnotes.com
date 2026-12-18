@@ -89,7 +89,7 @@
                 {volist name="articleTags" id="tg"}
                 <span class="chip">#{$tg}</span>
                 {/volist}
-                <a class="chip" href="/archives/author/{$article.author_username}">更多作者文章</a>
+                <a class="chip" href="/archives/author/{$article.user_id}">更多作者文章</a>
                 <a class="chip" style="{:cat_chip_style($article.category_slug)}" href="/archives/category/{$article.category_slug}">{$article.category_name}</a>
             </div>
         </div>
@@ -204,7 +204,7 @@
                 <div><b>{$authorStats.views|fmt_num}</b><span>阅读量</span></div>
                 <div><b>{$authorStats.comments}</b><span>收到评论</span></div>
             </div>
-            <a class="author-more" href="/archives/author/{$article.author_username}">查看 TA 的全部文章</a>
+            <a class="author-more" href="/archives/author/{$article.user_id}">查看 TA 的全部文章</a>
         </div>
 
         {if $site.notice}

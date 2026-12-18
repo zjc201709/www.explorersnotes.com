@@ -28,10 +28,19 @@ class Profile extends BaseController
     public function byName(string $username = '')
     {
         $username = trim($username);
-        $user = $username === '' ? null
-            : Db::name('users')->where('username', $username)->find();
-        if (!$user) {
-            $user = Db::name('users')->where('nickname', $username)->find();
+        // 地址里用用户 ID（/archives/author/30），不对外暴露账号（username）
+        if ($username !== '' && ctype_digit($username)) {
+            $user = Db::name('users')->where('id', (int) $username)->find();
+        } else {
+            $user = $username === '' ? null
+                : Db::name('users')->where('username', $username)->find();
+            if (!$user) {
+                $user = Db::name('users')->where('nickname', $username)->find();
+            }
+            if ($user) {
+                // 老地址（带账号/昵称）一律 301 到 ID 地址
+                return redirect(author_url(['id' => $user['id']], 0, (string) $this->request->param('tab', '')), 301);
+            }
         }
         if (!$user || !(int) $user['status']) {
             abort(404, '用户不存在或已停用');

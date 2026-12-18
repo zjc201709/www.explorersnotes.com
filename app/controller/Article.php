@@ -193,7 +193,7 @@ class Article extends BaseController
             'catDist'     => $catDist,
             'hotArticles' => $hotArticles,
             'topics'      => $topics,
-            'pager'       => pager($page, $total, $per, '/archives/author/' . $user['username']),
+            'pager'       => pager($page, $total, $per, '/archives/author/' . $user['id']),
             'active'      => 'blog',
             'pageTitle'   => ($user['nickname'] ?: $user['username']) . ' 的主页',
         ]);
