@@ -4011,6 +4011,29 @@ if (!function_exists('forum_boards_list')) {
     }
 }
 
+if (!function_exists('forum_tags_list')) {
+    /**
+     * 论坛主标签列表（供全局发帖浮层使用，进程内缓存）
+     */
+    function forum_tags_list(): array
+    {
+        static $cache = null;
+        if (is_array($cache)) {
+            return $cache;
+        }
+        try {
+            $cache = \think\facade\Db::name('tags')
+                ->where('parent_id', 0)
+                ->order('sort asc,id asc')
+                ->field('id,name,slug')
+                ->select()->toArray();
+        } catch (\Throwable $e) {
+            $cache = [];
+        }
+        return $cache;
+    }
+}
+
 if (!function_exists('nav_top_entry')) {
     /**
      * 站点顶部 logo 后面要显示的那个入口（后台导航里勾了「顶部显示」的，只有一个）

@@ -5370,3 +5370,21 @@ html[data-theme="dark"] .head-search-inner input { background: #232b33; border-c
   }
   .reply-editor.is-sheet .rte-toolbar .rte-btn { min-width: 32px; }
 }
+
+/* ===== 移动端发帖浮层：贴底全宽 ===== */
+@media (max-width: 760px) {
+  .composer {
+    left: 0; right: 0; bottom: 0;
+    transform: none;
+    width: auto; max-width: none;
+    border-radius: 16px 16px 0 0;
+    border-left: 0; border-right: 0;
+    padding-bottom: env(safe-area-inset-bottom);
+    max-height: 92vh; max-height: 92dvh;
+    display: flex; flex-direction: column;
+    animation: replySheetUp .24s ease-out;
+  }
+  .composer .composer-inner { overflow-y: auto; -webkit-overflow-scrolling: touch; }
+  .composer .rte-body { max-height: none; min-height: 150px; }
+  .composer.is-full { left: 0; right: 0; top: 0; bottom: 0; border-radius: 0; }
+}

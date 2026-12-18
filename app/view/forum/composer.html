@@ -1,4 +1,8 @@
 {if $me}
+{php}
+$__cTags = isset($sideTags) && is_array($sideTags) && $sideTags ? $sideTags : forum_tags_list();
+$__cIds  = isset($identities) ? $identities : identity_options();
+{/php}
 <div class="composer" id="composer" hidden>
     <div class="composer-inner">
         <div class="composer-head">
@@ -14,7 +18,7 @@
         <div class="c-tag-pop" id="c-tag-pop" hidden>
             <div class="c-pop-title">标签（必选一个主标签）</div>
             <div class="c-boards">
-                {volist name="sideTags" id="b"}
+                {volist name="__cTags" id="b"}
                 <label class="c-board">
                     <input type="radio" name="composer_board" value="{$b.id}" data-name="{$b.name}">
                     <span>{$b.name}</span>
@@ -25,11 +29,11 @@
             <div class="c-pop-title">附加标签（用逗号分隔，最多 5 个）</div>
             <input type="text" id="c-tags" class="c-input" placeholder="例如：经验, 新手">
             {/if}
-            {if !empty($identities)}
+            {if !empty($__cIds)}
             <div class="c-pop-title">发布身份</div>
             <select id="c-identity" class="c-input">
                 <option value="0">本人 · {$me.nickname|default=''}</option>
-                {volist name="identities" id="it"}
+                {volist name="__cIds" id="it"}
                 <option value="{$it.id}">{$it.nickname}</option>
                 {/volist}
             </select>

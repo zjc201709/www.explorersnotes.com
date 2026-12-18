@@ -32,7 +32,7 @@
         {/if}
         <button class="fm-mid" type="button" id="fm-cats-btn" aria-label="选择版块"><span>{$__bt}</span>{:icon('arrow-down')}</button>
         <button class="fm-ico" type="button" id="fm-search-btn" aria-label="搜索主题">{:icon('search')}</button>
-        <a class="fm-ico" href="{if $me}/d/new{else /}/login{/if}"{if !$me} data-login-open{/if} aria-label="发布主题">{:icon('edit')}</a>
+        <a class="fm-ico" href="{if $me}/d/new{else /}/login{/if}"{if $me} data-composer-open{else /} data-login-open{/if} aria-label="发布主题">{:icon('edit')}</a>
     </div>
     <div class="fm-search" id="fm-search" hidden>
         <form action="/d/search" method="get" role="search">
@@ -46,7 +46,7 @@
         <a href="/d">{:icon('forum')} 全部讨论</a>
         {if $me}<a href="/d/notify">{:icon('bell')} 消息通知</a>{/if}
         <a href="{if $me}/user{else /}/login{/if}"{if !$me} data-login-open{/if}>{:icon('user')} 我的主页</a>
-        <a href="{if $me}/d/new{else /}/login{/if}"{if !$me} data-login-open{/if}>{:icon('edit')} 发布主题</a>
+        <a href="{if $me}/d/new{else /}/login{/if}"{if $me} data-composer-open{else /} data-login-open{/if}>{:icon('edit')} 发布主题</a>
         {if $me}<a href="/logout" onclick="event.preventDefault();document.getElementById('fm-logout').submit();">{:icon('logout')} 退出登录</a>{/if}
     </div>
     <div class="fm-drop" id="fm-cats" hidden>
@@ -272,5 +272,8 @@
   });
 })();
 </script>
+{if $active == 'forum'}
+{include file="forum/composer" /}
+{/if}
 {block name="script"}{/block}</body>
 </html>
