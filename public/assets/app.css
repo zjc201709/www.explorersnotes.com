@@ -5358,3 +5358,15 @@ html[data-theme="dark"] .head-search-inner input { background: #232b33; border-c
   .topic-main .side-act.side-act-inline .side-btn { padding: 0 6px; font-size: 12px; gap: 3px; }
   .topic-main .side-act.side-act-inline .side-btn b { font-size: 11.5px; }
 }
+
+/* ===== 移动端底部回复面板：工具栏换行，避免右侧按钮被裁掉 ===== */
+@media (max-width: 760px) {
+  .reply-editor.is-sheet .rte-toolbar {
+    flex-wrap: wrap !important;
+    overflow-x: visible !important;
+    overflow-y: visible !important;
+    row-gap: 4px;
+    padding: 6px 8px;
+  }
+  .reply-editor.is-sheet .rte-toolbar .rte-btn { min-width: 32px; }
+}
