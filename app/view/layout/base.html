@@ -57,6 +57,7 @@
     </div>
     {if $me}<form id="fm-logout" action="/logout" method="post" hidden>{:csrf_field()}</form>{/if}
     <div class="wrap forum-header-inner">
+        {block name="header_back"}{/block}
         <a class="f-logo" href="/d">{$site.forum}</a>
         <a class="f-home" href="/" title="返回{$site.name}首页">{$site.name}</a>
         <a class="f-sub" href="/">{$site.name}</a>

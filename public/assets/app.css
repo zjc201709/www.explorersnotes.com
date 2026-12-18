@@ -4937,3 +4937,32 @@ html[data-theme="dark"] .head-search-inner input { background: #232b33; border-c
 .topic-hero { margin: 0; width: 100%; border-radius: 0; padding: 26px 24px 30px; }
 .topic-wrap { padding-top: 20px; }
 @media (max-width: 900px) { .topic-hero { margin: 0; padding: 20px 16px 24px; } }
+
+/* ===== 帖子页返回按钮：移入顶部导航条左侧 ===== */
+.forum-header-inner .topic-back {
+  position: relative;
+  left: auto; top: auto;
+  flex: none;
+  display: flex;
+  align-items: center;
+  padding: 0;
+  margin-right: -4px;
+}
+.forum-header-inner .topic-back .tb-btn {
+  width: 34px; height: 34px;
+  border-radius: 6px;
+  background: rgba(255,255,255,.18);
+  border: 0;
+  box-shadow: none;
+  color: #fff;
+}
+.forum-header-inner .topic-back .tb-btn:hover,
+.forum-header-inner .topic-back:hover .tb-btn { background: rgba(255,255,255,.32); color: #fff; }
+.forum-header-inner .topic-back .tb-panel {
+  left: 0;
+  top: calc(100% + 10px);
+}
+
+@media (max-width: 760px) {
+  .forum-header-inner { display: none; }
+}
