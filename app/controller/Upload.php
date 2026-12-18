@@ -60,7 +60,12 @@ class Upload extends BaseController
         }
 
         // 按后台配置给图片加水印（失败不影响上传）
-        image_watermark($save . DIRECTORY_SEPARATOR . $name, $ext);
+        // 头像等「私人内容」不加：前端带 scene=avatar 或 no_watermark=1
+        $scene = (string) $this->request->param('scene', '');
+        $noWm  = $scene === 'avatar' || (int) $this->request->param('no_watermark', 0) === 1;
+        if (!$noWm) {
+            image_watermark($save . DIRECTORY_SEPARATOR . $name, $ext);
+        }
 
         $url = '/' . $dir . '/' . $name;
 

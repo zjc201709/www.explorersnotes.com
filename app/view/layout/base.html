@@ -87,6 +87,12 @@
 <header class="site-header">
     <div class="wrap header-inner">
         <a class="logo" href="/">{$site.name}</a>
+        {php}$__topEntry = nav_top_entry();{/php}
+        {if $__topEntry}
+        <a class="head-forum{if nav_active($__topEntry['url'])} is-active{/if}" href="{$__topEntry.url}"{if $__topEntry.target == '_blank'} target="_blank" rel="noopener"{/if}>
+            {if $__topEntry.icon}{:icon($__topEntry.icon)}{/if}<span>{$__topEntry.name}</span>
+        </a>
+        {/if}
 
         <nav class="nav">
             {foreach $navs as $n}
@@ -98,6 +104,7 @@
 
         <div class="header-actions">
             <button class="f-theme" id="site-theme" type="button" title="夜间模式" aria-label="切换夜间模式">☾</button>
+            <button class="head-search-btn" id="head-search-btn" type="button" aria-label="搜索">{:icon('search')}</button>
             {if $me}
             <a class="head-user" href="/user">{$me.nickname}</a>
             {else /}
@@ -114,6 +121,13 @@
             </form>
             {/if}
         </div>
+    </div>
+    <div class="head-search" id="head-search" hidden>
+        <form class="wrap head-search-inner" action="/search" method="get" role="search">
+            {:icon('search')}
+            <input type="search" name="q" id="head-search-input" placeholder="搜索文章、帖子内容" value="{$kw|default=''}" autocomplete="off">
+            <button type="submit">搜索</button>
+        </form>
     </div>
 </header>
 {/if}
@@ -236,5 +250,25 @@
 })();
 </script>
 {/if}
+<script>
+(function () {
+  var btn = document.getElementById('head-search-btn');
+  var panel = document.getElementById('head-search');
+  if (!btn || !panel) return;
+  btn.addEventListener('click', function (e) {
+    e.stopPropagation();
+    panel.hidden = !panel.hidden;
+    if (!panel.hidden) {
+      var i = document.getElementById('head-search-input');
+      if (i) setTimeout(function () { i.focus(); }, 50);
+    }
+  });
+  document.addEventListener('click', function (e) {
+    if (panel.hidden) return;
+    if (e.target.closest('#head-search') || e.target.closest('#head-search-btn')) return;
+    panel.hidden = true;
+  });
+})();
+</script>
 {block name="script"}{/block}</body>
 </html>

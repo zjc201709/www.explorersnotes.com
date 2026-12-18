@@ -639,7 +639,9 @@ if (!function_exists('image_watermark')) {
             $text = (string) $cfg['text'];
             $font = watermark_font_file();
             if ($text !== '' && $font !== '') {
-                $size = $cfg['size'];
+                // 字号随图片大小自适应，避免大图字太小、小图糊成一片
+                $scale = max($w, $h) / 900;
+                $size  = (int) max(13, min(120, round($cfg['size'] * max(0.8, min(2.6, $scale)))));
                 $box  = @imagettfbbox($size, 0, $font, $text);
                 if ($box) {
                     $tw = abs($box[2] - $box[0]);
@@ -3990,5 +3992,29 @@ if (!function_exists('forum_boards_list')) {
             $cache = [];
         }
         return $cache;
+    }
+}
+
+if (!function_exists('nav_top_entry')) {
+    /**
+     * 站点顶部 logo 后面要显示的那个入口（后台导航里勾了「顶部显示」的，只有一个）
+     */
+    function nav_top_entry(): ?array
+    {
+        static $cache = false;
+        if ($cache !== false) {
+            return $cache;
+        }
+        try {
+            $row = \think\facade\Db::name('navs')
+                ->where('top_show', 1)
+                ->where('status', 1)
+                ->order('sort asc,id asc')
+                ->field('id,name,url,icon,target')
+                ->find();
+        } catch (\Throwable $e) {
+            $row = null;
+        }
+        return $cache = ($row ?: null);
     }
 }

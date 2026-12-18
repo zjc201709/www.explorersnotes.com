@@ -3363,13 +3363,20 @@ class Admin extends BaseController
         $role = (string) $this->request->post('role', 'all');
         $role = in_array($role, ['all', 'guest', 'user', 'admin'], true) ? $role : 'all';
 
+        $topShow = (int) $this->request->post('top_show', 0) ? 1 : 0;
+        if ($topShow) {
+            // 顶部入口只保留一个
+            Db::name('navs')->where('top_show', 1)->where('id', '<>', $id)->update(['top_show' => 0]);
+        }
+
         Db::name('navs')->where('id', $id)->update([
-            'name'   => mb_substr($name, 0, 30),
-            'url'    => $url,
-            'icon'   => (string) $this->request->post('icon', ''),
-            'target' => $this->request->post('target') === '_blank' ? '_blank' : '_self',
-            'role'   => $role,
-            'status' => (int) $this->request->post('status', 1) ? 1 : 0,
+            'name'     => mb_substr($name, 0, 30),
+            'url'      => $url,
+            'icon'     => (string) $this->request->post('icon', ''),
+            'target'   => $this->request->post('target') === '_blank' ? '_blank' : '_self',
+            'role'     => $role,
+            'status'   => (int) $this->request->post('status', 1) ? 1 : 0,
+            'top_show' => $topShow,
         ]);
 
         if ($ajax) {
@@ -3389,6 +3396,7 @@ class Admin extends BaseController
             'role'       => 'all',
             'sort'       => $max + 1,
             'status'     => 1,
+            'top_show'   => 0,
             'created_at' => date('Y-m-d H:i:s'),
         ]);
 
