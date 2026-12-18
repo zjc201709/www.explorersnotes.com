@@ -55,6 +55,8 @@ class Forum extends BaseController
         } else {
             $query->where('t.status', 1);
         }
+        // 置顶查询的基底：只带可见性与关联字段，不带版块/标签/关注筛选
+        $pinBase = (clone $query);
 
         // 「不在首页显示」的版块：只在版块页露出，首页列表与侧栏都不出现
         $hiddenBoards = Db::name('boards')->where('hide_home', 1)->column('id');
@@ -84,22 +86,38 @@ class Forum extends BaseController
         };
 
         // 置顶主题：始终固定在列表顶部，不参与翻页
-        // pin_scope=2 全站置顶；pin_scope=1 仅在本版块/标签内置顶（首页不出现）
+        // pin_scope=2 全站置顶：任何列表（首页/版块/标签/关注）都显示在顶部
+        // pin_scope=1 仅在本版块/标签内置顶：只在它所属的版块页、标签页显示；「全部主题」和关注列表不置顶
         $pinned = [];
-        $pinnedIds = [];
+        $pinIds = [0];
         if ($sort === 'latest') {
-            $pq = (clone $query)->where('t.is_top', 1);
-            if ($onHome) {
-                $pq->where('t.pin_scope', 2);
+            $globalPins = (clone $pinBase)->where('t.is_top', 1)->where('t.pin_scope', 2)
+                ->order('t.last_reply_at desc,t.id desc')->select()->toArray();
+            // 首页不显示勾了「不在首页显示」的版块里的帖子
+            if ($onHome && $hiddenBoards && $globalPins) {
+                $globalPins = array_values(array_filter($globalPins, function ($row) use ($hiddenBoards) {
+                    return !in_array((int) $row['board_id'], array_map('intval', $hiddenBoards), true);
+                }));
             }
-            $pinned = $pq->order('t.last_reply_at desc,t.id desc')->select()->toArray();
+            $localPins = [];
+            if ($activeTag) {
+                $tagTopicIds = Db::name('topic_tags')->where('tag_id', $activeTag['id'])->column('topic_id') ?: [0];
+                $localPins = (clone $pinBase)->where('t.is_top', 1)->where('t.pin_scope', 1)
+                    ->whereIn('t.id', $tagTopicIds)
+                    ->order('t.last_reply_at desc,t.id desc')->select()->toArray();
+            } elseif ($boardRow) {
+                $localPins = (clone $pinBase)->where('t.is_top', 1)->where('t.pin_scope', 1)
+                    ->where('t.board_id', $boardRow['id'])
+                    ->order('t.last_reply_at desc,t.id desc')->select()->toArray();
+            }
+            $pinned = array_merge($globalPins, $localPins);
             if ($pinned) {
                 foreach ($pinned as &$__p) {
                     $__p['is_hidden'] = (int) ($__p['status'] ?? 1) !== 1;
                 }
                 unset($__p);
-                $pinnedIds = array_map('intval', array_column($pinned, 'id'));
-                $query->whereNotIn('t.id', $pinnedIds);
+                $pinIds = array_map('intval', array_column($pinned, 'id'));
+                $query->whereNotIn('t.id', $pinIds);
                 $total = (clone $query)->count();
             }
         }
