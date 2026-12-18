@@ -4278,3 +4278,21 @@ html[data-theme="dark"] .r-actions .r-time { color: #78828f; }
   html[data-theme="dark"] .fm-drop a { color: #dbe3ec; }
   html[data-theme="dark"] .fm-drop a.is-active { background: #1e2a3d; color: #79b8ff; }
 }
+
+/* 移动端：隐藏侧栏筛选块，列表工具栏滑动贴顶 */
+@media (max-width: 760px) {
+  .forum-body .sidebar .btn-new,
+  .forum-body .sidebar .fnav { display: none; }
+  .forum-body { padding-top: 12px; gap: 14px; }
+  .toolbar {
+    position: -webkit-sticky;
+    position: sticky;
+    top: 52px;
+    z-index: 60;
+    background: var(--bg);
+    padding: 8px 0;
+    margin: 0;
+    box-shadow: 0 1px 0 rgba(15, 23, 42, .06);
+  }
+  html[data-theme="dark"] .toolbar { background: #14181c; box-shadow: 0 1px 0 rgba(255,255,255,.06); }
+}
