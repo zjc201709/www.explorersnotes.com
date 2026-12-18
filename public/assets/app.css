@@ -4376,3 +4376,18 @@ html[data-theme="dark"] .img-missing { border-color: #2b333b; background: #1b212
 html[data-theme="dark"] .topic-row.is-hidden-row { background: #2a1b1a; box-shadow: inset 3px 0 0 #e2372c; }
 html[data-theme="dark"] .topic-row.is-hidden-row .title { color: #ff9b93; }
 html[data-theme="dark"] .page-admin .table tr.is-hidden-row td { background: #2a1b1a; }
+
+/* 移动端论坛顶栏：改用 fixed 真正固定在顶部（sticky 在部分机型/嵌套滚动容器里会失效） */
+@media (max-width: 760px) {
+  body.page-forum .forum-header {
+    position: fixed;
+    top: 0;
+    left: 0;
+    right: 0;
+    width: 100%;
+    z-index: 95;
+  }
+  body.page-forum { padding-top: 52px; }
+  body.page-forum .forum-body { padding-top: 12px; }
+  body.page-forum .toolbar { top: 52px; z-index: 60; }
+}
