@@ -983,16 +983,25 @@ if (!function_exists('flarum_mentions')) {
                 return '';
             }
             if (!array_key_exists($name, $map)) {
-                $uid = 0;
+                $uid  = 0;
+                $nick = $name;
                 try {
-                    $uid = (int) Db::name('users')->where('nickname', $name)->value('id');
+                    $u = Db::name('users')->where('nickname', $name)->field('id,nickname')->find();
+                    if (!$u) {
+                        // 老数据可能写的是账号，统一显示成昵称
+                        $u = Db::name('users')->where('username', $name)->field('id,nickname')->find();
+                    }
+                    if ($u) {
+                        $uid  = (int) $u['id'];
+                        $nick = (string) ($u['nickname'] ?: $name);
+                    }
                 } catch (\Throwable $e) {
                     $uid = 0;
                 }
-                $map[$name] = $uid;
+                $map[$name] = [$uid, $nick];
             }
-            $uid   = $map[$name];
-            $inner = '@' . $name;
+            [$uid, $nick] = $map[$name];
+            $inner = '@' . $nick;
             return $uid > 0
                 ? '<a class="mention" href="/d/u/' . $uid . '">' . $inner . '</a>'
                 : '<span class="mention">' . $inner . '</span>';

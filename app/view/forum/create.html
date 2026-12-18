@@ -51,7 +51,7 @@
             <select class="select" name="as_user_id">
                 <option value="0">{$me.nickname|default='我自己'}（本人）</option>
                 {volist name="identities" id="it"}
-                <option value="{$it.id}">{$it.nickname} {if $it.username}· @{$it.username}{/if}</option>
+                <option value="{$it.id}">{$it.nickname}</option>
                 {/volist}
             </select>
         </div>

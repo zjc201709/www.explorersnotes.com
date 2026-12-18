@@ -199,7 +199,7 @@
                 <select class="select as-select" name="as_user_id" id="as-user-id" data-self="{$me.nickname|default=''}">
                     <option value="0">本人 · {$me.nickname}</option>
                     {volist name="identities" id="it"}
-                    <option value="{$it.id}" data-name="{$it.nickname}">{$it.nickname}{if $it.username} · @{$it.username}{/if}</option>
+                    <option value="{$it.id}" data-name="{$it.nickname}">{$it.nickname}</option>
                     {/volist}
                 </select>
                 {/if}

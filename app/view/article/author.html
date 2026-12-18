@@ -13,7 +13,6 @@
                 <h1 class="author-hero-name">{$author.display}
                     {if $author.role == 'admin'}<span class="author-badge">站长</span>{/if}
                 </h1>
-                <div class="author-hero-handle">@{$author.username}</div>
                 <p class="author-hero-bio">{$author.bio|default='这个人很安静，还没有写简介。'}</p>
                 <div class="author-hero-meta">
                     <span>{:icon('calendar')} 加入于 {$author.created_at|substr=0,10}</span>
@@ -73,7 +72,6 @@
         <aside class="sidebar">
             <div class="card author-side-card">
                 <h3 class="card-title"><span>关于 TA</span></h3>
-                <div class="author-side-row"><span>用户名</span><b>@{$author.username}</b></div>
                 <div class="author-side-row"><span>加入时间</span><b>{$author.created_at|substr=0,10}</b></div>
                 <div class="author-side-row"><span>文章</span><b>{$stats.articles} 篇</b></div>
                 <div class="author-side-row"><span>总阅读</span><b>{$stats.views|fmt_num}</b></div>
