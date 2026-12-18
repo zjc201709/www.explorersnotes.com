@@ -4793,3 +4793,76 @@ html[data-theme="dark"] .head-search-inner input { background: #232b33; border-c
 @media (max-width: 900px) {
   .topic-side { position: static; max-height: none; overflow: visible; width: 100%; padding-right: 0; }
 }
+
+/* ===== 帖子页右侧栏 v2：分体回复按钮 / 粗时间轴 / 贴顶不被遮挡 ===== */
+.topic-side { top: 78px; z-index: 20; max-height: calc(100vh - 92px); }
+
+.side-split { position: relative; display: flex; align-items: stretch; }
+.side-split .side-main {
+  flex: 1 1 auto;
+  min-width: 0;
+  border-radius: 10px 0 0 10px;
+  box-shadow: none;
+}
+.side-split .side-main span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.side-more {
+  flex: none;
+  width: 40px;
+  border: 0;
+  border-left: 1px solid rgba(255,255,255,.22);
+  border-radius: 0 10px 10px 0;
+  background: #3f6390;
+  color: #fff;
+  display: flex; align-items: center; justify-content: center;
+  cursor: pointer;
+  transition: background .15s;
+}
+.side-more .ico { width: 15px; height: 15px; }
+.side-more:hover { background: #35547a; }
+.side-drop {
+  position: absolute; right: 0; top: calc(100% + 6px); z-index: 40;
+  min-width: 148px; padding: 6px;
+  background: #fff; border: 1px solid #e9edf3; border-radius: 10px;
+  box-shadow: 0 12px 28px rgba(16,24,40,.14);
+  display: none;
+}
+.side-split.is-open .side-drop { display: block; }
+.side-drop a, .side-drop button {
+  display: block; width: 100%; text-align: left;
+  padding: 8px 10px; border: 0; border-radius: 7px; background: none;
+  font-size: 13.5px; color: #344054; cursor: pointer;
+}
+.side-drop a:hover, .side-drop button:hover { background: #f4f7fb; color: #3f6390; }
+
+/* 时间轴：粗竖线 + 当前位置高亮 */
+.side-tl { padding: 16px 16px 12px; }
+.tl-body {
+  position: relative;
+  min-height: 236px;
+  margin: 6px 0;
+  padding: 0 0 0 26px;
+  display: flex; align-items: center;
+}
+.tl-dot { display: none; }
+.tl-bar {
+  position: absolute; left: 6px; top: 0; bottom: 0;
+  width: 4px; border-radius: 3px; background: #eef2f8;
+}
+.tl-fill {
+  position: absolute; left: 6px; top: 34%; height: 40%;
+  width: 4px; border-radius: 3px; background: #3f6390;
+}
+.tl-mid b { font-size: 14.5px; letter-spacing: .2px; }
+.tl-mid span { display: block; margin-top: 3px; font-size: 12.5px; color: #98a2b3; }
+.tl-cap { font-size: 13px; color: #667085; }
+.tl-cap .ico { width: 13px; height: 13px; stroke-width: 2; }
+
+/* 首页列表右侧操作区不换行 */
+.topic-row .topic-side { flex-wrap: nowrap; }
+.topic-row .topic-side .tag-board,
+.topic-row .topic-side .reply-count { white-space: nowrap; flex: none; }
+.topic-row .topic-side .tag-board { max-width: 96px; overflow: hidden; text-overflow: ellipsis; }
+
+@media (max-width: 900px) {
+  .topic-side { top: auto; z-index: auto; }
+}

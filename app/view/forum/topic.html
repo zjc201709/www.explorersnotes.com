@@ -224,14 +224,23 @@
 
     <aside class="topic-side">
         <div class="side-box side-act">
-            {if $me}
-            <a class="side-main" href="#reply-form">{:icon('reply')}<span>回复</span></a>
-            {else /}
-            <a class="side-main" href="/login?redirect={:urlencode('/d/' . $topic['id'])}" data-login-open>{:icon('reply')}<span>登录以回复</span></a>
-            {/if}
+            <div class="side-split" data-split>
+                {if $me}
+                <a class="side-main" href="#reply-form">{:icon('reply')}<span>回复</span></a>
+                {else /}
+                <a class="side-main" href="/login?redirect={:urlencode('/d/' . $topic['id'])}" data-login-open>{:icon('reply')}<span>登录以回复</span></a>
+                {/if}
+                <button class="side-more" type="button" data-split-btn aria-label="更多回复选项">
+                    <svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>
+                </button>
+                <div class="side-drop">
+                    <a href="#reply-form">回复主题</a>
+                    <button type="button" data-copy-link>复制链接</button>
+                </div>
+            </div>
             <button class="side-btn js-react{if $react.my == 'like'} is-on{/if}" type="button" data-react="like" data-id="{$topic.id}">{:icon('thumb')}<span>点赞</span><b>{$react.like}</b></button>
             <button class="side-btn js-react{if $react.my_fav} is-on{/if}" type="button" data-react="fav" data-id="{$topic.id}">{:icon('bookmark')}<span>收藏</span><b>{$react.fav}</b></button>
-            <button class="side-btn js-react{if $react.my == 'dislike'} is-on{/if}" type="button" data-react="dislike" data-id="{$topic.id}">{:icon('minus')}<span>不喜欢</span><b>{$react.dislike}</b></button>
+            <button class="side-btn js-react{if $react.my == 'dislike'} is-on{/if}" type="button" data-react="dislike" data-id="{$topic.id}"><svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10.6 5.1A9 9 0 0 1 12 5c5 0 9 4.5 9 7 0 .9-.6 2.1-1.6 3.3"/><path d="M6.2 6.6C3.9 8.2 3 10.3 3 12c0 2.5 4 7 9 7 1.6 0 3.1-.5 4.4-1.2"/><path d="M9.9 9.9a3 3 0 0 0 4.2 4.2"/><path d="m3 3 18 18"/></svg><span>不喜欢</span><b>{$react.dislike}</b></button>
         </div>
 
         <div class="side-box side-tl">
@@ -239,6 +248,7 @@
             <div class="tl-body">
                 <span class="tl-dot"></span>
                 <span class="tl-bar"></span>
+                <span class="tl-fill"></span>
                 <div class="tl-mid"><b>1 / {$topic.replies + 1} 条</b><span>{$topic.created_at|substr=0,7}</span></div>
             </div>
             <div class="tl-cap is-bottom">{:icon('arrow-down')} 最新回复</div>

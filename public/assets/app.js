@@ -586,3 +586,45 @@ document.addEventListener('DOMContentLoaded', function () {
       });
     });
   })();
+
+/* 帖子页右侧栏：回复按钮下拉 */
+(function () {
+  var splits = document.querySelectorAll('[data-split]');
+  if (!splits.length) return;
+  function closeAll(except) {
+    splits.forEach(function (s) { if (s !== except) s.classList.remove('is-open'); });
+  }
+  splits.forEach(function (box) {
+    var btn = box.querySelector('[data-split-btn]');
+    if (btn) {
+      btn.addEventListener('click', function (e) {
+        e.preventDefault();
+        e.stopPropagation();
+        var on = box.classList.contains('is-open');
+        closeAll(box);
+        box.classList.toggle('is-open', !on);
+      });
+    }
+    box.querySelectorAll('.side-drop a, .side-drop button').forEach(function (it) {
+      it.addEventListener('click', function () { box.classList.remove('is-open'); });
+    });
+    var copy = box.querySelector('[data-copy-link]');
+    if (copy) {
+      copy.addEventListener('click', function () {
+        var url = location.href.split('#')[0];
+        var done = function () {
+          if (window.toast) window.toast('链接已复制');
+        };
+        if (navigator.clipboard && navigator.clipboard.writeText) {
+          navigator.clipboard.writeText(url).then(done, done);
+        } else {
+          var ta = document.createElement('textarea');
+          ta.value = url; document.body.appendChild(ta); ta.select();
+          try { document.execCommand('copy'); } catch (err) {}
+          document.body.removeChild(ta); done();
+        }
+      });
+    }
+  });
+  document.addEventListener('click', function () { closeAll(null); });
+})();
