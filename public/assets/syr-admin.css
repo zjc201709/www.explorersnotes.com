@@ -164,3 +164,33 @@ html[data-theme="dark"] .syr-topright .layui-nav-child dd a { color: #c9d1d9; }
 .syr-toolbar { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin-bottom: 12px; }
 .syr-toolbar .layui-input, .syr-toolbar .layui-select { height: 32px; }
 .syr-toolbar .layui-form-select dl { top: 34px; }
+/* ================= 移动端后台（2026-12） ================= */
+@media (max-width: 900px) {
+    /* 顶栏：logo 收窄、顶部一级菜单不再占位，登录区固定在右上，不再掉到第二行 */
+    .syr-head { flex-wrap: nowrap; padding-right: 4px; }
+    .syr-logo { flex: 0 0 auto; width: auto; padding: 0 12px; font-size: 14px; }
+    .syr-logo small { display: none; }
+    .syr-topnav { display: none; }
+    .syr-topright { margin-left: auto; margin-right: 0; flex: 0 0 auto; }
+    .syr-topright .layui-nav-item > a {
+        padding: 0 8px; max-width: 120px; white-space: nowrap;
+        overflow: hidden; text-overflow: ellipsis;
+    }
+    .syr-topright .layui-nav-child { right: 0; left: auto; }
+
+    /* 抽屉：纵向可滚动，分组全部展开，避免"菜单显示不全" */
+    html.nav-open .syr-side { width: 240px; }
+    html.nav-open .syr-side .layui-side-scroll {
+        width: 100%; height: 100%; overflow-y: auto; overflow-x: hidden;
+        -webkit-overflow-scrolling: touch;
+    }
+    .syr-side-nav .fa-side-group[hidden] { display: block !important; }
+    .syr-side-nav { padding-bottom: 40px; }
+    .syr-side-nav .fa-side-title { padding: 12px 16px 4px; }
+    .syr-side-nav a { margin: 1px 8px; }
+
+    /* iOS 聚焦放大 */
+    .layui-input, .layui-select, .layui-textarea, select, textarea { font-size: 16px !important; }
+    .layui-form-label { width: 88px; }
+    .admin-page { padding: 10px 10px 40px; }
+}

@@ -4146,3 +4146,43 @@ html[data-theme="dark"] .map-links a { border-color: #2b333b; color: #c3ccd6; }
 html[data-theme="dark"] .map-links a:hover { border-color: #4d94d6; color: #7fb7ea; background: #1b232c; }
 html[data-theme="dark"] .map-list li { border-bottom-color: #232b33; }
 html[data-theme="dark"] .map-list li a { color: #c3ccd6; }
+/* ================= 移动端适配修复（2026-12） ================= */
+/* iOS 输入框聚焦时页面会自动放大：控件字号统一 >=16px 即可避免 */
+@media (max-width: 900px) {
+  input, select, textarea { font-size: 16px !important; }
+  .f-search input, .search-mini input, .composer input, .composer textarea { font-size: 16px !important; }
+  body { overflow-x: hidden; }
+  img, video, iframe, table { max-width: 100%; }
+}
+
+/* 前台顶栏：登录/用户信息不再被挤到第二行 */
+.head-user, .head-login, .head-reg { display: none; }
+@media (max-width: 760px) {
+  .header-inner { flex-wrap: wrap; padding: 8px 0 0; row-gap: 0; }
+  .logo { flex: 0 0 auto; font-size: 17px; order: 1; }
+  .header-actions { order: 2; margin-left: auto; gap: 8px; flex: 0 0 auto; }
+  .head-user, .head-login {
+    display: inline-flex; align-items: center; height: 30px; padding: 0 12px;
+    border-radius: 15px; font-size: 13px; text-decoration: none;
+    color: #fff; background: var(--primary, #2f6fed); white-space: nowrap;
+  }
+  .head-login { background: #fff; color: var(--primary, #2f6fed); border: 1px solid var(--primary, #2f6fed); }
+  /* 导航里重复的登录/注册/账号入口在小屏隐掉，避免掉到第三行 */
+  .nav > a[href="/login"], .nav > a[href="/register"], .nav > a[href="/user"] { display: none; }
+  .nav { order: 3; width: 100%; margin-top: 2px; }
+}
+
+/* 论坛顶栏：首页入口常驻 + 搜索条独占一行，actions 不再被挤下去 */
+.f-home {
+  display: inline-flex; align-items: center; height: 26px; padding: 0 10px; margin-right: -4px;
+  border: 1px solid rgba(255, 255, 255, .38); border-radius: 13px;
+  color: #fff; font-size: 12.5px; text-decoration: none; white-space: nowrap;
+}
+.f-home:hover { background: rgba(255, 255, 255, .16); color: #fff; }
+@media (max-width: 760px) {
+  .forum-header-inner { flex-wrap: wrap; height: auto; padding: 8px 0; row-gap: 8px; }
+  .f-logo { font-size: 16px; }
+  .f-actions { margin-left: auto; gap: 10px; flex-wrap: nowrap; }
+  .f-search { order: 3; flex: 1 1 100%; max-width: none; margin-left: 0; }
+  .f-search input { height: 34px; }
+}

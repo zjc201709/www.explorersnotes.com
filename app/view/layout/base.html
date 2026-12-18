@@ -24,6 +24,7 @@
 <header class="forum-header">
     <div class="wrap forum-header-inner">
         <a class="f-logo" href="/bbs">{$site.forum}</a>
+        <a class="f-home" href="/" title="返回首页">首页</a>
         <a class="f-sub" href="/">{$site.name}</a>
 
         <form class="f-search" action="/bbs/search" method="get">
@@ -63,6 +64,11 @@
 
         <div class="header-actions">
             <button class="f-theme" id="site-theme" type="button" title="夜间模式" aria-label="切换夜间模式">☾</button>
+            {if $me}
+            <a class="head-user" href="/user">{$me.nickname}</a>
+            {else /}
+            <a class="head-login" href="/login" data-login-open>登录</a>
+            {/if}
             <form class="search-mini" action="/search" method="get">
                 <input type="search" name="q" placeholder="搜索文章" value="{$kw|default=''}">
                 <button type="submit" aria-label="搜索">{:icon('search')}</button>
