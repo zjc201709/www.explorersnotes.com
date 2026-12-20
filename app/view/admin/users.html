@@ -20,6 +20,14 @@
 .syr-num { font-variant-numeric: tabular-nums; color: #4e5969; }
 .syr-num.zero { color: #c9cdd4; }
 
+/* 操作列：固定右栏与主体行高对齐，按钮垂直居中，避免错位 */
+#user-table .layui-table-cell { min-height: 44px; }
+#user-table .layui-table-fixed-r .layui-table-cell {
+    display: flex; align-items: center; justify-content: center;
+    min-height: 44px; padding: 6px 12px;
+}
+#user-table .layui-table-fixed-r .layui-btn { margin: 0; }
+
 /* 编辑弹层 */
 .u-form { padding: 20px 24px 4px; }
 .u-form .layui-form-label { width: 84px; padding: 9px 10px; }
@@ -183,6 +191,7 @@ syrOnReady(function (UI) {
     done: function (res) {
       var el = document.getElementById('user-total');
       if (el) el.textContent = res.count || 0;
+      try { table.resize('user-table'); } catch (e) {}
     }
   });
 
