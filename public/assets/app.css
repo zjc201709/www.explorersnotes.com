@@ -1267,20 +1267,22 @@ body.sheet-open { overflow: hidden; }
     display: block;
     position: fixed;
     left: 50%;
-    top: 50%;
-    transform: translate(-50%, -50%);
+    right: auto;
+    bottom: 0;
+    transform: translateX(-50%);
     z-index: 999;
-    width: 720px;
-    max-width: calc(100vw - 32px);
-    max-height: 76vh;
+    width: min(720px, calc(100vw - 32px));
+    max-height: 68vh;
     overflow-y: auto;
     -webkit-overflow-scrolling: touch;
     margin: 0;
-    padding: 14px 16px;
+    padding: 14px 16px calc(14px + env(safe-area-inset-bottom, 0px));
     background: #fff;
     border: 1px solid #e3e8ef;
-    border-radius: 14px;
-    box-shadow: 0 24px 60px rgba(15, 23, 42, .28);
+    border-bottom: 0;
+    border-radius: 14px 14px 0 0;
+    box-shadow: 0 -10px 40px rgba(15, 23, 42, .22);
+    animation: replySheetUp .24s ease;
 }
 .reply-editor.is-sheet .reply-sheet-head {
     display: flex;
@@ -1327,7 +1329,7 @@ body.sheet-open { overflow: hidden; }
     border-radius: 16px 16px 0 0;
     padding: 12px 14px calc(12px + env(safe-area-inset-bottom, 0px));
     box-shadow: 0 -10px 40px rgba(15, 23, 42, .22);
-    animation: replySheetUp .24s ease;
+    animation: replySheetUpMobile .24s ease;
   }
   .reply-editor.is-sheet .reply-sheet-head::before {
     content: '';
@@ -1341,7 +1343,8 @@ body.sheet-open { overflow: hidden; }
     background: #e2e7ee;
   }
 }
-@keyframes replySheetUp { from { transform: translateY(100%); } to { transform: translateY(0); } }
+@keyframes replySheetUp { from { transform: translate(-50%, 100%); } to { transform: translate(-50%, 0); } }
+@keyframes replySheetUpMobile { from { transform: translateY(100%); } to { transform: translateY(0); } }
 
 /* ---------- 表单 / 认证 ---------- */
 .auth-page { display: flex; justify-content: center; padding: 50px 15px 80px; }
