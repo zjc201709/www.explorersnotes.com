@@ -220,8 +220,8 @@ document.addEventListener('DOMContentLoaded', function () {
       if (box) {
         var rte = box.previousElementSibling;
         var body = (rte && rte.classList.contains('rte')) ? rte.querySelector('.rte-body') : box;
-        body.focus();
-        (rte || box).scrollIntoView({ behavior: 'smooth', block: 'center' });
+        if (window.__openReplySheet) { window.__openReplySheet(); }
+        setTimeout(function () { try { body.focus(); } catch (e) {} }, 220);
       }
       var hint = document.getElementById('quote-hint');
       if (hint) {

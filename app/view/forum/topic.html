@@ -303,13 +303,11 @@
     else if (mq.addListener) { mq.addListener(apply); }
 })();
 
-// 移动端：回复改为底部弹出面板（不再滚动跳到底部编辑框）
+// 回复弹窗：PC 居中、移动端底部弹出（不再滚动到底部内嵌编辑框）
 (function () {
     var form = document.getElementById('reply-form');
     if (!form) { return; }
     var mask = null, opened = false;
-
-    function isMobile() { return window.matchMedia('(max-width: 760px)').matches; }
 
     var head = document.createElement('div');
     head.className = 'reply-sheet-head';
@@ -327,7 +325,6 @@
     }
 
     function openSheet() {
-        if (!isMobile()) { return false; }
         ensureMask();
         mask.hidden = false;
         form.classList.add('is-sheet');
@@ -348,18 +345,20 @@
 
     document.addEventListener('click', function (e) {
         var a = e.target.closest ? e.target.closest('a[href="#reply-form"]') : null;
-        if (a && openSheet()) { e.preventDefault(); }
+        if (a) { e.preventDefault(); openSheet(); }
     }, true);
 
-    // 楼层「回复」也走弹层
+    // 楼层「回复」也走弹窗
     document.addEventListener('click', function (e) {
         var q = e.target.closest ? e.target.closest('.js-quote') : null;
-        if (q && isMobile()) { setTimeout(openSheet, 0); }
+        if (q) { setTimeout(openSheet, 0); }
     });
 
     document.addEventListener('keydown', function (e) {
         if (e.key === 'Escape') { closeSheet(); }
     });
+
+    window.__openReplySheet = openSheet;
 })();
 </script>
 {/block}

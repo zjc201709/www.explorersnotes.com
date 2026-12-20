@@ -1256,9 +1256,55 @@ body.page-forum .card-title { color: var(--f-text); }
 .hint-text { color: #9aa8bb; font-size: 12px; }
 .img-preview img { max-height: 100px; border-radius: 4px; margin-top: 8px; }
 
-/* ===== 移动端回复：底部弹出式面板 ===== */
+/* ===== 回复弹窗：PC 居中、移动端底部弹出（页面底部不再内嵌编辑框） ===== */
+.reply-editor { display: none; }
 .reply-sheet-head { display: none; }
 .reply-sheet-mask { display: none; }
+.reply-sheet-mask[hidden] { display: none; }
+body.sheet-open { overflow: hidden; }
+
+.reply-editor.is-sheet {
+    display: block;
+    position: fixed;
+    left: 50%;
+    top: 50%;
+    transform: translate(-50%, -50%);
+    z-index: 999;
+    width: 720px;
+    max-width: calc(100vw - 32px);
+    max-height: 76vh;
+    overflow-y: auto;
+    -webkit-overflow-scrolling: touch;
+    margin: 0;
+    padding: 14px 16px;
+    background: #fff;
+    border: 1px solid #e3e8ef;
+    border-radius: 14px;
+    box-shadow: 0 24px 60px rgba(15, 23, 42, .28);
+}
+.reply-editor.is-sheet .reply-sheet-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    position: relative;
+    margin: 0 0 10px;
+    font-size: 15px;
+    font-weight: 600;
+    color: #24384e;
+}
+.reply-editor.is-sheet .reply-sheet-x {
+    width: 30px;
+    height: 30px;
+    border: 0;
+    border-radius: 50%;
+    background: #f1f4f8;
+    color: #5b6472;
+    font-size: 18px;
+    line-height: 1;
+    cursor: pointer;
+}
+.reply-editor.is-sheet .editor-head { margin-top: 2px; }
+
 @media (max-width: 760px) {
   .reply-sheet-mask {
     display: block;
@@ -1268,37 +1314,20 @@ body.page-forum .card-title { color: var(--f-text); }
     background: rgba(15, 23, 42, .45);
     -webkit-tap-highlight-color: transparent;
   }
-  .reply-sheet-mask[hidden] { display: none; }
-  body.sheet-open { overflow: hidden; }
-  /* 移动端不在页面底部展示编辑框，只在底部弹层里出现 */
-  .reply-editor { display: none; }
   .reply-editor.is-sheet {
-    display: block;
-    position: fixed;
     left: 0;
     right: 0;
+    top: auto;
     bottom: 0;
-    z-index: 999;
-    margin: 0;
+    transform: none;
+    width: auto;
     max-height: 88vh;
     max-height: 88dvh;
-    overflow-y: auto;
-    -webkit-overflow-scrolling: touch;
     border: 0;
     border-radius: 16px 16px 0 0;
     padding: 12px 14px calc(12px + env(safe-area-inset-bottom, 0px));
-    background: #fff;
     box-shadow: 0 -10px 40px rgba(15, 23, 42, .22);
     animation: replySheetUp .24s ease;
-  }
-  .reply-editor.is-sheet .reply-sheet-head {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    margin: 0 0 8px;
-    font-size: 14px;
-    font-weight: 600;
-    color: #24384e;
   }
   .reply-editor.is-sheet .reply-sheet-head::before {
     content: '';
@@ -1311,18 +1340,6 @@ body.page-forum .card-title { color: var(--f-text); }
     border-radius: 2px;
     background: #e2e7ee;
   }
-  .reply-editor.is-sheet .reply-sheet-x {
-    width: 30px;
-    height: 30px;
-    border: 0;
-    border-radius: 50%;
-    background: #f1f4f8;
-    color: #5b6472;
-    font-size: 18px;
-    line-height: 1;
-    cursor: pointer;
-  }
-  .reply-editor.is-sheet .editor-head { margin-top: 2px; }
 }
 @keyframes replySheetUp { from { transform: translateY(100%); } to { transform: translateY(0); } }
 
@@ -4017,6 +4034,9 @@ html[data-theme="dark"] .r-quote { background: #212932; border-color: #2b343d; c
 html[data-theme="dark"] .reply-editor,
 html[data-theme="dark"] .comment-form textarea,
 html[data-theme="dark"] .form-textarea { background: #1f262e; border-color: #2b343d; color: var(--text); }
+html[data-theme="dark"] .reply-editor.is-sheet { background: #1f262e; border-color: #2b343d; }
+html[data-theme="dark"] .reply-editor.is-sheet .reply-sheet-head { color: var(--text); }
+html[data-theme="dark"] .reply-editor.is-sheet .reply-sheet-x { background: #2a333d; color: #c3ccd6; }
 html[data-theme="dark"] .head-report { background: #232b33; border-color: #2b343d; color: #a9b6c3; }
 html[data-theme="dark"] .head-report:hover { background: #2a333d; color: #e6edf3; }
 html[data-theme="dark"] .badge-admin { background: #2b3641; color: #a9c4e6; }
