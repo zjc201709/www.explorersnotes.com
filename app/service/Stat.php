@@ -833,6 +833,7 @@ class Stat
             $bounced = (int) ($row['bounced'] ?? 0);
             $series[] = [
                 'date'       => $d,
+                'label'      => substr($d, 5),
                 'pv'         => (int) ($row['pv'] ?? 0),
                 'uv'         => (int) ($row['uv'] ?? 0),
                 'vv'         => $vv,
@@ -842,6 +843,11 @@ class Stat
                 'events'     => (int) ($row['events'] ?? 0),
             ];
             $cursor = strtotime('+1 day', $cursor);
+        }
+
+        // 单日（今天/昨天）：折线图按时段（小时）展示，多日才按天展示
+        if ($from === $to) {
+            $series = self::intradaySeries($from);
         }
 
         $sum = ['pv' => 0, 'uv' => 0, 'vv' => 0, 'new' => 0, 'bounced' => 0, 'duration' => 0, 'events' => 0];
@@ -1099,6 +1105,66 @@ class Stat
             'real'    => self::realtimeToday(),
             'redis'   => self::redis() !== null,
         ];
+    }
+
+    /** 单日按时段（0–23 点）聚合折线数据 */
+    public static function intradaySeries(string $date): array
+    {
+        $hours = [];
+        for ($h = 0; $h < 24; $h++) {
+            $label = sprintf('%02d:00', $h);
+            $hours[$h] = [
+                'date' => $label,
+                'label' => $label,
+                'pv' => 0, 'uv' => 0, 'vv' => 0, 'new' => 0,
+                'bounce' => 0, 'avg_time' => 0, 'events' => 0,
+                '_bounced' => 0, '_dur' => 0,
+            ];
+        }
+
+        try {
+            foreach (Db::query(
+                'SELECT HOUR(`created_at`) AS h, COUNT(*) AS pv, COUNT(DISTINCT `visitor_id`) AS uv,
+                        COALESCE(SUM(`is_new`),0) AS newv
+                 FROM `stat_visits` WHERE `stat_date` = ? GROUP BY HOUR(`created_at`)',
+                [$date]
+            ) as $r) {
+                $h = (int) $r['h'];
+                $hours[$h]['pv'] = (int) $r['pv'];
+                $hours[$h]['uv'] = (int) $r['uv'];
+                $hours[$h]['new'] = (int) $r['newv'];
+            }
+            foreach (Db::query(
+                'SELECT HOUR(`started_at`) AS h, COUNT(*) AS vv, COALESCE(SUM(`bounced`),0) AS bounced,
+                        COALESCE(SUM(`duration`),0) AS dur
+                 FROM `stat_sessions` WHERE `stat_date` = ? GROUP BY HOUR(`started_at`)',
+                [$date]
+            ) as $r) {
+                $h = (int) $r['h'];
+                $hours[$h]['vv'] = (int) $r['vv'];
+                $hours[$h]['_bounced'] = (int) $r['bounced'];
+                $hours[$h]['_dur'] = (int) $r['dur'];
+            }
+            foreach (Db::query(
+                'SELECT HOUR(`created_at`) AS h, COUNT(*) AS c FROM `stat_events`
+                 WHERE `stat_date` = ? GROUP BY HOUR(`created_at`)',
+                [$date]
+            ) as $r) {
+                $hours[(int) $r['h']]['events'] = (int) $r['c'];
+            }
+        } catch (\Throwable $e) {
+        }
+
+        foreach ($hours as &$h) {
+            if ($h['vv'] > 0) {
+                $h['bounce'] = round($h['_bounced'] / $h['vv'] * 100, 2);
+                $h['avg_time'] = (int) round($h['_dur'] / $h['vv']);
+            }
+            unset($h['_bounced'], $h['_dur']);
+        }
+        unset($h);
+
+        return array_values($hours);
     }
 
     /** 最近一条访客明细（后台「实时访客」用） */

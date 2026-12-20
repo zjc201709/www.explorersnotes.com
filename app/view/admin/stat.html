@@ -318,7 +318,7 @@ html[data-theme="dark"] .stat-card b { color: #e6edf3; }
 
     /* ---------- 图表 ---------- */
     function drawCharts(d) {
-        var dates = d.series.map(function (r) { return r.date.slice(5); });
+        var dates = d.series.map(function (r) { return r.label || String(r.date).slice(5); });
         chart('chart-trend', {
             color: ['#2563eb', '#22c55e', '#f59e0b', '#ef4444'],
             tooltip: { trigger: 'axis' },
