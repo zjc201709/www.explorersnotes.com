@@ -9,6 +9,14 @@
 </div>
 
 <div hidden>{:csrf_field()}</div>
+{php}
+$__filters = http_build_query(['status'=>$status,'kw'=>$kw,'batch'=>$batch,'kind'=>$kind,'scene'=>$scene]);
+function __lgSort($f, $sort, $dir) {
+    global $__filters;
+    $nd = ($sort === $f && $dir === 'desc') ? 'asc' : 'desc';
+    return '/admin/mail/logs?' . $__filters . '&sort=' . $f . '&dir=' . $nd;
+}
+{/php}
 
 <div class="panel">
     <div class="panel-head">概览</div>
@@ -18,7 +26,7 @@
             <div>累计失败 <b style="font-size:18px;color:#d63638;">{$stat.fail}</b> 封</div>
             <div style="margin-left:auto;display:flex;gap:8px;">
                 <a class="btn btn-ghost" href="/admin/mail/reject">拒收名单（{$rejectCount}）</a>
-                <a class="btn btn-ghost" href="/admin/mail/logs/export?status={$status}&kw={$kw}&batch={$batch}&kind={$kind}">导出当前筛选 CSV</a>
+                <a class="btn btn-ghost" href="/admin/mail/logs/export?status={$status}&kw={$kw}&batch={$batch}&kind={$kind}&scene={$scene}&sort={$sort}&dir={$dir}">导出当前筛选 CSV</a>
                 <button class="btn btn-ghost" type="button" id="lg-clear">清理 7 天前的成功记录</button>
             </div>
         </div>
@@ -61,6 +69,15 @@
                 </select>
             </div>
             <div class="form-row" style="margin:0;">
+                <label>邮件类型</label>
+                <select class="input" name="scene">
+                    <option value="">全部</option>
+                    {foreach $sceneMap as $sk => $st}
+                    <option value="{$sk}" {if $scene == $sk}selected{/if}>{$st}</option>
+                    {/foreach}
+                </select>
+            </div>
+            <div class="form-row" style="margin:0;">
                 <label>问题类型</label>
                 <select class="input" name="kind">
                     <option value="">全部</option>
@@ -91,7 +108,14 @@
         <p class="tip" id="lg-tip" style="margin:0 0 10px;font-size:12.5px;"></p>
         <table class="table">
             <thead>
-                <tr><th style="width:34px;"><input type="checkbox" id="lg-all" style="margin:0;"></th><th>时间</th><th>邮箱</th><th>状态</th><th>问题类型</th><th>失败原因</th><th>批次</th><th>操作</th></tr>
+                <tr>
+                    <th style="width:34px;"><input type="checkbox" id="lg-all" style="margin:0;"></th>
+                    <th><a href="{:__lgSort('created_at', $sort, $dir)}">时间{if $sort=='created_at'} {if $dir=='desc'}↓{else/}↑{/if}{/if}</a></th>
+                    <th><a href="{:__lgSort('email', $sort, $dir)}">邮箱{if $sort=='email'} {if $dir=='desc'}↓{else/}↑{/if}{/if}</a></th>
+                    <th><a href="{:__lgSort('scene', $sort, $dir)}">邮件类型{if $sort=='scene'} {if $dir=='desc'}↓{else/}↑{/if}{/if}</a></th>
+                    <th><a href="{:__lgSort('status', $sort, $dir)}">状态{if $sort=='status'} {if $dir=='desc'}↓{else/}↑{/if}{/if}</a></th>
+                    <th>问题类型</th><th>失败原因</th><th>批次</th><th>操作</th>
+                </tr>
             </thead>
             <tbody>
             {if $rows}
@@ -104,6 +128,7 @@
                 </td>
                 <td class="nowrap">{$r.created_at}</td>
                 <td>{$r.email}</td>
+                <td><span style="display:inline-block;padding:1px 8px;border-radius:10px;font-size:12px;background:#eef3fb;color:#2f5d99;">{$r.scene_text}</span></td>
                 <td>
                     {if $r.status == 1}
                     <span style="color:#00a32a;">成功</span>
@@ -132,7 +157,7 @@
             </tr>
             {/foreach}
             {else /}
-            <tr><td colspan="8" class="tip">还没有记录，去「邮件发送」发一批就会写进来</td></tr>
+            <tr><td colspan="9" class="tip">还没有记录，去「邮件发送」发一批就会写进来</td></tr>
             {/if}
             </tbody>
         </table>
@@ -140,11 +165,11 @@
         {if $last > 1}
         <div style="display:flex;gap:8px;align-items:center;margin-top:14px;">
             {if $page > 1}
-            <a class="btn btn-ghost" href="/admin/mail/logs?status={$status}&kw={$kw}&batch={$batch}&page={:max(1, $page-1)}">上一页</a>
+            <a class="btn btn-ghost" href="/admin/mail/logs?status={$status}&kw={$kw}&batch={$batch}&kind={$kind}&scene={$scene}&sort={$sort}&dir={$dir}&page={:max(1, $page-1)}">上一页</a>
             {/if}
             <span class="tip">第 {$page} / {$last} 页</span>
             {if $page < $last}
-            <a class="btn btn-ghost" href="/admin/mail/logs?status={$status}&kw={$kw}&batch={$batch}&page={:min($last, $page+1)}">下一页</a>
+            <a class="btn btn-ghost" href="/admin/mail/logs?status={$status}&kw={$kw}&batch={$batch}&kind={$kind}&scene={$scene}&sort={$sort}&dir={$dir}&page={:min($last, $page+1)}">下一页</a>
             {/if}
         </div>
         {/if}
@@ -246,7 +271,8 @@
                 mode: 'filter',
                 kw: '{$kw}',
                 batch: '{$batch}',
-                kind: '{$kind}'
+                kind: '{$kind}',
+                scene: '{$scene}'
             }).then(function (res) {
                 allBtn.disabled = false;
                 done(res);

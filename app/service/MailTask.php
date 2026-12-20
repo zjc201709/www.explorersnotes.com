@@ -538,7 +538,7 @@ class MailTask
             $q->where('status', 0);
         }
         $total = (int) (clone $q)->count();
-        $rows = $q->order('id asc')->page($page, $size)->select()->toArray();
+        $rows = $q->order('id desc')->page($page, $size)->select()->toArray();
         $labels = [0 => '待发送', 1 => '成功', 2 => '失败', 3 => '未发送'];
         foreach ($rows as &$r) {
             $r['status_text'] = $labels[(int) $r['status']] ?? '未知';

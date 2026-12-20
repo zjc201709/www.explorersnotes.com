@@ -2091,13 +2091,24 @@ class Admin extends BaseController
         $kw     = trim((string) $this->request->param('kw', ''));
         $batch  = trim((string) $this->request->param('batch', ''));
         $kind   = (string) $this->request->param('kind', '');
+        $scene  = (string) $this->request->param('scene', '');
         $page   = max(1, (int) $this->request->param('page', 1));
         $size   = 30;
         if (!array_key_exists($kind, mail_log_kind_text())) {
             $kind = '';
         }
+        $sceneMap = mail_scenes();
+        if (!isset($sceneMap[$scene])) {
+            $scene = '';
+        }
 
-        $build = function () use ($status, $kw, $batch, $kind) {
+        $sort = (string) $this->request->param('sort', 'created_at');
+        if (!in_array($sort, ['created_at', 'email', 'status', 'scene', 'batch_no'], true)) {
+            $sort = 'created_at';
+        }
+        $dir = strtolower((string) $this->request->param('dir', 'desc')) === 'asc' ? 'asc' : 'desc';
+
+        $build = function () use ($status, $kw, $batch, $kind, $scene) {
             $q = Db::name('mail_logs');
             if ($status === 'ok') {
                 $q->where('status', 1);
@@ -2113,17 +2124,22 @@ class Admin extends BaseController
             if ($kind !== '') {
                 $q->where('kind', $kind);
             }
+            if ($scene !== '') {
+                $q->where('scene', $scene);
+            }
             return $q;
         };
 
         $q = $build();
         $total = (int) (clone $q)->count();
-        $rows  = $q->order('id desc')->page($page, $size)->select()->toArray();
+        $rows  = $q->order($sort . ' ' . $dir)->page($page, $size)->select()->toArray();
         $last  = max(1, (int) ceil($total / $size));
         foreach ($rows as &$r) {
             $k = (string) ($r['kind'] ?? '');
             $r['kind_text'] = (int) $r['status'] === 1 ? '—' : mail_log_kind_text($k);
             $r['retryable'] = (int) $r['status'] === 0 && mail_log_retryable($k);
+            $s = (string) ($r['scene'] ?? '');
+            $r['scene_text'] = $sceneMap[$s] ?? '其他';
         }
         unset($r);
 
@@ -2163,6 +2179,10 @@ class Admin extends BaseController
             'kw'         => $kw,
             'batch'      => $batch,
             'kind'       => $kind,
+            'scene'      => $scene,
+            'sceneMap'   => $sceneMap,
+            'sort'       => $sort,
+            'dir'        => $dir,
             'kindTexts'  => mail_log_kind_text(),
             'stat'       => $stat,
             'batches'    => $batches,
@@ -2186,6 +2206,7 @@ class Admin extends BaseController
         if ($mode === 'filter') {
             $kw    = trim((string) $this->request->post('kw', ''));
             $kind  = (string) $this->request->post('kind', '');
+            $scene = (string) $this->request->post('scene', '');
             $q = Db::name('mail_logs')->where('status', 0)->whereNotIn('kind', ['invalid', 'spam']);
             if ($kw !== '') {
                 $q->whereLike('email', '%' . $kw . '%');
@@ -2195,6 +2216,9 @@ class Admin extends BaseController
             }
             if ($kind !== '' && in_array($kind, ['quota', 'auth', 'network', 'other'], true)) {
                 $q->where('kind', $kind);
+            }
+            if (isset(mail_scenes()[$scene])) {
+                $q->where('scene', $scene);
             }
             $rows = $q->field('user_id,email')->order('id desc')->limit(3000)->select()->toArray();
             $seen = [];
@@ -2309,6 +2333,16 @@ class Admin extends BaseController
         $kw     = trim((string) $this->request->param('kw', ''));
         $batch  = trim((string) $this->request->param('batch', ''));
         $kind   = (string) $this->request->param('kind', '');
+        $scene  = (string) $this->request->param('scene', '');
+        $sort   = (string) $this->request->param('sort', 'created_at');
+        $dir    = strtolower((string) $this->request->param('dir', 'desc')) === 'asc' ? 'asc' : 'desc';
+        if (!in_array($sort, ['created_at', 'email', 'status', 'scene', 'batch_no'], true)) {
+            $sort = 'created_at';
+        }
+        $sceneMap = mail_scenes();
+        if (!isset($sceneMap[$scene])) {
+            $scene = '';
+        }
 
         $q = Db::name('mail_logs');
         if ($status === 'ok') {
@@ -2325,12 +2359,17 @@ class Admin extends BaseController
         if ($kind !== '') {
             $q->where('kind', $kind);
         }
-        $rows = $q->order('id desc')->limit(20000)->select()->toArray();
+        if ($scene !== '') {
+            $q->where('scene', $scene);
+        }
+        $rows = $q->order($sort . ' ' . $dir)->limit(20000)->select()->toArray();
 
         $name = 'mail-logs-' . date('Ymd-His') . '.csv';
-        $out = "\xEF\xBB\xBF" . "邮箱,状态,问题类型,失败原因,批次,模板ID,场景,时间\n";
+        $out = "\xEF\xBB\xBF" . "邮箱,邮件类型,状态,问题类型,失败原因,批次,模板ID,场景,时间\n";
         foreach ($rows as $r) {
+            $s = (string) ($r['scene'] ?? '');
             $out .= '"' . str_replace('"', '""', (string) $r['email']) . '",'
+                . '"' . str_replace('"', '""', $sceneMap[$s] ?? '其他') . '",'
                 . ((int) $r['status'] === 1 ? '成功' : '失败') . ','
                 . '"' . ((int) $r['status'] === 1 ? '—' : mail_log_kind_text((string) ($r['kind'] ?? ''))) . '",'
                 . '"' . str_replace('"', '""', (string) $r['error']) . '",'
