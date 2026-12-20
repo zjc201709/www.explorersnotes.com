@@ -85,19 +85,8 @@
       .map(function (i) { return i.parentNode.textContent.trim(); });
   }
 
-  // 发布按钮放到编辑器工具栏最前面
-  function mountPublish() {
-    var bar = box.querySelector('.rte-toolbar');
-    if (!bar || bar.querySelector('.c-publish')) return;
-    var b = document.createElement('button');
-    b.type = 'button';
-    b.className = 'c-publish';
-    b.textContent = '发布';
-    b.addEventListener('click', submit);
-    bar.insertBefore(b, bar.firstChild);
-  }
-  mountPublish();
-  setTimeout(mountPublish, 200);
+  var publishBtn = document.getElementById('c-publish');
+  if (publishBtn) publishBtn.addEventListener('click', submit);
 
   function showErr(msg) {
     errEl.textContent = msg || '';
@@ -123,7 +112,7 @@
     if (titleEl.value.trim().length < 4) { showErr('标题至少 4 个字'); titleEl.focus(); return; }
     if ((contentEl.value || '').replace(/<[^>]+>/g, '').trim().length < 10) { showErr('正文至少 10 个字'); return; }
 
-    var btn = box.querySelector('.c-publish');
+    var btn = publishBtn;
     if (btn) { btn.disabled = true; btn.textContent = '发布中…'; }
     showErr('');
 
