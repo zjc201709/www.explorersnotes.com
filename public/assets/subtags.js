@@ -7,7 +7,11 @@
 
   function childrenOf(pid) {
     var list = map[String(pid)] || map[pid];
-    return Array.isArray(list) ? list : [];
+    if (Array.isArray(list)) return list;
+    if (list && typeof list === 'object') {
+      return Object.keys(list).map(function (k) { return list[k]; });
+    }
+    return [];
   }
 
   function render(box, pid) {

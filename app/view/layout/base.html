@@ -276,7 +276,7 @@
 {include file="forum/composer" /}
 {/if}
 {if $active == 'forum'}
-{php}$__subtags = json_encode(forum_sub_tags_map(), JSON_UNESCAPED_UNICODE | JSON_FORCE_OBJECT);{/php}
+{php}$__subtags = json_encode(forum_sub_tags_map(), JSON_UNESCAPED_UNICODE);{/php}
 <script type="application/json" id="subtag-data">{$__subtags|raw}</script>
 <script src="/assets/subtags.js?v={:substr(md5((string) @filemtime(public_path() . 'assets/subtags.js')), 0, 8)}"></script>
 {/if}
