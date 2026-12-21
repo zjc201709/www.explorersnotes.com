@@ -47,6 +47,7 @@ html[data-theme="dark"] .stat-card b { color: #e6edf3; }
         <h1>网站统计</h1>
         <p>{$rep.from} 至 {$rep.to} ·
             {if $rep.redis}<span class="stat-pill">Redis 实时计数已连接</span>{else}<span class="stat-pill" style="background:#fff4e5;color:#b26a00;">Redis 未连接，已用 MySQL 计数</span>{/if}
+            <span class="muted" style="margin-left:6px;">数据刷新时间 <span id="stat-refresh-time">{:date('H:i:s')}</span></span>
         </p>
     </div>
     <form class="stat-filter" method="get" action="/admin/stat" id="stat-form">
@@ -368,6 +369,10 @@ html[data-theme="dark"] .stat-card b { color: #e6edf3; }
         var n = new Date(), p = function (x) { return String(x).padStart(2, '0'); };
         return n.getFullYear() + '-' + p(n.getMonth() + 1) + '-' + p(n.getDate());
     }
+    function nowTime() {
+        var n = new Date(), p = function (x) { return String(x).padStart(2, '0'); };
+        return p(n.getHours()) + ':' + p(n.getMinutes()) + ':' + p(n.getSeconds());
+    }
     function cardEm(k) {
         var b = document.querySelector('.stat-card b[data-k="' + k + '"]');
         return b ? b.closest('.stat-card').querySelector('em') : null;
@@ -489,7 +494,11 @@ html[data-theme="dark"] .stat-card b { color: #e6edf3; }
             drawCharts(d);
             drawTables(d);
             var p = document.querySelector('.admin-head p');
-            if (p) p.innerHTML = d.from + ' 至 ' + d.to + ' · ' + (d.redis ? '<span class="stat-pill">Redis 实时计数已连接</span>' : '<span class="stat-pill" style="background:#fff4e5;color:#b26a00;">Redis 未连接，已用 MySQL 计数</span>');
+            if (p) {
+                p.innerHTML = d.from + ' 至 ' + d.to + ' · ' +
+                    (d.redis ? '<span class="stat-pill">Redis 实时计数已连接</span>' : '<span class="stat-pill" style="background:#fff4e5;color:#b26a00;">Redis 未连接，已用 MySQL 计数</span>') +
+                    ' <span class="muted" style="margin-left:6px;">数据刷新时间 <span id="stat-refresh-time">' + nowTime() + '</span></span>';
+            }
         }).catch(function () {});
     }
 
