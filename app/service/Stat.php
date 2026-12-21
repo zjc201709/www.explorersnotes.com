@@ -649,7 +649,7 @@ class Stat
         }
     }
 
-    /** 今日实时 PV / UV / 事件（Redis 有就用 Redis） */
+    /** 今日实时 PV / UV / VV / 事件（Redis 有就用 Redis，VV 走 MySQL） */
     public static function realtimeToday(): array
     {
         $date = date('Y-m-d');
@@ -663,7 +663,25 @@ class Stat
             } catch (\Throwable $e) {
             }
         }
-        return ['pv' => $pv, 'uv' => $uv, 'events' => $ev];
+        $vv = 0;
+        try {
+            $vv = (int) Db::name('stat_sessions')->where('stat_date', $date)->count();
+        } catch (\Throwable $e) {
+        }
+        return ['pv' => $pv, 'uv' => $uv, 'vv' => $vv, 'events' => $ev];
+    }
+
+    /** 按当前已过去时段，预估今天全天 PV / UV / VV */
+    public static function predictToday(array $real): array
+    {
+        $elapsed = (int) date('H') * 60 + (int) date('i');
+        $frac = max($elapsed, 1) / 1440;
+        $scale = 1 / $frac;
+        return [
+            'pv' => (int) round((int) ($real['pv'] ?? 0) * $scale),
+            'uv' => (int) round((int) ($real['uv'] ?? 0) * $scale),
+            'vv' => (int) round((int) ($real['vv'] ?? 0) * $scale),
+        ];
     }
 
     /* ---------------- 聚合 ---------------- */
@@ -1083,6 +1101,7 @@ class Stat
         } catch (\Throwable $e) {
         }
 
+        $real = self::realtimeToday();
         return [
             'from'    => $from,
             'to'      => $to,
@@ -1102,7 +1121,8 @@ class Stat
                 'regions' => $meta($rgTotal, $rgPage),
                 'events'  => $meta($evTotal, $evPage),
             ],
-            'real'    => self::realtimeToday(),
+            'real'    => $real,
+            'pred'    => self::predictToday($real),
             'redis'   => self::redis() !== null,
         ];
     }

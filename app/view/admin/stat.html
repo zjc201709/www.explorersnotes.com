@@ -63,9 +63,9 @@ html[data-theme="dark"] .stat-card b { color: #e6edf3; }
 </div>
 
 <div class="stat-cards">
-    <div class="stat-card"><span>浏览量 PV</span><b data-k="pv">{$rep.totals.pv}</b><em>{if $isToday}今日预计 {$rep.real.pv}{else /}今日实时 {$rep.real.pv}{/if}</em></div>
-    <div class="stat-card"><span>独立访客 UV</span><b data-k="uv">{$rep.totals.uv}</b><em>{if $isToday}今日预计 {$rep.real.uv}{else /}今日实时 {$rep.real.uv}{/if}</em></div>
-    <div class="stat-card"><span>访问次数 VV</span><b data-k="vv">{$rep.totals.vv}</b><em>{if $isToday}今日预计 {$rep.totals.vv}{else /}今日实时 {$rep.totals.vv}{/if}</em></div>
+    <div class="stat-card"><span>浏览量 PV</span><b data-k="pv">{$rep.totals.pv}</b><em>{if $isToday}今日预计 {$rep.pred.pv}{else /}今日实时 {$rep.real.pv}{/if}</em></div>
+    <div class="stat-card"><span>独立访客 UV</span><b data-k="uv">{$rep.totals.uv}</b><em>{if $isToday}今日预计 {$rep.pred.uv}{else /}今日实时 {$rep.real.uv}{/if}</em></div>
+    <div class="stat-card"><span>访问次数 VV</span><b data-k="vv">{$rep.totals.vv}</b><em>{if $isToday}今日预计 {$rep.pred.vv}{else /}今日实时 {$rep.real.vv}{/if}</em></div>
     <div class="stat-card"><span>新访客</span><b data-k="new">{$rep.totals.new}</b><em>{if $isToday}今日首次到站 {$rep.totals.new}{else /}首次到站的人{/if}</em></div>
     <div class="stat-card"><span>跳出率</span><b data-k="bounce">{$rep.totals.bounce}%</b><em>只看一页就离开</em></div>
     <div class="stat-card"><span>平均访问时长</span><b data-k="avg_time">{:human_seconds((int) $rep.totals.avg_time)}</b><em>会话时长均值</em></div>
