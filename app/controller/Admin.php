@@ -3582,7 +3582,7 @@ class Admin extends BaseController
     /** 统计概览页 */
     public function stat()
     {
-        $from = (string) $this->request->param('from', date('Y-m-d', strtotime('-6 day')));
+        $from = (string) $this->request->param('from', date('Y-m-d'));
         $to   = (string) $this->request->param('to', date('Y-m-d'));
 
         // 打开报表时把「今天」补聚合一次，避免没配定时任务时今天一直显示 0
@@ -3646,7 +3646,7 @@ class Admin extends BaseController
     /** 统计图表数据（JSON） */
     public function statData()
     {
-        $from = (string) $this->request->param('from', date('Y-m-d', strtotime('-6 day')));
+        $from = (string) $this->request->param('from', date('Y-m-d'));
         $to   = (string) $this->request->param('to', date('Y-m-d'));
         return json(array_merge(['code' => 0], StatService::report($from, $to, $this->statPageReq())));
     }

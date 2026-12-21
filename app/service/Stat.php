@@ -778,7 +778,7 @@ class Stat
 
     public static function dateRange(string $from, string $to): array
     {
-        $from = preg_match('/^\d{4}-\d{2}-\d{2}$/', $from) ? $from : date('Y-m-d', strtotime('-6 day'));
+        $from = preg_match('/^\d{4}-\d{2}-\d{2}$/', $from) ? $from : date('Y-m-d');
         $to   = preg_match('/^\d{4}-\d{2}-\d{2}$/', $to) ? $to : date('Y-m-d');
         if ($from > $to) {
             [$from, $to] = [$to, $from];
