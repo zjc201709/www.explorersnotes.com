@@ -1086,6 +1086,20 @@ class Admin extends BaseController
         $status = $this->request->param('status', '');
         $status = ($status === '0' || $status === '1' || $status === 0 || $status === 1) && $status !== '' ? (int) $status : null;
 
+        $sort = (string) $this->request->param('sort', 'created_at');
+        $dir  = strtolower((string) $this->request->param('order', 'desc'));
+        $dir  = in_array($dir, ['asc', 'desc'], true) ? $dir : 'desc';
+        $allowSort = ['created_at', 'n_articles', 'n_comments', 'n_topics', 'n_replies'];
+        if (!in_array($sort, $allowSort, true)) {
+            $sort = 'created_at';
+        }
+        $countTables = [
+            'n_articles' => 'articles',
+            'n_comments'  => 'comments',
+            'n_topics'   => 'topics',
+            'n_replies'  => 'replies',
+        ];
+
         $build = function () use ($kw, $roleId, $status) {
             $q = Db::name('users');
             if ($kw !== '') {
@@ -1105,8 +1119,16 @@ class Admin extends BaseController
         };
 
         $total = (int) $build()->count();
-        $list  = $build()->field('id,username,nickname,email,email_verified,avatar,role,role_id,status,created_at')
-            ->order('id desc')->page($page, $limit)->select()->toArray();
+
+        $q = $build();
+        if (isset($countTables[$sort])) {
+            $tbl = $countTables[$sort];
+            $q->orderRaw("(SELECT COUNT(*) FROM `{$tbl}` WHERE `user_id` = `users`.`id`) {$dir}");
+        } else {
+            $q->order($sort, $dir);
+        }
+        $list = $q->field('id,username,nickname,email,email_verified,avatar,role,role_id,status,created_at')
+            ->page($page, $limit)->select()->toArray();
 
         $roleMap = [];
         $roleColor = [];

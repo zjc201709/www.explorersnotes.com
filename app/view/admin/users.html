@@ -125,7 +125,7 @@ syrOnReady(function (UI) {
     return 'rgba(' + r + ',' + g + ',' + b + ',' + a + ')';
   }
 
-  var where = { kw: '{$kw}', role_id: '', status: '' };
+  var where = { kw: '{$kw}', role_id: '', status: '', sort: 'created_at', order: 'desc' };
 
   function numTpl(v) {
     return '<span class="syr-num ' + (Number(v) === 0 ? 'zero' : '') + '">' + (v == null ? 0 : v) + '</span>';
@@ -168,11 +168,11 @@ syrOnReady(function (UI) {
           return d.status === 1 ? '<span class="syr-chip ok">正常</span>' : '<span class="syr-chip off">禁用</span>';
         }
       },
-      { field: 'n_articles', title: '博客', width: 80, align: 'center', templet: function (d) { return numTpl(d.n_articles); } },
-      { field: 'n_comments', title: '评论', width: 80, align: 'center', templet: function (d) { return numTpl(d.n_comments); } },
-      { field: 'n_topics', title: '帖子', width: 80, align: 'center', templet: function (d) { return numTpl(d.n_topics); } },
-      { field: 'n_replies', title: '回帖', width: 80, align: 'center', templet: function (d) { return numTpl(d.n_replies); } },
-      { field: 'created_at', title: '注册时间', width: 115 },
+      { field: 'n_articles', title: '博客', width: 80, align: 'center', sort: true, templet: function (d) { return numTpl(d.n_articles); } },
+      { field: 'n_comments', title: '评论', width: 80, align: 'center', sort: true, templet: function (d) { return numTpl(d.n_comments); } },
+      { field: 'n_topics', title: '帖子', width: 80, align: 'center', sort: true, templet: function (d) { return numTpl(d.n_topics); } },
+      { field: 'n_replies', title: '回帖', width: 80, align: 'center', sort: true, templet: function (d) { return numTpl(d.n_replies); } },
+      { field: 'created_at', title: '注册时间', width: 115, sort: true, },
       {
         title: '操作', width: 168, align: 'center',
         templet: function (d) {
@@ -189,6 +189,12 @@ syrOnReady(function (UI) {
       if (el) el.textContent = res.count || 0;
       try { table.resize('user-table'); } catch (e) {}
     }
+  });
+
+  table.on('sort(user-table)', function (obj) {
+    where.sort = obj.field;
+    where.order = obj.type;
+    reload();
   });
 
   function reload() {
