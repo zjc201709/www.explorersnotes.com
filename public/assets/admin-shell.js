@@ -54,6 +54,7 @@
 
   /* ---------- 按当前标签的页面地址同步顶栏 / 侧栏（标签切换、刷新时用） ---------- */
   var URL_GROUPS = [
+    [/^\/admin\/(ads|ad)(\/|$)/, 'ads'],
     [/^\/admin\/(articles|article|categories|category|comments|comment)(\/|$)/, 'content'],
     [/^\/admin\/(topics|topic|replies|reply|reports|report|boards|board|tags|tag)(\/|$)/, 'community'],
     [/^\/admin\/(users|user|roles|role|identities|identity|audits|audit)(\/|$)/, 'people'],
