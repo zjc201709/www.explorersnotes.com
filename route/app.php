@@ -173,6 +173,13 @@ Route::post('mail/test', 'Admin/mailTest');
     Route::post('widget/add', 'Admin/widgetAdd');
     Route::post('widget/move', 'Admin/widgetMove');
 
+    // 广告位
+    Route::get('ads', 'Admin/ads');
+    Route::post('ad/save', 'Admin/adSave');
+    Route::post('ad/toggle', 'Admin/adToggle');
+    Route::post('ad/delete', 'Admin/adDelete');
+    Route::post('ad/rebalance', 'Admin/adRebalance');
+
     Route::get('roles', 'Admin/roles');
     Route::post('role/save', 'Admin/roleSave');
     Route::post('role/add', 'Admin/roleAdd');

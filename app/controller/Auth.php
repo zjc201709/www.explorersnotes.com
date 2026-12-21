@@ -213,6 +213,9 @@ class Auth extends BaseController
             'last_active_at' => $now,
         ]);
 
+        // 新用户按平均分轮询分配到定向广告（无定向广告时不绑定）
+        ad_assign_user($id);
+
         session('user_id', $id);
         session('verify_uid', $id);
         \think\facade\Session::regenerate();

@@ -1,0 +1,299 @@
+{extend name="admin/layout" /}
+
+{block name="title"}广告位管理{/block}
+
+{block name="content"}
+<style>
+.ad-wrap { display: flex; flex-direction: column; gap: 16px; }
+.ad-head { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+.ad-head .ad-note { font-size: 12.5px; color: #8c8f94; }
+.ad-head .ad-spacer { flex: 1 1 auto; }
+.ad-card { background: #fff; border: 1px solid #dcdcde; border-radius: 6px; padding: 16px 18px; }
+.ad-card.is-new { border-style: dashed; }
+.ad-card h4 { margin: 0 0 12px; font-size: 14px; color: #1d2327; }
+.ad-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px 18px; }
+.ad-field { display: flex; flex-direction: column; gap: 6px; }
+.ad-field.full { grid-column: 1 / -1; }
+.ad-field label.fl { font-size: 12.5px; font-weight: 600; color: #1d2327; }
+.ad-field input[type=text], .ad-field input[type=number], .ad-field textarea {
+  height: 34px; padding: 0 10px; border: 1px solid #dcdcde; border-radius: 4px; font-size: 13px; background: #fff;
+}
+.ad-field textarea { height: auto; padding: 8px 10px; resize: vertical; }
+.ad-checks { display: flex; flex-wrap: wrap; gap: 14px; padding-top: 6px; }
+.ad-check label { display: inline-flex; align-items: center; gap: 6px; font-size: 13px; color: #3c434a; }
+.ad-radios { display: flex; flex-direction: column; gap: 8px; padding-top: 4px; }
+.ad-radios label { display: inline-flex; align-items: flex-start; gap: 8px; font-size: 13px; color: #3c434a; }
+.ad-radios .ad-radio-tip { display: block; font-size: 12px; color: #8c8f94; }
+.ad-img-row { display: flex; align-items: center; gap: 10px; }
+.ad-img-preview { width: 120px; height: 64px; border: 1px solid #e5e5e5; border-radius: 4px; background: #f6f7f7; object-fit: cover; flex: 0 0 120px; }
+.ad-img-preview.is-empty { display: none; }
+.ad-actions { display: flex; align-items: center; gap: 10px; margin-top: 14px; flex-wrap: wrap; }
+.ad-actions .ad-spacer { flex: 1 1 auto; }
+.ad-bind { font-size: 12.5px; color: #16a97a; }
+.ad-bind.none { color: #8c8f94; }
+.ad-item { background: #fff; border: 1px solid #dcdcde; border-radius: 6px; }
+.ad-item-head { display: flex; align-items: center; gap: 10px; padding: 12px 18px; border-bottom: 1px solid #f0f0f1; }
+.ad-item-head .ad-title { font-size: 13.5px; font-weight: 600; color: #1d2327; flex: 1 1 auto; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ad-type { display: inline-block; padding: 1px 9px; border-radius: 10px; font-size: 11.5px; }
+.ad-type.open { background: #eaf4fe; color: #1677ff; }
+.ad-type.target { background: #fff5e6; color: #d97706; }
+.ad-slots { font-size: 12px; color: #8c8f94; }
+.ad-item-body { padding: 14px 18px 6px; }
+.ad-item-body[hidden] { display: none; }
+.ad-toggle, .ad-del { border: 0; background: none; cursor: pointer; font-size: 12.5px; }
+.ad-toggle { color: #1677ff; }
+.ad-del { color: #d93026; }
+.ad-empty { padding: 30px 18px; text-align: center; color: #8c8f94; font-size: 13px; }
+.btn-primary { height: 34px; padding: 0 16px; border: 0; border-radius: 4px; background: #2271b1; color: #fff; font-size: 13px; cursor: pointer; }
+.btn-ghost { height: 34px; padding: 0 14px; border: 1px solid #dcdcde; border-radius: 4px; background: #fff; color: #3c434a; font-size: 13px; cursor: pointer; }
+@media (max-width: 860px) { .ad-grid { grid-template-columns: 1fr; } }
+</style>
+
+<div class="ad-wrap">
+  <div class="ad-head">
+    <div>
+      <h3 style="margin:0;font-size:16px;">广告位管理</h3>
+      <div class="ad-note">开放广告不绑定用户，所有人可见；定向广告按用户平均分轮询分配，用户只看到自己绑定的那一条。</div>
+    </div>
+    <span class="ad-spacer"></span>
+    <form method="post" action="/admin/ad/rebalance" onsubmit="return confirm('确定把全部正常用户在定向广告之间重新平均分吗？')">
+      {:csrf_field()}
+      <button type="submit" class="btn-ghost">重新平均分配用户</button>
+    </form>
+  </div>
+
+  <!-- 新增广告 -->
+  <div class="ad-card is-new">
+    <h4>新增广告</h4>
+    <form method="post" action="/admin/ad/save">
+      {:csrf_field()}
+      <input type="hidden" name="id" value="0">
+      <div class="ad-grid">
+        <div class="ad-field">
+          <label class="fl">广告标题</label>
+          <input type="text" name="title" maxlength="120" placeholder="例如：限时活动推广" required>
+        </div>
+        <div class="ad-field">
+          <label class="fl">跳转链接</label>
+          <input type="text" name="link" maxlength="255" placeholder="https://…，可留空">
+        </div>
+        <div class="ad-field full">
+          <label class="fl">广告图片（可选）</label>
+          <div class="ad-img-row">
+            <input type="text" name="image" class="ad-img-input" maxlength="255" placeholder="图片地址，或点右侧按钮上传">
+            <img class="ad-img-preview is-empty" alt="">
+            <button type="button" class="btn-ghost ad-upload">上传图片</button>
+            <button type="button" class="ad-del ad-img-clear">清除</button>
+          </div>
+        </div>
+        <div class="ad-field full">
+          <label class="fl">广告描述（可选）</label>
+          <textarea name="description" maxlength="500" rows="2" placeholder="一句话简介，显示在标题下方"></textarea>
+        </div>
+        <div class="ad-field">
+          <label class="fl">展示位置（可多选）</label>
+          <div class="ad-checks">
+            {foreach $slotOpts as $sk => $sv}
+            <label><input type="checkbox" name="slots[]" value="{$sk}"> {$sv}</label>
+            {/foreach}
+          </div>
+        </div>
+        <div class="ad-field">
+          <label class="fl">广告类型</label>
+          <div class="ad-radios">
+            <label><input type="radio" name="type" value="0" checked> <span>开放广告<span class="ad-radio-tip">不绑定用户，所有访客都能看到</span></span></label>
+            <label><input type="radio" name="type" value="1"> <span>定向广告<span class="ad-radio-tip">按用户分组分配，用户只看到自己绑定的这条</span></span></label>
+          </div>
+        </div>
+        <div class="ad-field">
+          <label class="fl">状态</label>
+          <div class="ad-checks">
+            <label><input type="radio" name="status" value="1" checked> 启用</label>
+            <label><input type="radio" name="status" value="0"> 停用</label>
+          </div>
+        </div>
+        <div class="ad-field">
+          <label class="fl">排序（越小越靠前）</label>
+          <input type="number" name="sort" value="0" min="0">
+        </div>
+      </div>
+      <div class="ad-actions">
+        <button type="submit" class="btn-primary">保存广告</button>
+      </div>
+    </form>
+  </div>
+
+  <!-- 已有广告 -->
+  {if empty($rows)}
+  <div class="ad-empty">还没有广告，先在上方新增一条。</div>
+  {/if}
+
+  {foreach $rows as $r}
+  <div class="ad-item">
+    <div class="ad-item-head">
+      <span class="ad-title">{$r.title|default='（无标题）'}</span>
+      <span class="ad-type {if $r.type == 1}target{else /}open{/if}">{if $r.type == 1}定向{else /}开放{/if}</span>
+      <span class="ad-slots">
+        {foreach $slotOpts as $sk => $sv}
+          {if in_array($sk, $r.slot_list)}{$sv}、{/if}
+        {/foreach}
+      </span>
+      {if $r.type == 1}
+      <span class="ad-bind {if $r.bind_count == 0}none{/if}">已绑定 {$r.bind_count} 位用户</span>
+      {/if}
+      <button type="button" class="ad-toggle" data-toggle="{$r.id}">{if $r.status}停用{else /}启用{/if}</button>
+      <button type="button" class="ad-item-toggle" data-id="{$r.id}">编辑</button>
+      <button type="button" class="ad-del" data-delete="{$r.id}">删除</button>
+    </div>
+    <div class="ad-item-body" hidden>
+      <form method="post" action="/admin/ad/save">
+        {:csrf_field()}
+        <input type="hidden" name="id" value="{$r.id}">
+        <div class="ad-grid">
+          <div class="ad-field">
+            <label class="fl">广告标题</label>
+            <input type="text" name="title" maxlength="120" value="{$r.title}">
+          </div>
+          <div class="ad-field">
+            <label class="fl">跳转链接</label>
+            <input type="text" name="link" maxlength="255" value="{$r.link}">
+          </div>
+          <div class="ad-field full">
+            <label class="fl">广告图片（可选）</label>
+            <div class="ad-img-row">
+              <input type="text" name="image" class="ad-img-input" maxlength="255" value="{$r.image}">
+              <img class="ad-img-preview{if !$r.image} is-empty{/if}" src="{$r.image}" alt="">
+              <button type="button" class="btn-ghost ad-upload">上传图片</button>
+              <button type="button" class="ad-del ad-img-clear">清除</button>
+            </div>
+          </div>
+          <div class="ad-field full">
+            <label class="fl">广告描述（可选）</label>
+            <textarea name="description" maxlength="500" rows="2">{$r.description}</textarea>
+          </div>
+          <div class="ad-field">
+            <label class="fl">展示位置（可多选）</label>
+            <div class="ad-checks">
+              {foreach $slotOpts as $sk => $sv}
+              <label><input type="checkbox" name="slots[]" value="{$sk}" {if in_array($sk, $r.slot_list)}checked{/if}> {$sv}</label>
+              {/foreach}
+            </div>
+          </div>
+          <div class="ad-field">
+            <label class="fl">广告类型</label>
+            <div class="ad-radios">
+              <label><input type="radio" name="type" value="0" {if $r.type == 0}checked{/if}> <span>开放广告<span class="ad-radio-tip">不绑定用户，所有访客可见</span></span></label>
+              <label><input type="radio" name="type" value="1" {if $r.type == 1}checked{/if}> <span>定向广告<span class="ad-radio-tip">按用户分组分配</span></span></label>
+            </div>
+          </div>
+          <div class="ad-field">
+            <label class="fl">状态</label>
+            <div class="ad-checks">
+              <label><input type="radio" name="status" value="1" {if $r.status}checked{/if}> 启用</label>
+              <label><input type="radio" name="status" value="0" {if !$r.status}checked{/if}> 停用</label>
+            </div>
+          </div>
+          <div class="ad-field">
+            <label class="fl">排序</label>
+            <input type="number" name="sort" value="{$r.sort}" min="0">
+          </div>
+        </div>
+        <div class="ad-actions">
+          <button type="submit" class="btn-primary">保存修改</button>
+          <span class="ad-spacer"></span>
+        </div>
+      </form>
+    </div>
+  </div>
+  {/foreach}
+</div>
+
+<script>
+(function () {
+  var token = document.querySelector('input[name="_token"]');
+
+  function setPreview(input) {
+    var row = input.closest('.ad-img-row');
+    if (!row) return;
+    var img = row.querySelector('.ad-img-preview');
+    var v = input.value.trim();
+    if (v && img) { img.src = v; img.classList.remove('is-empty'); }
+    else if (img) { img.classList.add('is-empty'); img.removeAttribute('src'); }
+  }
+
+  document.querySelectorAll('.ad-img-input').forEach(function (input) {
+    setPreview(input);
+    input.addEventListener('input', function () { setPreview(input); });
+  });
+
+  document.querySelectorAll('.ad-upload').forEach(function (btn) {
+    btn.addEventListener('click', function () {
+      var row = btn.closest('.ad-img-row');
+      var input = row.querySelector('.ad-img-input');
+      var file = document.createElement('input');
+      file.type = 'file';
+      file.accept = 'image/*';
+      file.addEventListener('change', function () {
+        var f = file.files && file.files[0];
+        if (!f) return;
+        var fd = new FormData();
+        fd.append('file', f);
+        var xhr = new XMLHttpRequest();
+        xhr.open('POST', '/upload/image');
+        if (token) xhr.setRequestHeader('X-CSRF-Token', token.value);
+        xhr.onload = function () {
+          try {
+            var res = JSON.parse(xhr.responseText);
+            if (res.code === 0 && res.data.url) { input.value = res.data.url; setPreview(input); }
+            else { alert(res.msg || '上传失败'); }
+          } catch (e) { alert('上传失败'); }
+        };
+        xhr.send(fd);
+      });
+      file.click();
+    });
+  });
+
+  document.querySelectorAll('.ad-img-clear').forEach(function (btn) {
+    btn.addEventListener('click', function () {
+      var row = btn.closest('.ad-img-row');
+      var input = row.querySelector('.ad-img-input');
+      input.value = ''; setPreview(input);
+    });
+  });
+
+  document.querySelectorAll('.ad-item-toggle').forEach(function (btn) {
+    btn.addEventListener('click', function () {
+      var body = btn.closest('.ad-item').querySelector('.ad-item-body');
+      body.hidden = !body.hidden;
+    });
+  });
+
+  document.querySelectorAll('[data-toggle]').forEach(function (btn) {
+    btn.addEventListener('click', function () {
+      if (!confirm('确定切换该广告的启用状态吗？')) return;
+      var fd = new FormData();
+      fd.append('id', btn.getAttribute('data-toggle'));
+      var xhr = new XMLHttpRequest();
+      xhr.open('POST', '/admin/ad/toggle');
+      if (token) xhr.setRequestHeader('X-CSRF-Token', token.value);
+      xhr.onload = function () { location.reload(); };
+      xhr.send(fd);
+    });
+  });
+
+  document.querySelectorAll('[data-delete]').forEach(function (btn) {
+    btn.addEventListener('click', function () {
+      if (!confirm('确定删除这条广告吗？其用户绑定会一并清除。')) return;
+      var fd = new FormData();
+      fd.append('id', btn.getAttribute('data-delete'));
+      var xhr = new XMLHttpRequest();
+      xhr.open('POST', '/admin/ad/delete');
+      if (token) xhr.setRequestHeader('X-CSRF-Token', token.value);
+      xhr.onload = function () { location.reload(); };
+      xhr.send(fd);
+    });
+  });
+})();
+</script>
+{/block}

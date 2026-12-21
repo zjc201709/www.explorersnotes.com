@@ -3716,6 +3716,159 @@ if (!function_exists('render_widgets')) {
     }
 }
 
+if (!function_exists('ad_slot_options')) {
+    /** 广告位可选位置 */
+    function ad_slot_options(): array
+    {
+        return [
+            'article' => '文章内',
+            'topic'   => '帖子内',
+            'comment' => '评论区',
+            'reply'   => '回帖区',
+        ];
+    }
+}
+
+if (!function_exists('ad_matches_slot')) {
+    function ad_matches_slot(string $slots, string $slot): bool
+    {
+        $list = array_filter(array_map('trim', explode(',', (string) $slots)));
+        return in_array($slot, $list, true);
+    }
+}
+
+if (!function_exists('ads_for_slot')) {
+    /**
+     * 取某个广告位可见广告：开放广告对所有人；定向广告只返回当前用户绑定的那一条
+     * @param string $slot  article/topic/comment/reply
+     * @param int|null $userId 当前用户 id，游客传 null
+     */
+    function ads_for_slot(string $slot, ?int $userId = null): array
+    {
+        try {
+            $open = Db::name('ads')
+                ->where('type', 0)->where('status', 1)
+                ->order('sort asc,id asc')->select()->toArray();
+            $list = [];
+            foreach ($open as $a) {
+                if (ad_matches_slot((string) $a['slots'], $slot)) {
+                    $list[] = $a;
+                }
+            }
+            if ($userId) {
+                $boundAdIds = Db::name('ad_bindings')->where('user_id', $userId)->column('ad_id');
+                if ($boundAdIds) {
+                    $targeted = Db::name('ads')
+                        ->where('type', 1)->where('status', 1)
+                        ->whereIn('id', $boundAdIds)
+                        ->order('sort asc,id asc')->select()->toArray();
+                    foreach ($targeted as $a) {
+                        if (ad_matches_slot((string) $a['slots'], $slot)) {
+                            $list[] = $a;
+                        }
+                    }
+                }
+            }
+            return $list;
+        } catch (\Throwable $e) {
+            return [];
+        }
+    }
+}
+
+if (!function_exists('render_ads')) {
+    /** 前台输出某广告位的广告卡片，无可展示广告时返回空串 */
+    function render_ads(string $slot): string
+    {
+        $me = current_user();
+        $uid = $me ? (int) $me['id'] : null;
+        $ads = ads_for_slot($slot, $uid);
+        if (!$ads) {
+            return '';
+        }
+        $cards = '';
+        foreach ($ads as $a) {
+            $title = htmlspecialchars((string) $a['title']);
+            $desc  = htmlspecialchars((string) $a['description']);
+            $img   = trim((string) $a['image']);
+            $link  = trim((string) $a['link']);
+            $imgHtml = $img !== '' ? '<img class="ad-card-img" src="' . htmlspecialchars($img) . '" alt="' . $title . '" loading="lazy">' : '';
+            $body  = '<div class="ad-card-body">';
+            $body .= '<div class="ad-card-title">' . $title . '</div>';
+            if ($desc !== '') {
+                $body .= '<div class="ad-card-desc">' . $desc . '</div>';
+            }
+            $body .= '</div>';
+            $tag = '<span class="ad-tag">广告</span>';
+            if ($link !== '') {
+                $cards .= '<a class="ad-card" href="' . htmlspecialchars($link) . '" target="_blank" rel="nofollow noopener">' . $imgHtml . $body . $tag . '</a>';
+            } else {
+                $cards .= '<div class="ad-card">' . $imgHtml . $body . $tag . '</div>';
+            }
+        }
+        return '<div class="ad-block ad-block-' . htmlspecialchars($slot) . '">' . $cards . '</div>';
+    }
+}
+
+if (!function_exists('ad_assign_user')) {
+    /** 新注册用户分配到当前绑定人数最少的定向广告 */
+    function ad_assign_user(int $userId): void
+    {
+        if ($userId <= 0) {
+            return;
+        }
+        try {
+            $exists = Db::name('ad_bindings')->where('user_id', $userId)->count();
+            if ($exists) {
+                return;
+            }
+            $targeted = Db::name('ads')->where('type', 1)->where('status', 1)->column('id');
+            if (!$targeted) {
+                return;
+            }
+            $counts = Db::name('ad_bindings')->whereIn('ad_id', $targeted)->group('ad_id')->column('COUNT(*)', 'ad_id');
+            $best = null;
+            $min  = PHP_INT_MAX;
+            foreach ($targeted as $aid) {
+                $c = (int) ($counts[$aid] ?? 0);
+                if ($c < $min) {
+                    $min = $c;
+                    $best = (int) $aid;
+                }
+            }
+            if ($best) {
+                Db::name('ad_bindings')->insert(['ad_id' => $best, 'user_id' => $userId]);
+            }
+        } catch (\Throwable $e) {
+            // 分配失败不影响注册
+        }
+    }
+}
+
+if (!function_exists('ad_rebalance')) {
+    /** 把全部正常用户在启用的定向广告之间平均分轮询分配，返回每条广告绑定人数 */
+    function ad_rebalance(): array
+    {
+        $targeted = Db::name('ads')->where('type', 1)->where('status', 1)->column('id');
+        if (!$targeted) {
+            Db::name('ad_bindings')->whereNotIn('ad_id', Db::name('ads')->where('type', 1)->column('id'))->delete();
+            return [];
+        }
+        Db::name('ad_bindings')->whereIn('ad_id', $targeted)->delete();
+        $userIds = Db::name('users')->where('status', 1)->order('id asc')->column('id');
+        $counts  = array_fill_keys($targeted, 0);
+        $n = count($targeted);
+        $i = 0;
+        foreach ($userIds as $uid) {
+            $aid = (int) $targeted[$i % $n];
+            Db::name('ad_bindings')->insert(['ad_id' => $aid, 'user_id' => (int) $uid]);
+            $counts[$aid]++;
+            $i++;
+        }
+        return $counts;
+    }
+}
+
 if (!function_exists('has_widgets')) {
     /** 某个位置是否配置了可见的小工具（用于决定是否渲染侧栏） */
     function has_widgets(string $area = 'sidebar'): bool

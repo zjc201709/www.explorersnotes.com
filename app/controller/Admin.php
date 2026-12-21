@@ -3058,6 +3058,84 @@ class Admin extends BaseController
         return json(['code' => 0]);
     }
 
+    // ---------------- 广告位 ----------------
+
+    /** 广告列表 */
+    public function ads()
+    {
+        $rows = Db::name('ads')->order('type asc,sort asc,id asc')->select()->toArray();
+        $counts = Db::name('ad_bindings')->group('ad_id')->column('COUNT(*)', 'ad_id');
+        foreach ($rows as &$r) {
+            $r['slot_list'] = array_filter(array_map('trim', explode(',', (string) $r['slots'])));
+            $r['bind_count'] = (int) ($counts[$r['id']] ?? 0);
+        }
+        unset($r);
+
+        return view('admin/ads', [
+            'rows'     => $rows,
+            'slotOpts' => ad_slot_options(),
+            'menu'     => 'ads',
+        ]);
+    }
+
+    /** 保存广告（新增 / 编辑） */
+    public function adSave()
+    {
+        $id     = (int) $this->request->post('id');
+        $slots  = (array) $this->request->post('slots', []);
+        $slots  = array_values(array_intersect($slots, array_keys(ad_slot_options())));
+        $data   = [
+            'title'       => mb_substr(trim((string) $this->request->post('title', '')), 0, 120),
+            'image'       => trim((string) $this->request->post('image', '')),
+            'link'        => trim((string) $this->request->post('link', '')),
+            'description' => mb_substr(trim((string) $this->request->post('description', '')), 0, 500),
+            'slots'       => implode(',', $slots),
+            'type'        => (int) $this->request->post('type', 0) === 1 ? 1 : 0,
+            'status'      => (int) $this->request->post('status', 1) ? 1 : 0,
+            'sort'        => (int) $this->request->post('sort', 0),
+            'updated_at'  => date('Y-m-d H:i:s'),
+        ];
+
+        if ($id > 0) {
+            Db::name('ads')->where('id', $id)->update($data);
+        } else {
+            $data['created_at'] = date('Y-m-d H:i:s');
+            Db::name('ads')->insert($data);
+        }
+
+        return redirect('/admin/ads')->with('success', '广告已保存');
+    }
+
+    /** 启用 / 停用 */
+    public function adToggle()
+    {
+        $id  = (int) $this->request->post('id');
+        $row = Db::name('ads')->where('id', $id)->find();
+        if ($row) {
+            Db::name('ads')->where('id', $id)->update(['status' => $row['status'] ? 0 : 1]);
+        }
+
+        return redirect('/admin/ads')->with('success', '状态已切换');
+    }
+
+    /** 删除广告及其绑定 */
+    public function adDelete()
+    {
+        $id = (int) $this->request->post('id');
+        Db::name('ads')->where('id', $id)->delete();
+        Db::name('ad_bindings')->where('ad_id', $id)->delete();
+
+        return redirect('/admin/ads')->with('success', '已删除');
+    }
+
+    /** 重新把全部用户在定向广告之间平均分轮询分配 */
+    public function adRebalance()
+    {
+        ad_rebalance();
+
+        return redirect('/admin/ads')->with('success', '已按平均分重新分配用户');
+    }
+
     // ---------------- 角色 ----------------
 
     /** 权限清单（分组用于后台展示） */

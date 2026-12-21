@@ -120,7 +120,10 @@
             {/if}
         </div>
 
+        {:render_ads('topic')}
+
         <div class="reply-list">
+            {:render_ads('reply')}
             {volist name="replies" id="r" key="k"}
             <div class="reply{if $r.depth > 0} is-child depth-{$r.depth}{/if}{if $r.is_hidden} is-hidden-reply{/if}" id="reply-{$r.id}" data-ym="{$r.created_at|substr=0,7}"{if $r.depth > 0} style="margin-left:{:intval($r['depth']) * 34}px"{/if}>
                 <a href="{:author_url($r.username, $r.user_id)}">

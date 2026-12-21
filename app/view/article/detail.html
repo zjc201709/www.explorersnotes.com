@@ -71,6 +71,8 @@
             {/if}
         </div>
 
+        {:render_ads('article')}
+
         <div class="article-foot">
             <div>
                 最后更新：{$article.updated_at}
@@ -114,6 +116,8 @@
         {if $article.comment_author_only && !$canSeeAllComments}
         <div class="empty" style="border:0;padding:26px 0;">该文章的评论仅作者可见。</div>
         {else /}
+
+        {:render_ads('comment')}
 
         {volist name="comments" id="cm"}
         <div class="comment{if $cm.is_hidden} is-hidden-comment{/if}">

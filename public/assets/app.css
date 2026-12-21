@@ -5566,3 +5566,17 @@ html[data-theme="dark"] .head-search-inner input { background: #232b33; border-c
   .composer.is-min .composer-main { flex: 0 0 auto; }
   .c-err { flex: 0 0 auto; }
 }
+
+/* ===== 广告位卡片 ===== */
+.ad-block { margin: 16px 0; display: flex; flex-direction: column; gap: 12px; }
+.ad-card { position: relative; display: flex; gap: 14px; padding: 14px; border: 1px solid #eef1f5; border-radius: 10px; background: #fafbfc; color: inherit; transition: border-color .15s, background .15s; }
+a.ad-card:hover { border-color: #cfe0fb; background: #fff; }
+.ad-card-img { width: 120px; height: 80px; object-fit: cover; border-radius: 8px; flex: 0 0 120px; background: #f0f0f1; }
+.ad-card-body { flex: 1 1 auto; min-width: 0; }
+.ad-card-title { font-size: 14px; font-weight: 600; color: #1d2327; margin-bottom: 4px; padding-right: 44px; }
+.ad-card-desc { font-size: 12.5px; color: #6b7280; line-height: 1.6; }
+.ad-tag { position: absolute; top: 10px; right: 10px; font-size: 10.5px; color: #9aa4b2; border: 1px solid #e5e7eb; border-radius: 8px; padding: 0 6px; line-height: 16px; }
+@media (max-width: 600px) {
+  .ad-card { gap: 10px; padding: 12px; }
+  .ad-card-img { width: 96px; flex-basis: 96px; height: 64px; }
+}
