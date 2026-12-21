@@ -3810,14 +3810,26 @@ if (!function_exists('render_ads')) {
     }
 }
 
+if (!function_exists('is_internal_email')) {
+    /** 系统内部分发的仿站账号（@explorersnotes.com）：不参与定向广告分配 */
+    function is_internal_email(string $email): bool
+    {
+        return str_ends_with(strtolower(trim($email)), '@explorersnotes.com');
+    }
+}
+
 if (!function_exists('ad_assign_user')) {
-    /** 新注册用户分配到当前绑定人数最少的定向广告 */
+    /** 新注册用户分配到当前绑定人数最少的定向广告（内部账号不绑定） */
     function ad_assign_user(int $userId): void
     {
         if ($userId <= 0) {
             return;
         }
         try {
+            $user = Db::name('users')->where('id', $userId)->find();
+            if (!$user || is_internal_email((string) ($user['email'] ?? ''))) {
+                return;
+            }
             $exists = Db::name('ad_bindings')->where('user_id', $userId)->count();
             if ($exists) {
                 return;
@@ -3846,7 +3858,7 @@ if (!function_exists('ad_assign_user')) {
 }
 
 if (!function_exists('ad_rebalance')) {
-    /** 把全部正常用户在启用的定向广告之间平均分轮询分配，返回每条广告绑定人数 */
+    /** 把全部正常用户在启用的定向广告之间平均分轮询分配，内部账号不参与，返回每条广告绑定人数 */
     function ad_rebalance(): array
     {
         $targeted = Db::name('ads')->where('type', 1)->where('status', 1)->column('id');
@@ -3855,7 +3867,9 @@ if (!function_exists('ad_rebalance')) {
             return [];
         }
         Db::name('ad_bindings')->whereIn('ad_id', $targeted)->delete();
-        $userIds = Db::name('users')->where('status', 1)->order('id asc')->column('id');
+        $userIds = Db::name('users')->where('status', 1)
+            ->whereNotLike('email', '%@explorersnotes.com')
+            ->order('id asc')->column('id');
         $counts  = array_fill_keys($targeted, 0);
         $n = count($targeted);
         $i = 0;
