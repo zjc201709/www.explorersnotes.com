@@ -362,7 +362,16 @@ html[data-theme="dark"] .stat-card b { color: #e6edf3; }
     }
 
     /* ---------- 指标卡 ---------- */
-    function drawCards(t) {
+    function todayStr() {
+        var n = new Date(), p = function (x) { return String(x).padStart(2, '0'); };
+        return n.getFullYear() + '-' + p(n.getMonth() + 1) + '-' + p(n.getDate());
+    }
+    function cardEm(k) {
+        var b = document.querySelector('.stat-card b[data-k="' + k + '"]');
+        return b ? b.closest('.stat-card').querySelector('em') : null;
+    }
+    function drawCards(d) {
+        var t = d.totals;
         var set = function (k, v) {
             var el = document.querySelector('.stat-card b[data-k="' + k + '"]');
             if (el) el.textContent = v;
@@ -370,6 +379,17 @@ html[data-theme="dark"] .stat-card b { color: #e6edf3; }
         set('pv', t.pv); set('uv', t.uv); set('vv', t.vv); set('new', t.new);
         set('bounce', t.bounce + '%'); set('avg_time', human(t.avg_time)); set('events', t.events);
         set('depth', t.depth + ' 页');
+
+        // 卡片小字：选今天显示今日预计（按已过时段预测全天），非今天显示今日实时
+        var isToday = d.from === todayStr() && d.to === todayStr();
+        var pred = d.pred || {}, real = d.real || {};
+        var rt = [['pv', pred.pv, real.pv], ['uv', pred.uv, real.uv], ['vv', pred.vv, real.vv]];
+        rt.forEach(function (r) {
+            var em = cardEm(r[0]);
+            if (em) em.textContent = isToday ? '今日预计 ' + r[1] : '今日实时 ' + r[2];
+        });
+        var emEv = cardEm('events');
+        if (emEv) emEv.textContent = isToday ? '今日实时 ' + (real.events || 0) : '站内自定义事件';
     }
 
     /* ---------- 明细表 ---------- */
@@ -463,7 +483,7 @@ html[data-theme="dark"] .stat-card b { color: #e6edf3; }
         }).then(function (r) { return r.json(); }).then(function (d) {
             if (mine !== seq) return; // 只认最后一次请求
             if (!d || d.code !== 0) return;
-            drawCards(d.totals);
+            drawCards(d);
             drawCharts(d);
             drawTables(d);
             var p = document.querySelector('.admin-head p');
