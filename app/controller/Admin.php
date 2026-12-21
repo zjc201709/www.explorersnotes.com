@@ -3595,6 +3595,7 @@ class Admin extends BaseController
         }
 
         $rep  = StatService::report($from, $to);
+        $isToday = ($from === $today && $to === $today);
 
         // 每块明细列表的分页信息（翻页走 AJAX，不写地址参数）
         $pager = [];
@@ -3619,6 +3620,7 @@ class Admin extends BaseController
             'pager'    => $pager,
             'latest'   => $latest,
             'realtime' => StatService::realtimeVisitors(5, 30),
+            'isToday'  => $isToday,
             'menu'     => 'stat',
         ]);
     }
