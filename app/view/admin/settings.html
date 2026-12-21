@@ -219,6 +219,15 @@
         </div>
 
         <div class="setting-group">
+            <div class="setting-group-head">统计自动刷新</div>
+            <div class="form-row">
+                <label>统计页当天数据刷新间隔（秒） <span class="tip">选「今天」时按此间隔无感刷新卡片数据；切换到昨天 / 往期区间不自动刷新；填 0 关闭自动刷新</span></label>
+                <input class="input" type="number" name="stat_refresh_sec" value="{$settings.stat_refresh_sec|default='10'}" min="0" max="3600" step="1" style="max-width:220px;">
+                <div class="tip" style="margin-top:6px;">推荐 10～30 秒；间隔过短会增加服务器请求。</div>
+            </div>
+        </div>
+
+        <div class="setting-group">
             <div class="setting-group-head">图片水印</div>
             <label class="switch-row">
                 <input type="hidden" name="watermark_enable" value="0"><input type="checkbox" name="watermark_enable" value="1" {if $settings.watermark_enable == '1'}checked{/if}>

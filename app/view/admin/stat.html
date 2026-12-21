@@ -284,6 +284,8 @@ html[data-theme="dark"] .stat-card b { color: #e6edf3; }
 <script>
 (function () {
     var init = JSON.parse(document.getElementById('stat-data').textContent);
+    var refreshSec = {:$refreshSec};
+    var autoTimer = null;
     var dark = document.documentElement.getAttribute('data-theme') === 'dark';
     var axis = dark ? '#8b98a5' : '#8a8f99';
     var split = dark ? '#232b33' : '#f0f1f3';
@@ -517,6 +519,18 @@ html[data-theme="dark"] .stat-card b { color: #e6edf3; }
         state.to = to;
         ['source', 'pages', 'entries', 'events', 'regions'].forEach(function (k) { state[k] = 1; });
         load();
+        scheduleAuto();
+    }
+
+    // 仅「今天」区间按后台设定的间隔无感自动刷新；往期区间不自动刷新
+    function isTodayRange(from, to) {
+        var t = todayStr();
+        return from === t && to === t;
+    }
+    function scheduleAuto() {
+        if (autoTimer) { clearInterval(autoTimer); autoTimer = null; }
+        if (!isTodayRange(state.from, state.to) || !(refreshSec > 0)) return;
+        autoTimer = setInterval(function () { load(); }, refreshSec * 1000);
     }
 
     // 快捷日期
@@ -563,6 +577,7 @@ html[data-theme="dark"] .stat-card b { color: #e6edf3; }
     }
 
     drawCharts(init);
+    scheduleAuto();
 
     /* ---------- 实时访客（点「刷新」手动拉取，不自动轮询） ---------- */
     function drawRealtime(d) {

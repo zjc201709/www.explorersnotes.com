@@ -1420,6 +1420,7 @@ class Admin extends BaseController
             'watermark_size'    => '24',
             'watermark_opacity' => '60',
             'watermark_font'    => '',
+            'stat_refresh_sec' => '10',
         ];
 
         return view('admin/settings', [
@@ -1485,6 +1486,16 @@ class Admin extends BaseController
             Db::name('settings')->where('name', 'view_rule')->update(['value' => $viewRule]);
         } else {
             Db::name('settings')->insert(['name' => 'view_rule', 'value' => $viewRule]);
+        }
+
+        // 统计页当天数据自动刷新间隔（秒），0 关闭
+        if ($this->request->has('stat_refresh_sec', 'post')) {
+            $sec = max(0, min(3600, (int) $this->request->post('stat_refresh_sec', 10)));
+            if (Db::name('settings')->where('name', 'stat_refresh_sec')->find()) {
+                Db::name('settings')->where('name', 'stat_refresh_sec')->update(['value' => (string) $sec]);
+            } else {
+                Db::name('settings')->insert(['name' => 'stat_refresh_sec', 'value' => (string) $sec]);
+            }
         }
 
         // 图片水印配置（仅当本次表单带水印字段时才写，避免别的表单把它清空）
@@ -3621,6 +3632,7 @@ class Admin extends BaseController
             'latest'   => $latest,
             'realtime' => StatService::realtimeVisitors(5, 30),
             'isToday'  => $isToday,
+            'refreshSec' => max(0, min(3600, (int) setting('stat_refresh_sec', '10'))),
             'menu'     => 'stat',
         ]);
     }
