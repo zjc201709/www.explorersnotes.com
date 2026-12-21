@@ -29,6 +29,7 @@
         <ul class="layui-nav syr-topnav" id="fa-topnav" lay-filter="syr-topnav">
             <li class="layui-nav-item" data-nav="dashboard"><a href="/admin" data-nav="dashboard">仪表盘</a></li>
             <li class="layui-nav-item" data-nav="content"><a href="javascript:;">内容管理</a></li>
+            <li class="layui-nav-item" data-nav="ads"><a href="/admin/ads">广告位</a></li>
             <li class="layui-nav-item" data-nav="community"><a href="javascript:;">社区</a></li>
             <li class="layui-nav-item" data-nav="people"><a href="javascript:;">用户与权限</a></li>
             <li class="layui-nav-item" data-nav="appearance"><a href="javascript:;">外观</a></li>
@@ -51,13 +52,16 @@
 
     <aside class="layui-side syr-side">
         <div class="layui-side-scroll">
-            <ul class="syr-side-nav" id="fa-side" data-active="{if in_array($menu, ['articles','categories','comments','ads'])}content{elseif in_array($menu, ['topics','replies','reports','boards','tags'])}community{elseif in_array($menu, ['users','roles','identities','audits'])}people{elseif in_array($menu, ['widgets','navs'])}appearance{elseif in_array($menu, ['settings','mail','mail_send','mail_logs','stat'])}system{/if}">
+            <ul class="syr-side-nav" id="fa-side" data-active="{if in_array($menu, ['articles','categories','comments'])}content{elseif $menu == 'ads'}ads{elseif in_array($menu, ['topics','replies','reports','boards','tags'])}community{elseif in_array($menu, ['users','roles','identities','audits'])}people{elseif in_array($menu, ['widgets','navs'])}appearance{elseif in_array($menu, ['settings','mail','mail_send','mail_logs','stat'])}system{/if}">
                 <li class="fa-side-group" data-group="content">
                     <div class="fa-side-title">内容管理</div>
                     <a class="{if $menu == 'articles'}is-active{/if}" href="/admin/articles"><i class="layui-icon layui-icon-file"></i>文章管理</a>
                     <a class="{if $menu == 'categories'}is-active{/if}" href="/admin/categories"><i class="layui-icon layui-icon-app"></i>分类管理</a>
                     <a class="{if $menu == 'comments'}is-active{/if}" href="/admin/comments"><i class="layui-icon layui-icon-dialogue"></i>评论管理</a>
-                    <a class="{if $menu == 'ads'}is-active{/if}" href="/admin/ads"><i class="layui-icon layui-icon-dollar"></i>广告位</a>
+                </li>
+                <li class="fa-side-group" data-group="ads">
+                    <div class="fa-side-title">广告位</div>
+                    <a class="{if $menu == 'ads'}is-active{/if}" href="/admin/ads"><i class="layui-icon layui-icon-dollar"></i>广告位管理</a>
                 </li>
                 <li class="fa-side-group" data-group="community">
                     <div class="fa-side-title">社区</div>
