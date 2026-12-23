@@ -142,6 +142,14 @@ class Stat
                 KEY `fd` (`first_date`)
             ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4");
 
+            Db::execute("CREATE TABLE IF NOT EXISTS `stat_ip_geo` (
+                `ip` VARCHAR(45) NOT NULL,
+                `country` VARCHAR(60) NOT NULL DEFAULT '',
+                `province` VARCHAR(60) NOT NULL DEFAULT '',
+                `updated_at` DATETIME NOT NULL,
+                PRIMARY KEY (`ip`)
+            ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4");
+
             Db::execute("CREATE TABLE IF NOT EXISTS `stat_daily` (
                 `stat_date` DATE NOT NULL,
                 `pv` INT NOT NULL DEFAULT 0,
@@ -395,29 +403,276 @@ class Stat
     ];
 
     /**
-     * 地区：优先用 CDN 的地理头（Cloudflare / 部分加速服务会给），拿不到就记未知。
-     * 想精确到省市，可把 ip2region.xdb 放到 runtime/data/ 后自行扩展这里。
+     * 地区优先按 IP 归属地解析；只保留国家/省份，不记录或展示城市等精确位置。
+     * 解析结果按 IP 缓存，避免每个 PV 都请求外部接口。
      */
     public static function geo(string $ip, array $headers = []): array
     {
         if ($ip === '' || self::isPrivateIp($ip)) {
             return ['country' => '本地', 'province' => '本地', 'city' => ''];
         }
-        $get = function (string $k) use ($headers) {
+
+        $cached = null;
+        try {
+            $cached = Db::name('stat_ip_geo')->where('ip', $ip)->find();
+        } catch (\Throwable $e) {
+            $cached = null;
+        }
+
+        // 已知归属地长期使用；解析失败的“未知”只在 1 小时后重试
+        if ($cached && ($cached['province'] !== '未知' || strtotime((string) $cached['updated_at']) > time() - 3600)) {
+            return [
+                'country'  => (string) $cached['country'],
+                'province' => (string) $cached['province'],
+                'city'     => '',
+            ];
+        }
+
+        $api = self::ipApi($ip);
+        if ($api !== null) {
+            $geo = self::normalizeIpApi($api);
+            self::saveIpGeo($ip, $geo['country'], $geo['province']);
+            return ['country' => $geo['country'], 'province' => $geo['province'], 'city' => ''];
+        }
+
+        $info = self::ipInfo($ip);
+        if ($info !== null) {
+            $geo = self::normalizeIpInfo($info);
+            self::saveIpGeo($ip, $geo['country'], $geo['province']);
+            return ['country' => $geo['country'], 'province' => $geo['province'], 'city' => ''];
+        }
+
+        // 外部 IP 库不可用时，退回 CDN 国家/地区头；仍不解析城市
+        $get = static function (string $k) use ($headers) {
             return trim((string) ($headers[$k] ?? ''));
         };
-        $cc   = strtoupper($get('cf-ipcountry') ?: $get('x-country-code'));
-        $city = $get('cf-ipcity') ?: $get('x-city');
+        $cc = strtoupper($get('cf-ipcountry') ?: $get('x-country-code'));
         $region = $get('cf-region') ?: $get('x-region');
-
         $country = $cc !== '' ? (self::COUNTRY[$cc] ?? $cc) : '';
-        $province = $region !== '' ? $region : $country;
-
-        return [
+        $province = $region !== '' && !preg_match('/^[A-Z0-9\-]{1,8}$/', $region) ? $region : $country;
+        $geo = [
             'country'  => $country !== '' ? $country : '未知',
             'province' => $province !== '' ? $province : '未知',
-            'city'     => $city,
         ];
+        self::saveIpGeo($ip, $geo['country'], $geo['province']);
+
+        return ['country' => $geo['country'], 'province' => $geo['province'], 'city' => ''];
+    }
+
+    /** 调用 ip-api 解析单个 IP；失败返回 null，不影响访问统计 */
+    private static function ipApi(string $ip): ?array
+    {
+        $url = 'http://ip-api.com/json/' . rawurlencode($ip) .
+            '?lang=zh-CN&fields=status,message,country,countryCode,regionName';
+        $ctx = stream_context_create([
+            'http' => [
+                'method'  => 'GET',
+                'timeout' => 0.8,
+                'header'  => "Connection: close\r\n",
+            ],
+        ]);
+        $raw = @file_get_contents($url, false, $ctx);
+        if ($raw === false || $raw === '') {
+            return null;
+        }
+        $data = json_decode($raw, true);
+        if (!is_array($data) || ($data['status'] ?? '') !== 'success') {
+            return null;
+        }
+        return $data;
+    }
+
+    private static function normalizeIpApi(array $data): array
+    {
+        $cc = strtoupper(trim((string) ($data['countryCode'] ?? '')));
+        $country = trim((string) ($data['country'] ?? ''));
+        if ($country === '') {
+            $country = $cc !== '' ? (self::COUNTRY[$cc] ?? $cc) : '未知';
+        }
+
+        // 国内只到省级；海外只显示国家，避免展示城市等更细位置
+        $region = trim((string) ($data['regionName'] ?? ''));
+        if ($cc === 'CN') {
+            $province = $region !== '' ? $region : $country;
+        } else {
+            $province = $country;
+        }
+        if ($province === '') {
+            $province = '未知';
+        }
+
+        return ['country' => $country, 'province' => $province];
+    }
+
+    /** ip-api 失败时的备用 IP 库；只取国家和省份 */
+    private static function ipInfo(string $ip): ?array
+    {
+        $url = 'https://ipinfo.io/' . rawurlencode($ip) . '/json';
+        $ctx = stream_context_create([
+            'http' => [
+                'method'  => 'GET',
+                'timeout' => 1.2,
+                'header'  => "Connection: close\r\n",
+            ],
+        ]);
+        $raw = @file_get_contents($url, false, $ctx);
+        if ($raw === false || $raw === '') {
+            return null;
+        }
+        $data = json_decode($raw, true);
+        return is_array($data) ? $data : null;
+    }
+
+    private static function normalizeIpInfo(array $data): array
+    {
+        $cc = strtoupper(trim((string) ($data['country'] ?? '')));
+        $country = (string) ($data['country_name'] ?? '');
+        if ($country === '') {
+            $country = $cc !== '' ? (self::COUNTRY[$cc] ?? $cc) : '未知';
+        }
+
+        $region = trim((string) ($data['region'] ?? ''));
+        if ($cc === 'CN' || $cc === 'HK' || $cc === 'MO' || $cc === 'TW') {
+            $map = [
+                'Anhui' => '安徽', 'Fujian' => '福建', 'Gansu' => '甘肃', 'Guangdong' => '广东',
+                'Guangxi' => '广西', 'Guizhou' => '贵州', 'Hainan' => '海南', 'Hebei' => '河北',
+                'Heilongjiang' => '黑龙江', 'Henan' => '河南', 'Hubei' => '湖北', 'Hunan' => '湖南',
+                'Jiangsu' => '江苏', 'Jiangxi' => '江西', 'Jilin' => '吉林', 'Liaoning' => '辽宁',
+                'Inner Mongolia' => '内蒙古', 'Ningxia' => '宁夏', 'Qinghai' => '青海', 'Shaanxi' => '陕西',
+                'Shandong' => '山东', 'Shanxi' => '山西', 'Sichuan' => '四川', 'Tibet' => '西藏',
+                'Xinjiang' => '新疆', 'Yunnan' => '云南', 'Zhejiang' => '浙江',
+                'Beijing' => '北京市', 'Tianjin' => '天津市', 'Shanghai' => '上海市', 'Chongqing' => '重庆市',
+                'Hong Kong' => '香港', 'Macau' => '澳门', 'Taiwan' => '台湾',
+            ];
+            $province = $map[$region] ?? ($region !== '' ? $region : $country);
+        } else {
+            $province = $country;
+        }
+
+        return ['country' => $country !== '' ? $country : '未知', 'province' => $province !== '' ? $province : '未知'];
+    }
+
+    private static function saveIpGeo(string $ip, string $country, string $province): void
+    {
+        try {
+            $now = date('Y-m-d H:i:s');
+            $exists = Db::name('stat_ip_geo')->where('ip', $ip)->find();
+            if ($exists) {
+                Db::name('stat_ip_geo')->where('ip', $ip)->update([
+                    'country'    => mb_substr($country, 0, 60),
+                    'province'   => mb_substr($province, 0, 60),
+                    'updated_at' => $now,
+                ]);
+            } else {
+                Db::name('stat_ip_geo')->insert([
+                    'ip'         => $ip,
+                    'country'    => mb_substr($country, 0, 60),
+                    'province'   => mb_substr($province, 0, 60),
+                    'updated_at' => $now,
+                ]);
+            }
+        } catch (\Throwable $e) {
+        }
+    }
+
+    /** 批量回填历史 IP 归属地，并清空已采集的城市级信息 */
+    public static function backfillIpGeo(int $limit = 500): array
+    {
+        self::ensureTables();
+        $limit = max(1, min(1000, $limit));
+        $rows = Db::query(
+            'SELECT DISTINCT `v`.`ip` AS ip
+             FROM `stat_visits` `v`
+             LEFT JOIN `stat_ip_geo` `g` ON `g`.`ip` = `v`.`ip`
+             WHERE `v`.`ip` <> ""
+               AND `v`.`ip` NOT REGEXP "^(10[.]|127[.]|192[.]168[.]|172[.](1[6-9]|2[0-9]|3[0-1])[.])"
+               AND (`g`.`ip` IS NULL OR `g`.`province` = "未知")
+             ORDER BY `v`.`ip` LIMIT ' . $limit
+        );
+        $ips = array_values(array_filter(array_map(static function ($r) {
+            return (string) ($r['ip'] ?? '');
+        }, $rows)));
+
+        $done = 0;
+        $dates = [];
+        foreach (array_chunk($ips, 100) as $chunk) {
+            $payload = [];
+            foreach ($chunk as $ip) {
+                $payload[] = ['query' => $ip];
+            }
+            $ctx = stream_context_create([
+                'http' => [
+                    'method'  => 'POST',
+                    'timeout' => 10,
+                    'header'  => "Content-Type: application/json\r\nConnection: close\r\n",
+                    'content' => json_encode($payload, JSON_UNESCAPED_UNICODE),
+                ],
+            ]);
+            $raw = @file_get_contents(
+                'http://ip-api.com/batch?lang=zh-CN&fields=status,message,country,countryCode,regionName,query',
+                false,
+                $ctx
+            );
+            $list = json_decode((string) $raw, true);
+            if (!is_array($list)) {
+                continue;
+            }
+
+            foreach ($list as $item) {
+                $ip = (string) ($item['query'] ?? '');
+                if ($ip === '') {
+                    continue;
+                }
+                if (($item['status'] ?? '') === 'success') {
+                    $geo = self::normalizeIpApi($item);
+                } else {
+                    $geo = ['country' => '未知', 'province' => '未知'];
+                }
+                self::saveIpGeo($ip, $geo['country'], $geo['province']);
+                Db::execute(
+                    'UPDATE `stat_visits` SET `country`=?, `province`=?, `city`="" WHERE `ip`=?',
+                    [$geo['country'], $geo['province'], $ip]
+                );
+                Db::execute(
+                    'UPDATE `stat_sessions` SET `province`=?, `city`="" WHERE `ip`=?',
+                    [$geo['province'], $ip]
+                );
+                $done++;
+            }
+        }
+
+        // 批量接口整包失败时，对仍无有效归属的 IP 走单条解析和备用接口
+        foreach ($ips as $ip) {
+            $cached = null;
+            try {
+                $cached = Db::name('stat_ip_geo')->where('ip', $ip)->find();
+            } catch (\Throwable $e) {
+            }
+            if ($cached && ($cached['province'] ?? '') !== '未知') {
+                continue;
+            }
+
+            $geo = self::geo($ip);
+            Db::execute(
+                'UPDATE `stat_visits` SET `country`=?, `province`=?, `city`="" WHERE `ip`=?',
+                [$geo['country'], $geo['province'], $ip]
+            );
+            Db::execute(
+                'UPDATE `stat_sessions` SET `province`=?, `city`="" WHERE `ip`=?',
+                [$geo['province'], $ip]
+            );
+            $done++;
+        }
+
+        try {
+            $dateRows = Db::query('SELECT DISTINCT `stat_date` AS d FROM `stat_visits`');
+            foreach ($dateRows as $r) {
+                $dates[] = (string) $r['d'];
+            }
+        } catch (\Throwable $e) {
+        }
+
+        return ['ips' => count($ips), 'updated' => $done, 'dates' => $dates];
     }
 
     private static function isPrivateIp(string $ip): bool
@@ -1300,7 +1555,7 @@ class Stat
                 $r['title'] = $titles[(string) $r['exit_url']] ?? '';
                 $r['source_label'] = self::sourceLabel((string) $r['source']);
                 $r['device_label'] = self::deviceLabel((string) $r['device']);
-                $r['region_label'] = (string) ($r['province'] !== '' ? $r['province'] : ($r['city'] !== '' ? $r['city'] : '未知'));
+                $r['region_label'] = (string) ($r['province'] !== '' && $r['province'] !== '未知' ? $r['province'] : '未知');
                 $r['ago'] = max(0, $now - strtotime((string) $r['ended_at']));
                 $r['live_seconds'] = max((int) $r['duration'], $r['ago']);
             }
