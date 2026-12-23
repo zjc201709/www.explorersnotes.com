@@ -1219,7 +1219,10 @@ class Stat
                      WHEN `pageviews` <= 20 THEN "11-20"
                      ELSE "20+"
                    END AS `bucket`,
-                   COUNT(*) AS vv, SUM(`pageviews`) AS pv, SUM(`bounced`) AS bounced
+                   COUNT(*) AS vv,
+                   COUNT(DISTINCT `visitor_id`) AS uv,
+                   SUM(`pageviews`) AS pv,
+                   SUM(`bounced`) AS bounced
                  FROM `stat_sessions` WHERE `stat_date` BETWEEN ? AND ?
                  GROUP BY `bucket`',
                 [$from, $to]
@@ -1229,6 +1232,7 @@ class Stat
                 $depth[(string) $r['bucket']] = [
                     'bucket'  => (string) $r['bucket'],
                     'vv'      => (int) $r['vv'],
+                    'uv'      => (int) $r['uv'],
                     'pv'      => (int) $r['pv'],
                     'bounced' => (int) $r['bounced'],
                 ];
@@ -1324,7 +1328,9 @@ class Stat
             );
             $enTotal = (int) ($cnt[0]['c'] ?? 0);
             $rows = Db::query(
-                'SELECT `entry_url` AS url, COUNT(*) AS vv, SUM(`bounced`) AS bounced,
+                'SELECT `entry_url` AS url, COUNT(*) AS vv,
+                        COUNT(DISTINCT `visitor_id`) AS uv,
+                        SUM(`bounced`) AS bounced,
                         SUM(`pageviews`) AS pv, SUM(`duration`) AS dur
                  FROM `stat_sessions` WHERE `stat_date` BETWEEN ? AND ?
                  GROUP BY `entry_url` ORDER BY vv DESC LIMIT ' . $size . ' OFFSET ' . $offset($enPage),
@@ -1351,6 +1357,7 @@ class Stat
                     'url'      => (string) $r['url'],
                     'title'    => $titles[(string) $r['url']] ?? (string) $r['url'],
                     'vv'       => $vv,
+                    'uv'       => (int) $r['uv'],
                     'pv'       => (int) $r['pv'],
                     'bounce'   => $vv > 0 ? round((int) $r['bounced'] / $vv * 100, 2) : 0,
                     'avg_time' => $vv > 0 ? (int) round((int) $r['dur'] / $vv) : 0,

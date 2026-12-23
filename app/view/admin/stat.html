@@ -143,7 +143,7 @@ html[data-theme="dark"] .stat-card b { color: #e6edf3; }
 <div class="stat-panel">
     <h2>入口页面 <small>访客进入站点时打开的第一个页面</small></h2>
     <table>
-        <thead><tr><th>入口页面</th><th class="num">访问次数</th><th class="num">浏览量</th><th class="num">跳出率</th><th class="num">平均时长</th></tr></thead>
+        <thead><tr><th>入口页面</th><th class="num">访问次数</th><th class="num">UV</th><th class="num">浏览量</th><th class="num">跳出率</th><th class="num">平均时长</th></tr></thead>
         <tbody id="tb-entries">
         {if $rep.entries}
         {foreach $rep.entries as $e}
@@ -153,13 +153,14 @@ html[data-theme="dark"] .stat-card b { color: #e6edf3; }
                 <div class="muted" style="font-size:12px;">{$e.url}</div>
             </td>
             <td class="num">{$e.vv}</td>
+            <td class="num">{$e.uv}</td>
             <td class="num">{$e.pv}</td>
             <td class="num">{$e.bounce}%</td>
             <td class="num">{:human_seconds((int) $e.avg_time)}</td>
         </tr>
         {/foreach}
         {else /}
-        <tr><td colspan="5" class="muted">这段时间还没有数据</td></tr>
+        <tr><td colspan="6" class="muted">这段时间还没有数据</td></tr>
         {/if}
         </tbody>
     </table>
@@ -174,7 +175,7 @@ html[data-theme="dark"] .stat-card b { color: #e6edf3; }
 <div class="stat-panel">
     <h2>访问深度 <small>一次访问看了几个页面</small></h2>
     <table>
-        <thead><tr><th>访问深度</th><th class="num">访问次数</th><th class="num">占比</th><th class="num">贡献 PV</th><th class="num">人均页数</th></tr></thead>
+        <thead><tr><th>访问深度</th><th class="num">访问次数</th><th class="num">占比</th><th class="num">贡献 PV</th><th class="num">UV</th><th class="num">人均页数</th></tr></thead>
         <tbody id="tb-depth">
         {if $rep.depth}
         {foreach $rep.depth as $d}
@@ -183,11 +184,12 @@ html[data-theme="dark"] .stat-card b { color: #e6edf3; }
             <td class="num">{$d.vv}</td>
             <td class="num">{$d.share}%</td>
             <td class="num">{$d.pv}</td>
+            <td class="num">{$d.uv}</td>
             <td class="num">{$d.skip}</td>
         </tr>
         {/foreach}
         {else /}
-        <tr><td colspan="5" class="muted">这段时间还没有数据</td></tr>
+        <tr><td colspan="6" class="muted">这段时间还没有数据</td></tr>
         {/if}
         </tbody>
     </table>
@@ -429,10 +431,10 @@ html[data-theme="dark"] .stat-card b { color: #e6edf3; }
         h = '';
         (d.entries || []).forEach(function (e) {
             h += '<tr>' + urlCell(e.url, e.title) +
-                '<td class="num">' + e.vv + '</td><td class="num">' + e.pv + '</td>' +
+                '<td class="num">' + e.vv + '</td><td class="num">' + (e.uv || 0) + '</td><td class="num">' + e.pv + '</td>' +
                 '<td class="num">' + e.bounce + '%</td><td class="num">' + human(e.avg_time) + '</td></tr>';
         });
-        fill('entries', h || MUTED.replace('%s', 5));
+        fill('entries', h || MUTED.replace('%s', 6));
 
         h = '';
         (d.pages || []).forEach(function (p) {
@@ -445,9 +447,9 @@ html[data-theme="dark"] .stat-card b { color: #e6edf3; }
             var label = x.bucket === '1' ? '1 页（跳出）' : (x.bucket === '20+' ? '20 页以上' : x.bucket + ' 页');
             h += '<tr><td>' + esc(label) + '</td><td class="num">' + x.vv + '</td>' +
                 '<td class="num">' + x.share + '%</td><td class="num">' + x.pv + '</td>' +
-                '<td class="num">' + x.skip + '</td></tr>';
+                '<td class="num">' + (x.uv || 0) + '</td><td class="num">' + x.skip + '</td></tr>';
         });
-        fill('depth', h || MUTED.replace('%s', 5));
+        fill('depth', h || MUTED.replace('%s', 6));
 
         h = '';
         (d.events || []).forEach(function (e) {
