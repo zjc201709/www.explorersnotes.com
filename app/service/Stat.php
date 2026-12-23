@@ -1385,8 +1385,30 @@ class Stat
                  GROUP BY `region` ORDER BY pv DESC LIMIT ' . $size . ' OFFSET ' . $offset($rgPage),
                 [$from, $to]
             );
+            $regionUv = [];
+            if ($rows) {
+                $regionNames = array_values(array_unique(array_map(static function ($r) {
+                    return (string) $r['region'];
+                }, $rows)));
+                $in = implode(',', array_fill(0, count($regionNames), '?'));
+                $uvRows = Db::query(
+                    'SELECT `province` AS region, COUNT(DISTINCT `visitor_id`) AS uv
+                     FROM `stat_visits`
+                     WHERE `stat_date` BETWEEN ? AND ? AND `province` IN (' . $in . ')
+                     GROUP BY `province`',
+                    array_merge([$from, $to], $regionNames)
+                );
+                foreach ($uvRows as $uv) {
+                    $regionUv[(string) $uv['region']] = (int) $uv['uv'];
+                }
+            }
             foreach ($rows as $r) {
-                $regions[] = ['region' => (string) $r['region'], 'pv' => (int) $r['pv']];
+                $region = (string) $r['region'];
+                $regions[] = [
+                    'region' => $region,
+                    'pv'     => (int) $r['pv'],
+                    'uv'     => $regionUv[$region] ?? 0,
+                ];
             }
         } catch (\Throwable $e) {
         }

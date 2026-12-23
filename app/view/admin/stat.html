@@ -92,7 +92,7 @@ html[data-theme="dark"] .stat-card b { color: #e6edf3; }
 
 <div class="stat-grid">
     <div class="stat-panel">
-        <h2>地区分布 <small>依据 CDN 地理头 / 未知表示未识别</small></h2>
+        <h2>地区分布 <small>按 IP 解析，仅显示省级/国家</small></h2>
         <div class="body"><div id="chart-region" class="stat-chart-sm"></div></div>
     </div>
     <div class="stat-panel">
@@ -119,16 +119,16 @@ html[data-theme="dark"] .stat-card b { color: #e6edf3; }
 </div>
 
 <div class="stat-panel">
-    <h2>地区明细 <small>按浏览量</small></h2>
+    <h2>地区明细 <small>按浏览量排序</small></h2>
     <table>
-        <thead><tr><th>地区</th><th class="num">PV</th></tr></thead>
+        <thead><tr><th>地区</th><th class="num">PV</th><th class="num">UV</th></tr></thead>
         <tbody id="tb-regions">
         {if $rep.regions}
         {foreach $rep.regions as $r}
-        <tr><td>{$r.region|default='未知'}</td><td class="num">{$r.pv}</td></tr>
+        <tr><td>{$r.region|default='未知'}</td><td class="num">{$r.pv}</td><td class="num">{$r.uv}</td></tr>
         {/foreach}
         {else /}
-        <tr><td colspan="2" class="muted">这段时间还没有数据</td></tr>
+        <tr><td colspan="3" class="muted">这段时间还没有数据</td></tr>
         {/if}
         </tbody>
     </table>
@@ -356,11 +356,16 @@ html[data-theme="dark"] .stat-card b { color: #e6edf3; }
 
         var reg = (d.regions || []).slice(0, 10).reverse();
         chart('chart-region', {
+            color: ['#2563eb', '#22c55e'],
             tooltip: { trigger: 'axis', axisPointer: { type: 'shadow' } },
-            grid: { left: 80, right: 24, top: 16, bottom: 24 },
+            legend: { top: 0, textStyle: { color: textColor } },
+            grid: { left: 80, right: 24, top: 36, bottom: 24 },
             xAxis: { type: 'value', axisLabel: { color: axis }, splitLine: { lineStyle: { color: split } } },
             yAxis: { type: 'category', data: reg.map(function (r) { return r.region; }), axisLabel: { color: axis }, axisLine: { lineStyle: { color: split } } },
-            series: [{ type: 'bar', data: reg.map(function (r) { return r.pv; }), barMaxWidth: 16, itemStyle: { color: '#2563eb', borderRadius: [0, 4, 4, 0] } }]
+            series: [
+                { name: 'PV', type: 'bar', data: reg.map(function (r) { return r.pv; }), barMaxWidth: 12, itemStyle: { borderRadius: [0, 4, 4, 0] } },
+                { name: 'UV', type: 'bar', data: reg.map(function (r) { return r.uv || 0; }), barMaxWidth: 12, itemStyle: { borderRadius: [0, 4, 4, 0] } }
+            ]
         });
     }
 
@@ -417,9 +422,9 @@ html[data-theme="dark"] .stat-card b { color: #e6edf3; }
 
         h = '';
         (d.regions || []).forEach(function (r) {
-            h += '<tr><td>' + esc(r.region || '未知') + '</td><td class="num">' + r.pv + '</td></tr>';
+            h += '<tr><td>' + esc(r.region || '未知') + '</td><td class="num">' + r.pv + '</td><td class="num">' + (r.uv || 0) + '</td></tr>';
         });
-        fill('regions', h || MUTED.replace('%s', 2));
+        fill('regions', h || MUTED.replace('%s', 3));
 
         h = '';
         (d.entries || []).forEach(function (e) {
