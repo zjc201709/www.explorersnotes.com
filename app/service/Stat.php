@@ -778,6 +778,58 @@ class Stat
         return $done;
     }
 
+    /**
+     * 打开报表时补算缺失/未完成的日期：
+     * - 往日：聚合时间早于「次日 01:00」（给跨零点会话留一点收尾时间）就重算；
+     * - 当天：聚合结果超过 30 秒则刷新，避免实时数据与日汇总长时间不一致。
+     */
+    public static function ensureRangeAggregate(string $from, string $to): array
+    {
+        self::ensureTables();
+
+        $today = date('Y-m-d');
+        $map = [];
+        try {
+            foreach (Db::name('stat_daily')->whereBetween('stat_date', [$from, $to])->select()->toArray() as $row) {
+                $map[(string) $row['stat_date']] = $row;
+            }
+        } catch (\Throwable $e) {
+            $map = [];
+        }
+
+        $need = [];
+        $cursor = strtotime($from);
+        $end = strtotime($to);
+        while ($cursor !== false && $end !== false && $cursor <= $end) {
+            $date = date('Y-m-d', $cursor);
+            if ($date > $today) {
+                break;
+            }
+
+            $row = $map[$date] ?? null;
+            if ($date === $today) {
+                $staleAfter = time() - 30;
+            } else {
+                $staleAfter = strtotime($date . ' +1 day +1 hour');
+            }
+
+            $updatedAt = $row ? strtotime((string) ($row['updated_at'] ?? '')) : false;
+            if (!$row || $updatedAt === false || $updatedAt < $staleAfter) {
+                $need[] = $date;
+            }
+            $cursor = strtotime('+1 day', $cursor);
+        }
+
+        $done = [];
+        foreach ($need as $date) {
+            try {
+                $done[] = self::aggregate($date);
+            } catch (\Throwable $e) {
+            }
+        }
+        return $done;
+    }
+
     /** 清理过期明细（保留 KEEP_DAYS 天） */
     public static function prune(int $keepDays = self::KEEP_DAYS): int
     {
@@ -813,6 +865,9 @@ class Stat
     {
         self::ensureTables();
         [$from, $to] = self::dateRange($from, $to);
+
+        // 自动补算缺失或仍在变化的日聚合，避免区间汇总用旧快照、单日明细用实时数据
+        self::ensureRangeAggregate($from, $to);
 
         // 每块明细列表的分页大小与页码
         $size = 10;
