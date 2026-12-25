@@ -10,10 +10,11 @@
 .ad-head .ad-spacer { flex: 1 1 auto; }
 .ad-item { background: #fff; border: 1px solid #dcdcde; border-radius: 6px; }
 .ad-item-head { display: flex; align-items: center; gap: 10px; padding: 12px 18px; }
-.ad-item-head .ad-title { font-size: 13.5px; font-weight: 600; color: #1d2327; max-width: 380px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ad-item-head .ad-title { font-size: 13.5px; font-weight: 600; color: #1d2327; max-width: 340px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .ad-type { display: inline-block; padding: 1px 9px; border-radius: 10px; font-size: 11.5px; }
 .ad-type.open { background: #eaf4fe; color: #1677ff; }
 .ad-type.target { background: #fff5e6; color: #d97706; }
+.ad-kind { display: inline-block; padding: 1px 9px; border-radius: 10px; font-size: 11.5px; background: #f1f3f5; color: #5b626b; }
 .ad-slots { font-size: 12px; color: #8c8f94; }
 .ad-bind { font-size: 12.5px; color: #16a97a; }
 .ad-bind.none { color: #8c8f94; }
@@ -30,7 +31,7 @@
 .ad-modal { position: fixed; inset: 0; z-index: 800; display: flex; align-items: flex-start; justify-content: center; padding: 40px 16px; }
 .ad-modal[hidden] { display: none; }
 .ad-modal-mask { position: absolute; inset: 0; background: rgba(16, 24, 40, .45); }
-.ad-modal-card { position: relative; width: 100%; max-width: 960px; max-height: calc(100vh - 80px); background: #fff; border-radius: 8px; box-shadow: 0 18px 50px rgba(0,0,0,.18); display: flex; flex-direction: column; overflow: hidden; }
+.ad-modal-card { position: relative; width: 100%; max-width: 980px; max-height: calc(100vh - 80px); background: #fff; border-radius: 8px; box-shadow: 0 18px 50px rgba(0,0,0,.18); display: flex; flex-direction: column; overflow: hidden; }
 .ad-modal-head { display: flex; align-items: center; padding: 14px 20px; border-bottom: 1px solid #f0f0f1; }
 .ad-modal-head b { font-size: 15px; color: #1d2327; flex: 1 1 auto; }
 .ad-modal-x { border: 0; background: none; font-size: 20px; line-height: 1; color: #8c8f94; cursor: pointer; }
@@ -39,6 +40,7 @@
 .ad-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px 18px; }
 .ad-field { display: flex; flex-direction: column; gap: 6px; }
 .ad-field.full { grid-column: 1 / -1; }
+.ad-field[hidden] { display: none !important; }
 .ad-field label.fl { font-size: 12.5px; font-weight: 600; color: #1d2327; }
 .ad-field input[type=text], .ad-field input[type=number], .ad-field textarea {
   width: 100%; height: 34px; padding: 0 10px; border: 1px solid #dcdcde; border-radius: 4px; font-size: 13px; background: #fff; box-sizing: border-box;
@@ -48,11 +50,25 @@
 .ad-check label { display: inline-flex; align-items: center; gap: 6px; font-size: 13px; color: #3c434a; }
 .ad-radios { display: flex; flex-direction: column; gap: 8px; padding-top: 4px; }
 .ad-radios label { display: inline-flex; align-items: flex-start; gap: 8px; font-size: 13px; color: #3c434a; }
+.ad-radios.inline { flex-direction: row; gap: 22px; }
 .ad-radios .ad-radio-tip { display: block; font-size: 12px; color: #8c8f94; }
 .ad-img-row { display: flex; align-items: center; gap: 10px; }
 .ad-img-row input[type=text] { flex: 1 1 auto; }
 .ad-img-preview { width: 120px; height: 64px; border: 1px solid #e5e5e5; border-radius: 4px; background: #f6f7f7; object-fit: cover; flex: 0 0 120px; }
 .ad-img-preview.is-empty { display: none; }
+
+/* 实时预览 */
+.ad-preview { border: 1px dashed #dcdcde; border-radius: 8px; background: #f6f7f9; padding: 14px; }
+.ad-preview-card { position: relative; background: #fff; border: 1px solid #eef1f5; border-radius: 10px; padding: 14px; }
+.ad-preview-img { display: block; width: 100%; height: auto; border-radius: 8px; }
+.ad-preview-img[hidden] { display: none; }
+.ad-preview-img + .ad-preview-rich:not(:empty) { margin-top: 12px; }
+.ad-preview-rich { font-size: 14px; line-height: 1.75; color: #333; word-break: break-word; }
+.ad-preview-rich:empty { display: none; }
+.ad-preview-rich img { max-width: 100%; height: auto; border-radius: 8px; }
+.ad-preview-tag { position: absolute; top: 10px; right: 10px; font-size: 10.5px; color: #9aa4b2; border: 1px solid #e5e7eb; border-radius: 8px; padding: 0 6px; line-height: 16px; background: #fff; }
+.ad-preview-tag[hidden] { display: none; }
+.ad-preview-empty { font-size: 12.5px; color: #a0a6ae; padding: 6px 2px; }
 @media (max-width: 860px) { .ad-grid { grid-template-columns: 1fr; } .ad-modal { padding: 16px 8px; } }
 </style>
 
@@ -78,6 +94,7 @@
   <div class="ad-item">
     <div class="ad-item-head">
       <span class="ad-title">{$r.title|default='（未命名）'}</span>
+      <span class="ad-kind">{if ($r.kind ?? '') == 'text'}文字{else /}图片{/if}</span>
       <span class="ad-type {if $r.type == 1}target{else /}open{/if}">{if $r.type == 1}定向{else /}开放{/if}</span>
       <span class="ad-slots">
         {foreach $slotOpts as $sk => $sv}
@@ -121,23 +138,34 @@
             <label class="fl">跳转链接</label>
             <input type="text" name="link" id="ad-link" maxlength="255" placeholder="https://…，可留空">
           </div>
+
           <div class="ad-field full">
-            <label class="fl">广告图片（可选，图片广告从图库选图；文字广告留空填正文）</label>
+            <label class="fl">广告形态</label>
+            <div class="ad-radios inline">
+              <label><input type="radio" name="kind" value="image" checked> <span>图片广告<span class="ad-radio-tip">只看图片，从图库选图</span></span></label>
+              <label><input type="radio" name="kind" value="text"> <span>文字广告<span class="ad-radio-tip">用富文本编辑器写内容</span></span></label>
+            </div>
+          </div>
+
+          <div class="ad-field full" id="ad-f-image">
+            <label class="fl">广告图片</label>
             <div class="ad-img-row">
               <input type="text" name="image" id="ad-image" class="ad-img-input" maxlength="255" placeholder="图片地址，或点右侧按钮从图库选择">
-              <img class="ad-img-preview is-empty" alt="">
               <button type="button" class="btn-ghost ad-pick">图库选择</button>
               <button type="button" class="ad-del ad-img-clear" style="border:0;background:none;color:#d93026;cursor:pointer;font-size:12.5px;">清除</button>
             </div>
           </div>
-          <div class="ad-field full">
-            <label class="fl">广告正文（文字广告用富文本编辑，前台只显示这里的内容）</label>
-            <textarea name="content" id="ad-content" data-rte rows="8" placeholder="可直接写文字、加粗、插图、加链接等；留空则只显示图片"></textarea>
+
+          <div class="ad-field full" id="ad-f-content" hidden>
+            <label class="fl">广告正文（富文本，支持加粗、列表、插图、链接等）</label>
+            <textarea name="content" id="ad-content" data-rte rows="8" placeholder="文字广告的内容写在这里"></textarea>
           </div>
+
           <div class="ad-field full">
-            <label class="fl">广告描述（纯文字备用，未填正文时显示）</label>
-            <textarea name="description" id="ad-description" maxlength="500" rows="2" placeholder="一句话简介，可留空"></textarea>
+            <label class="fl">广告备注（仅后台记录，前台不展示）</label>
+            <textarea name="description" id="ad-description" maxlength="500" rows="2" placeholder="投放说明、对接人、到期时间等，可留空"></textarea>
           </div>
+
           <div class="ad-field">
             <label class="fl">展示位置（可多选）</label>
             <div class="ad-checks">
@@ -168,6 +196,18 @@
             <label class="fl">排序（越小越靠前）</label>
             <input type="number" name="sort" id="ad-sort" value="0" min="0">
           </div>
+
+          <div class="ad-field full">
+            <label class="fl">前台实时预览</label>
+            <div class="ad-preview">
+              <div class="ad-preview-card">
+                <img class="ad-preview-img" alt="" hidden>
+                <div class="ad-preview-rich"></div>
+                <span class="ad-preview-tag">广告</span>
+              </div>
+              <div class="ad-preview-empty" hidden>还没有内容，选择图库图片或填写正文后这里会实时显示。</div>
+            </div>
+          </div>
         </div>
       </div>
       <div class="ad-modal-foot">
@@ -185,11 +225,59 @@ var AD_ROWS = {:json_encode($rows, JSON_UNESCAPED_UNICODE | JSON_HEX_TAG | JSON_
   var modal = document.getElementById('ad-modal');
   var form = document.getElementById('ad-form');
   var modalTitle = document.getElementById('ad-modal-title');
+  var fImage = document.getElementById('ad-f-image');
+  var fContent = document.getElementById('ad-f-content');
 
-  function field(name) { return form.elements[name]; }
-  function setPreview() {
+  function currentKind() {
+    var r = form.querySelector('input[name="kind"]:checked');
+    return r ? r.value : 'image';
+  }
+
+  function richHtml() {
+    var wrap = form.querySelector('.rte');
+    var body = wrap ? wrap.querySelector('.rte-body') : null;
+    if (body) return body.innerHTML;
+    var ta = document.getElementById('ad-content');
+    return ta ? ta.value : '';
+  }
+
+  /* 实时预览：图片 / 富文本 / 角标 三联联动 */
+  function refreshPreview() {
+    var kind = currentKind();
+    var img = document.getElementById('ad-image').value.trim();
+    var tag = document.getElementById('ad-tag').value.trim();
+    var html = kind === 'text' ? richHtml() : '';
+
+    var pImg = document.querySelector('.ad-preview-img');
+    var pRich = document.querySelector('.ad-preview-rich');
+    var pTag = document.querySelector('.ad-preview-tag');
+    var pEmpty = document.querySelector('.ad-preview-empty');
+
+    if (kind === 'image' && img) {
+      pImg.src = img; pImg.hidden = false;
+    } else {
+      pImg.hidden = true; pImg.removeAttribute('src');
+    }
+    pRich.innerHTML = (kind === 'text' && html) ? html : '';
+
+    if (tag) { pTag.textContent = tag; pTag.hidden = false; }
+    else { pTag.hidden = true; }
+
+    var hasContent = !pImg.hidden || pRich.innerHTML.trim() !== '';
+    pEmpty.hidden = hasContent;
+  }
+
+  function toggleKind() {
+    var kind = currentKind();
+    fImage.hidden = kind !== 'image';
+    fContent.hidden = kind !== 'text';
+    refreshPreview();
+  }
+
+  function setPreviewThumb() {
     var input = document.getElementById('ad-image');
     var img = form.querySelector('.ad-img-preview');
+    if (!img) return;
     var v = input.value.trim();
     if (v) { img.src = v; img.classList.remove('is-empty'); }
     else { img.classList.add('is-empty'); img.removeAttribute('src'); }
@@ -201,7 +289,6 @@ var AD_ROWS = {:json_encode($rows, JSON_UNESCAPED_UNICODE | JSON_HEX_TAG | JSON_
     if (old && old.parentNode) old.parentNode.removeChild(old);
     var ta = document.getElementById('ad-content');
     var fresh = ta.cloneNode(false);
-    // cloneNode 会带上 data-rte-ready，必须清掉，否则 init() 会跳过不重建
     fresh.removeAttribute('data-rte-ready');
     fresh.removeAttribute('hidden');
     fresh.style.display = '';
@@ -209,6 +296,14 @@ var AD_ROWS = {:json_encode($rows, JSON_UNESCAPED_UNICODE | JSON_HEX_TAG | JSON_
     fresh.value = html || '';
     ta.parentNode.replaceChild(fresh, ta);
     if (window.SyrEditor) window.SyrEditor.init();
+    var wrap = form.querySelector('.rte');
+    if (wrap) {
+      var body = wrap.querySelector('.rte-body');
+      if (body) body.addEventListener('input', refreshPreview);
+      wrap.addEventListener('keyup', refreshPreview);
+      wrap.addEventListener('change', refreshPreview);
+    }
+    refreshPreview();
   }
 
   function openModal(row) {
@@ -222,6 +317,11 @@ var AD_ROWS = {:json_encode($rows, JSON_UNESCAPED_UNICODE | JSON_HEX_TAG | JSON_
     document.getElementById('ad-sort').value = isEdit ? (row.sort || 0) : 0;
     document.getElementById('ad-tag').value = isEdit ? (row.tag === null || row.tag === undefined ? '广告' : row.tag) : '广告';
 
+    var kind = isEdit ? (row.kind || (row.image && !row.content ? 'image' : 'text')) : 'image';
+    form.querySelectorAll('input[name="kind"]').forEach(function (r) {
+      r.checked = r.value === kind;
+    });
+
     var slots = isEdit ? (row.slot_list || []) : ['article'];
     form.querySelectorAll('input[name="slots[]"]').forEach(function (cb) {
       cb.checked = slots.indexOf(cb.value) !== -1;
@@ -233,9 +333,10 @@ var AD_ROWS = {:json_encode($rows, JSON_UNESCAPED_UNICODE | JSON_HEX_TAG | JSON_
       r.checked = String(r.value) === String(isEdit ? (row.status ? 1 : 0) : 1);
     });
 
-    setPreview();
+    setPreviewThumb();
     modal.hidden = false;
     document.body.style.overflow = 'hidden';
+    toggleKind();
     mountRich(isEdit ? (row.content || '') : '');
   }
 
@@ -252,20 +353,30 @@ var AD_ROWS = {:json_encode($rows, JSON_UNESCAPED_UNICODE | JSON_HEX_TAG | JSON_
     if (e.key === 'Escape' && !modal.hidden) closeModal();
   });
 
-  document.getElementById('ad-image').addEventListener('input', setPreview);
+  form.querySelectorAll('input[name="kind"]').forEach(function (r) {
+    r.addEventListener('change', toggleKind);
+  });
+
+  document.getElementById('ad-image').addEventListener('input', function () {
+    setPreviewThumb();
+    refreshPreview();
+  });
+  document.getElementById('ad-tag').addEventListener('input', refreshPreview);
 
   form.querySelector('.ad-pick').addEventListener('click', function () {
     if (!(window.SyrEditor && window.SyrEditor.openMedia)) { alert('图库未加载，请刷新页面重试'); return; }
     window.SyrEditor.openMedia(function (item) {
       if (!item || !item.url) return;
       document.getElementById('ad-image').value = item.url;
-      setPreview();
+      setPreviewThumb();
+      refreshPreview();
     }, '点击图片选为广告图');
   });
 
   form.querySelector('.ad-img-clear').addEventListener('click', function () {
     document.getElementById('ad-image').value = '';
-    setPreview();
+    setPreviewThumb();
+    refreshPreview();
   });
 
   document.querySelectorAll('[data-edit]').forEach(function (btn) {

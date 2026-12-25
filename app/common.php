@@ -3791,16 +3791,22 @@ if (!function_exists('render_ads')) {
             $img   = trim((string) $a['image']);
             $link  = trim((string) $a['link']);
             $rich  = trim((string) ($a['content'] ?? ''));
-            $desc  = trim((string) $a['description']);
+            $kind  = strtolower(trim((string) ($a['kind'] ?? '')));
+            if ($kind !== 'image' && $kind !== 'text') {
+                $kind = $rich === '' ? 'image' : 'text';
+            }
 
             $inner = '';
-            if ($img !== '') {
-                $inner .= '<img class="ad-card-img" src="' . htmlspecialchars($img) . '" alt="" loading="lazy">';
-            }
-            if ($rich !== '') {
-                $inner .= '<div class="ad-card-rich">' . $rich . '</div>';
-            } elseif ($desc !== '') {
-                $inner .= '<div class="ad-card-rich ad-card-plain">' . nl2br(htmlspecialchars($desc)) . '</div>';
+            if ($kind === 'image') {
+                if ($img !== '') {
+                    $inner .= '<img class="ad-card-img" src="' . htmlspecialchars($img) . '" alt="" loading="lazy">';
+                }
+            } else {
+                if ($rich !== '') {
+                    $inner .= '<div class="ad-card-rich">' . $rich . '</div>';
+                } elseif ($img !== '') {
+                    $inner .= '<img class="ad-card-img" src="' . htmlspecialchars($img) . '" alt="" loading="lazy">';
+                }
             }
             if ($inner === '') {
                 continue;
