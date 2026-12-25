@@ -228,6 +228,19 @@
         </div>
 
         <div class="setting-group">
+            <div class="setting-group-head">统计排除</div>
+            <div class="form-row">
+                <label>不计入统计的 IP <span class="tip">自己的测试机、公司出口 IP 填这里；每行一个，支持 1.2.3.4、1.2.3.、1.2.3.*、1.2.3.0/24</span></label>
+                <textarea class="input" name="stat_exclude_ips" rows="4" placeholder="例如：&#10;1.2.3.4&#10;171.221.201.">{$settings.stat_exclude_ips|default=''}</textarea>
+                <div class="tip" style="margin-top:6px;">命中名单的访问不写入 PV、访客、会话，也不会进实时访客。</div>
+            </div>
+            <label class="switch-row">
+                <input type="hidden" name="stat_track_admin" value="0"><input type="checkbox" name="stat_track_admin" value="1" {if $settings.stat_track_admin == '1'}checked{/if}>
+                <span>统计管理员自己的访问 <em>默认关闭：管理员登录状态下浏览前台不计入统计</em></span>
+            </label>
+        </div>
+
+        <div class="setting-group">
             <div class="setting-group-head">图片水印</div>
             <label class="switch-row">
                 <input type="hidden" name="watermark_enable" value="0"><input type="checkbox" name="watermark_enable" value="1" {if $settings.watermark_enable == '1'}checked{/if}>

@@ -37,9 +37,31 @@ class Stat
             $ip = (string) $request->ip();
         }
 
+        // 手动排除：?notrack=1 打一次即写入 cookie，之后该浏览器所有访问都不计入统计
+        if ((string) $request->param('notrack', '') === '1'
+            || (string) $request->cookie('syr_notrack', '') === '1') {
+            if ((string) $request->param('notrack', '') === '1' && !headers_sent()) {
+                setcookie('syr_notrack', '1', ['expires' => time() + 86400 * 3650, 'path' => '/', 'samesite' => 'Lax']);
+            }
+            return response('', 204);
+        }
+
         // 本机 / 内网 / localhost 的访问（含本地开发调试）一律不入库
         if (StatService::isLocalSource($ip, (string) $request->host())) {
             return response('', 204);
+        }
+
+        // 后台配置的排除 IP（测试机 / 公司出口 IP 等）
+        if (StatService::isExcludedIp($ip)) {
+            return response('', 204);
+        }
+
+        // 管理员自己的访问：默认不计入（后台「统计排除」里可打开）
+        if ((string) setting('stat_track_admin', '0') !== '1') {
+            $me = current_user();
+            if ($me && (int) ($me['role_id'] ?? 0) === 1) {
+                return response('', 204);
+            }
         }
 
         if (StatService::rateLimited($ip)) {

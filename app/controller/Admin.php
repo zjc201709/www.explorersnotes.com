@@ -1421,6 +1421,8 @@ class Admin extends BaseController
             'watermark_opacity' => '60',
             'watermark_font'    => '',
             'stat_refresh_sec' => '10',
+            'stat_exclude_ips' => '',
+            'stat_track_admin' => '0',
         ];
 
         return view('admin/settings', [
@@ -1495,6 +1497,23 @@ class Admin extends BaseController
                 Db::name('settings')->where('name', 'stat_refresh_sec')->update(['value' => (string) $sec]);
             } else {
                 Db::name('settings')->insert(['name' => 'stat_refresh_sec', 'value' => (string) $sec]);
+            }
+        }
+
+        // 统计排除：不计入统计的 IP + 是否统计管理员自己
+        if ($this->request->has('stat_exclude_ips', 'post')) {
+            $ips = (string) $this->request->post('stat_exclude_ips', '');
+            $ips = trim(preg_replace('/[\s,，;；]+/', "\n", $ips));
+            $map = [
+                'stat_exclude_ips' => $ips,
+                'stat_track_admin' => (string) $this->request->post('stat_track_admin', '0') === '1' ? '1' : '0',
+            ];
+            foreach ($map as $k => $v) {
+                if (Db::name('settings')->where('name', $k)->find()) {
+                    Db::name('settings')->where('name', $k)->update(['value' => $v]);
+                } else {
+                    Db::name('settings')->insert(['name' => $k, 'value' => $v]);
+                }
             }
         }
 

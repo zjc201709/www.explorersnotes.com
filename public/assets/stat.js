@@ -13,6 +13,16 @@
     // 后台、接口、预览类页面不统计
     if (/^\/(admin|stat\/collect|api)(\/|$)/.test(path)) return;
 
+    // 排除标识：地址带 ?notrack=1 或浏览器已有 syr_notrack=1 cookie 时，整站不再上报
+    try {
+        var qs = new URLSearchParams(location.search);
+        if (qs.get('notrack') === '1') {
+            document.cookie = 'syr_notrack=1;path=/;max-age=315360000;samesite=lax';
+            return;
+        }
+    } catch (e) {}
+    if (/(^|;\s*)syr_notrack=1(;|$)/.test(document.cookie || '')) return;
+
     var startAt = Date.now();
     var staySent = false;
 

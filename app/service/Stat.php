@@ -230,14 +230,72 @@ class Stat
         . 'outbrain|pinterest\/0|vkShare|W3C_Validator|redditbot|applebot|semrush|ahrefs|mj12|dotbot|petalbot|'
         . 'yandex|baiduspider|sogou|so360|google-inspectiontool|headlesschrome|phantomjs|python-requests|'
         . 'python-urllib|curl\/|wget\/|scrapy|httpclient|go-http-client|okhttp|libwww-perl|apache-httpclient|'
-        . 'sitesucker|httrack|feedly|rss|sparkler|teoma|exabot|ia_archiver|archive\.org/i';
-
+        . 'sitesucker|httrack|feedly|rss|sparkler|teoma|exabot|ia_archiver|archive\.org|'
+        . 'powershell|invoke-webrequest|invoke-restmethod|postmanruntime|httpie|axios\/|node-fetch|'
+        . 'undici|guzzle|java\/|libcurl|winhttp|windows-?update|monitor|uptime|pingdom|statuscake/i';
     public static function isBot(string $ua): bool
     {
         if ($ua === '') {
             return true;
         }
         return (bool) preg_match(self::BOT_PATTERN, $ua);
+    }
+
+    /**
+     * 手工排除的 IP（后台「统计排除」里配置）
+     * 支持写法：完整 IP、前缀（1.2.3.）、通配（1.2.3.*）、CIDR（1.2.3.0/24）；换行/逗号/分号分隔
+     */
+    public static function isExcludedIp(string $ip): bool
+    {
+        $ip = trim($ip);
+        if ($ip === '') {
+            return false;
+        }
+        $list = (string) setting('stat_exclude_ips', '');
+        if (trim($list) === '') {
+            return false;
+        }
+        foreach (preg_split('/[\s,;]+/', $list) as $rule) {
+            $rule = trim($rule);
+            if ($rule === '') {
+                continue;
+            }
+            if ($rule === $ip) {
+                return true;
+            }
+            if (str_ends_with($rule, '*')) {
+                if (str_starts_with($ip, rtrim($rule, '*'))) {
+                    return true;
+                }
+            } elseif (str_ends_with($rule, '.')) {
+                if (str_starts_with($ip, $rule)) {
+                    return true;
+                }
+            } elseif (str_contains($rule, '/') && self::ipInCidr($ip, $rule)) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /** IPv4 CIDR 判断（IPv6 不做 CIDR 匹配） */
+    private static function ipInCidr(string $ip, string $cidr): bool
+    {
+        if (!str_contains($ip, '.') || !str_contains($cidr, '/')) {
+            return false;
+        }
+        [$net, $bits] = explode('/', $cidr, 2);
+        $bits = (int) $bits;
+        if ($bits < 0 || $bits > 32) {
+            return false;
+        }
+        $ipLong  = ip2long($ip);
+        $netLong = ip2long($net);
+        if ($ipLong === false || $netLong === false) {
+            return false;
+        }
+        $mask = $bits === 0 ? 0 : (~((1 << (32 - $bits)) - 1)) & 0xFFFFFFFF;
+        return ($ipLong & $mask) === ($netLong & $mask);
     }
 
     /**
