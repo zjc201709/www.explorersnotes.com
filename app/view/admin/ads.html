@@ -28,16 +28,19 @@
 .btn-ghost { height: 34px; padding: 0 14px; border: 1px solid #dcdcde; border-radius: 4px; background: #fff; color: #3c434a; font-size: 13px; cursor: pointer; }
 
 /* 弹窗（层级低于附件库 media-modal 的 900，避免选图被盖住） */
-.ad-modal { position: fixed; inset: 0; z-index: 800; display: flex; align-items: flex-start; justify-content: center; padding: 40px 16px; }
+.ad-modal { position: fixed; inset: 0; z-index: 800; display: flex; align-items: flex-start; justify-content: center; padding: 24px 16px; }
 .ad-modal[hidden] { display: none; }
 .ad-modal-mask { position: absolute; inset: 0; background: rgba(16, 24, 40, .45); }
-.ad-modal-card { position: relative; width: 100%; max-width: 980px; max-height: calc(100vh - 80px); background: #fff; border-radius: 8px; box-shadow: 0 18px 50px rgba(0,0,0,.18); display: flex; flex-direction: column; overflow: hidden; }
-.ad-modal-head { display: flex; align-items: center; padding: 14px 20px; border-bottom: 1px solid #f0f0f1; }
+.ad-modal-card { position: relative; width: 100%; max-width: 860px; max-height: calc(100vh - 48px); background: #fff; border-radius: 8px; box-shadow: 0 18px 50px rgba(0,0,0,.18); display: flex; flex-direction: column; overflow: hidden; }
+.ad-modal-head { flex: 0 0 auto; display: flex; align-items: center; padding: 12px 20px; border-bottom: 1px solid #f0f0f1; }
 .ad-modal-head b { font-size: 15px; color: #1d2327; flex: 1 1 auto; }
 .ad-modal-x { border: 0; background: none; font-size: 20px; line-height: 1; color: #8c8f94; cursor: pointer; }
-.ad-modal-body { padding: 16px 20px; overflow: auto; }
-.ad-modal-foot { display: flex; justify-content: flex-end; gap: 10px; padding: 12px 20px; border-top: 1px solid #f0f0f1; background: #fafafa; }
-.ad-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px 18px; }
+.ad-modal-body { flex: 1 1 auto; min-height: 0; padding: 14px 20px; overflow-y: auto; }
+.ad-modal-foot { flex: 0 0 auto; display: flex; justify-content: flex-end; gap: 10px; padding: 10px 20px; border-top: 1px solid #f0f0f1; background: #fafafa; }
+.ad-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px 18px; }
+/* 弹窗里的富文本压矮到常规的三分之二，避免弹窗过高 */
+#ad-f-content .rte-body { min-height: 170px; max-height: 300px; }
+#ad-f-content .rte-code { min-height: 170px; }
 .ad-field { display: flex; flex-direction: column; gap: 6px; }
 .ad-field.full { grid-column: 1 / -1; }
 .ad-field[hidden] { display: none !important; }
@@ -63,7 +66,7 @@
 .ad-preview-img { display: block; width: 100%; height: auto; border-radius: 8px; }
 .ad-preview-img[hidden] { display: none; }
 .ad-preview-img + .ad-preview-rich:not(:empty) { margin-top: 12px; }
-.ad-preview-rich { font-size: 14px; line-height: 1.75; color: #333; word-break: break-word; }
+.ad-preview-rich { font-size: 14px; line-height: 1.75; color: #333; word-break: break-word; max-height: 260px; overflow-y: auto; }
 .ad-preview-rich:empty { display: none; }
 .ad-preview-rich img { max-width: 100%; height: auto; border-radius: 8px; }
 .ad-preview-tag { position: absolute; top: 10px; right: 10px; font-size: 10.5px; color: #9aa4b2; border: 1px solid #e5e7eb; border-radius: 8px; padding: 0 6px; line-height: 16px; background: #fff; }
@@ -158,12 +161,12 @@
 
           <div class="ad-field full" id="ad-f-content" hidden>
             <label class="fl">广告正文（富文本，支持加粗、列表、插图、链接等）</label>
-            <textarea name="content" id="ad-content" data-rte rows="8" placeholder="文字广告的内容写在这里"></textarea>
+            <textarea name="content" id="ad-content" data-rte rows="5" placeholder="文字广告的内容写在这里"></textarea>
           </div>
 
           <div class="ad-field full">
             <label class="fl">广告备注（仅后台记录，前台不展示）</label>
-            <textarea name="description" id="ad-description" maxlength="500" rows="2" placeholder="投放说明、对接人、到期时间等，可留空"></textarea>
+            <input type="text" name="description" id="ad-description" maxlength="255" placeholder="投放说明、对接人、到期时间等，可留空">
           </div>
 
           <div class="ad-field">
