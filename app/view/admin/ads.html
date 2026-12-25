@@ -28,13 +28,11 @@
 .btn-ghost { height: 34px; padding: 0 14px; border: 1px solid #dcdcde; border-radius: 4px; background: #fff; color: #3c434a; font-size: 13px; cursor: pointer; white-space: nowrap; }
 
 /* 弹窗（层级低于附件库 media-modal 的 900，避免选图被盖住） */
-.ad-modal { position: fixed; inset: 0; z-index: 800; display: flex; align-items: center; justify-content: center; padding: 24px 16px; }
+.ad-modal, .ad-modal * { box-sizing: border-box; }
+.ad-modal { position: fixed; inset: 0; z-index: 800; display: flex; align-items: center; justify-content: center; padding: 6vh 16px; }
 .ad-modal[hidden] { display: none; }
 .ad-modal-mask { position: absolute; inset: 0; background: rgba(16, 24, 40, .45); }
-.ad-modal-card { position: relative; width: 100%; max-width: 860px; max-height: calc(100vh - 48px); background: #fff; border-radius: 8px; box-shadow: 0 18px 50px rgba(0,0,0,.18); display: flex; flex-direction: column; overflow: hidden; }
-@supports (height: 100dvh) {
-  .ad-modal-card { max-height: calc(100dvh - 48px); }
-}
+.ad-modal-card { position: relative; width: 100%; max-width: 860px; max-height: 100%; margin: auto; background: #fff; border-radius: 8px; box-shadow: 0 18px 50px rgba(0,0,0,.18); display: flex; flex-direction: column; overflow: hidden; }
 /* 表单要自己成为可收缩的纵向 flex，否则中间内容区不会滚动、底部按钮被切掉 */
 #ad-form { display: flex; flex-direction: column; flex: 1 1 auto; min-height: 0; }
 .ad-modal-head { flex: 0 0 auto; display: flex; align-items: center; padding: 12px 20px; border-bottom: 1px solid #f0f0f1; }
@@ -81,8 +79,7 @@
 .ad-preview-tag { position: absolute; top: 10px; right: 10px; font-size: 10.5px; color: #9aa4b2; border: 1px solid #e5e7eb; border-radius: 8px; padding: 0 6px; line-height: 16px; background: #fff; }
 .ad-preview-tag[hidden] { display: none; }
 .ad-preview-empty { font-size: 12.5px; color: #a0a6ae; padding: 6px 2px; }
-@media (max-width: 860px) { .ad-grid { grid-template-columns: 1fr; } .ad-3 { grid-template-columns: 1fr; } .ad-modal { padding: 12px 8px; } }
-@media (max-height: 720px) { .ad-modal { padding: 8px 16px; } .ad-modal-card { max-height: calc(100vh - 16px); } }
+@media (max-width: 860px) { .ad-grid { grid-template-columns: 1fr; } .ad-3 { grid-template-columns: 1fr; } .ad-modal { padding: 3vh 8px; } }
 </style>
 
 <div class="ad-wrap">
