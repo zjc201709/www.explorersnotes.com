@@ -3814,10 +3814,12 @@ if (!function_exists('render_ads')) {
 
             $tagText = trim((string) ($a['tag'] ?? '广告'));
             $tag = $tagText !== '' ? '<span class="ad-tag">' . htmlspecialchars($tagText) . '</span>' : '';
+            $bg = strtolower(trim((string) ($a['bg_color'] ?? '')));
+            $bgStyle = preg_match('/^#[0-9a-f]{3,8}$/', $bg) ? ' style="background:' . $bg . '"' : '';
             if ($link !== '') {
-                $cards .= '<a class="ad-card" href="' . htmlspecialchars($link) . '" target="_blank" rel="nofollow noopener">' . $inner . $tag . '</a>';
+                $cards .= '<a class="ad-card" href="' . htmlspecialchars($link) . '" target="_blank" rel="nofollow noopener"' . $bgStyle . '>' . $inner . $tag . '</a>';
             } else {
-                $cards .= '<div class="ad-card">' . $inner . $tag . '</div>';
+                $cards .= '<div class="ad-card"' . $bgStyle . '>' . $inner . $tag . '</div>';
             }
         }
         if ($cards === '') {

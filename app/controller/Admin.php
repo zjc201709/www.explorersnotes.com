@@ -3103,6 +3103,10 @@ class Admin extends BaseController
             'kind'        => $this->request->post('kind') === 'text' ? 'text' : 'image',
             'content'     => trim((string) $this->request->post('content', '')),
             'tag'         => mb_substr(trim((string) $this->request->post('tag', '广告')), 0, 20),
+            'bg_color'    => (function () {
+                $c = strtolower(trim((string) $this->request->post('bg_color', '')));
+                return preg_match('/^#[0-9a-f]{3,8}$/', $c) ? $c : '';
+            })(),
             'slots'       => implode(',', $slots),
             'type'        => (int) $this->request->post('type', 0) === 1 ? 1 : 0,
             'status'      => (int) $this->request->post('status', 1) ? 1 : 0,

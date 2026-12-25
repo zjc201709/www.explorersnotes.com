@@ -10,6 +10,7 @@
     <link rel="icon" href="{:site_favicon()}">
     <meta name="csrf-token" content="{:csrf_token()}">
     <link rel="stylesheet" href="/assets/app.min.css?v={:substr(md5((string) @filemtime(public_path() . 'assets/app.min.css')), 0, 8)}">
+    <link rel="stylesheet" href="/assets/ad.css?v={:substr(md5((string) @filemtime(public_path() . 'assets/ad.css')), 0, 8)}">
     <script>
     (function () {
         try {

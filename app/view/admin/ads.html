@@ -3,6 +3,7 @@
 {block name="title"}广告位管理{/block}
 
 {block name="content"}
+<link rel="stylesheet" href="/assets/ad.css?v={:substr(md5((string) @filemtime(public_path() . 'assets/ad.css')), 0, 8)}">
 <style>
 .ad-wrap { display: flex; flex-direction: column; gap: 16px; }
 .ad-head { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
@@ -66,19 +67,15 @@
 .ad-img-preview { width: 120px; height: 64px; border: 1px solid #e5e5e5; border-radius: 4px; background: #f6f7f7; object-fit: cover; flex: 0 0 120px; }
 .ad-img-preview.is-empty { display: none; }
 
-/* 实时预览 */
+/* 实时预览：内层直接复用前台的 .ad-card 结构，样式来自 ad.css，做到所见即所得 */
 .ad-preview { border: 1px dashed #dcdcde; border-radius: 8px; background: #f6f7f9; padding: 14px; }
-.ad-preview-card { position: relative; background: #fff; border: 1px solid #eef1f5; border-radius: 10px; padding: 14px; }
-.ad-preview-card[hidden] { display: none; }
-.ad-preview-img { display: block; width: 100%; height: auto; border-radius: 8px; }
-.ad-preview-img[hidden] { display: none; }
-.ad-preview-img + .ad-preview-rich:not(:empty) { margin-top: 12px; }
-.ad-preview-rich { font-size: 14px; line-height: 1.75; color: #333; word-break: break-word; max-height: 260px; overflow-y: auto; }
-.ad-preview-rich:empty { display: none; }
-.ad-preview-rich img { max-width: 100%; height: auto; border-radius: 8px; }
-.ad-preview-tag { position: absolute; top: 10px; right: 10px; font-size: 10.5px; color: #9aa4b2; border: 1px solid #e5e7eb; border-radius: 8px; padding: 0 6px; line-height: 16px; background: #fff; }
-.ad-preview-tag[hidden] { display: none; }
+.ad-preview .ad-block { margin: 0; }
+.ad-preview .ad-block[hidden] { display: none; }
 .ad-preview-empty { font-size: 12.5px; color: #a0a6ae; padding: 6px 2px; }
+.ad-color { display: flex; align-items: center; gap: 8px; }
+.ad-color input[type=color] { width: 40px; height: 34px; padding: 2px; border: 1px solid #dcdcde; border-radius: 4px; background: #fff; flex: 0 0 40px; cursor: pointer; }
+.ad-color input[type=text] { flex: 1 1 auto; min-width: 0; }
+.ad-color .ad-bg-reset { flex: 0 0 auto; height: 34px; padding: 0 10px; border: 1px solid #dcdcde; border-radius: 4px; background: #fff; color: #3c434a; font-size: 12.5px; cursor: pointer; white-space: nowrap; }
 @media (max-width: 860px) { .ad-grid { grid-template-columns: 1fr; } .ad-3 { grid-template-columns: 1fr; } .ad-modal { padding: 3vh 8px; } }
 </style>
 
@@ -149,16 +146,28 @@
             <input type="text" name="link" id="ad-link" maxlength="255" placeholder="https://…，可留空">
           </div>
 
-          <div class="ad-field">
-            <label class="fl">广告形态</label>
-            <div class="ad-radios inline">
-              <label><input type="radio" name="kind" value="image" checked> <span>图片广告</span></label>
-              <label><input type="radio" name="kind" value="text"> <span>文字广告</span></label>
+          <div class="ad-field full">
+            <div class="ad-3">
+              <div class="ad-field">
+                <label class="fl">广告形态</label>
+                <div class="ad-radios inline">
+                  <label><input type="radio" name="kind" value="image" checked> <span>图片广告</span></label>
+                  <label><input type="radio" name="kind" value="text"> <span>文字广告</span></label>
+                </div>
+              </div>
+              <div class="ad-field">
+                <label class="fl">角标文字</label>
+                <input type="text" name="tag" id="ad-tag" maxlength="20" value="广告" placeholder="留空不显示角标">
+              </div>
+              <div class="ad-field">
+                <label class="fl">整体背景色</label>
+                <div class="ad-color">
+                  <input type="color" id="ad-bg-pick" value="#fafbfc" title="选择背景色">
+                  <input type="text" name="bg_color" id="ad-bg" maxlength="20" placeholder="默认">
+                  <button type="button" class="ad-bg-reset" id="ad-bg-reset">默认</button>
+                </div>
+              </div>
             </div>
-          </div>
-          <div class="ad-field">
-            <label class="fl">角标文字</label>
-            <input type="text" name="tag" id="ad-tag" maxlength="20" value="广告" placeholder="默认“广告”，留空则不显示角标">
           </div>
 
           <div class="ad-field full" id="ad-f-image">
@@ -178,10 +187,12 @@
           <div class="ad-field full">
             <label class="fl">前台实时预览</label>
             <div class="ad-preview">
-              <div class="ad-preview-card">
-                <img class="ad-preview-img" alt="" hidden>
-                <div class="ad-preview-rich"></div>
-                <span class="ad-preview-tag">广告</span>
+              <div class="ad-block">
+                <div class="ad-card" id="ad-preview-card">
+                  <img class="ad-card-img" alt="" hidden>
+                  <div class="ad-card-rich"></div>
+                  <span class="ad-tag" hidden>广告</span>
+                </div>
               </div>
               <div class="ad-preview-empty" hidden>暂无内容，选图或填写正文后实时显示</div>
             </div>
@@ -255,16 +266,18 @@ var AD_ROWS = {:json_encode($rows, JSON_UNESCAPED_UNICODE | JSON_HEX_TAG | JSON_
     return ta ? ta.value : '';
   }
 
-  /* 实时预览：图片 / 富文本 / 角标 三联联动 */
+  /* 实时预览：图片 / 富文本 / 角标 / 背景色 联动，结构与前台完全一致 */
   function refreshPreview() {
     var kind = currentKind();
     var img = document.getElementById('ad-image').value.trim();
     var tag = document.getElementById('ad-tag').value.trim();
+    var bg = document.getElementById('ad-bg').value.trim();
     var html = kind === 'text' ? richHtml() : '';
 
-    var pImg = document.querySelector('.ad-preview-img');
-    var pRich = document.querySelector('.ad-preview-rich');
-    var pTag = document.querySelector('.ad-preview-tag');
+    var card = document.getElementById('ad-preview-card');
+    var pImg = card.querySelector('.ad-card-img');
+    var pRich = card.querySelector('.ad-card-rich');
+    var pTag = card.querySelector('.ad-tag');
     var pEmpty = document.querySelector('.ad-preview-empty');
 
     if (kind === 'image' && img) {
@@ -277,8 +290,10 @@ var AD_ROWS = {:json_encode($rows, JSON_UNESCAPED_UNICODE | JSON_HEX_TAG | JSON_
     if (tag) { pTag.textContent = tag; pTag.hidden = false; }
     else { pTag.hidden = true; }
 
+    card.style.background = /^#[0-9a-fA-F]{3,8}$/.test(bg) ? bg : '';
+
     var hasContent = !pImg.hidden || pRich.innerHTML.trim() !== '';
-    document.querySelector('.ad-preview-card').hidden = !hasContent;
+    document.querySelector('.ad-preview .ad-block').hidden = !hasContent;
     pEmpty.hidden = hasContent;
   }
 
@@ -331,6 +346,9 @@ var AD_ROWS = {:json_encode($rows, JSON_UNESCAPED_UNICODE | JSON_HEX_TAG | JSON_
     document.getElementById('ad-description').value = isEdit ? (row.description || '') : '';
     document.getElementById('ad-sort').value = isEdit ? (row.sort || 0) : 0;
     document.getElementById('ad-tag').value = isEdit ? (row.tag === null || row.tag === undefined ? '广告' : row.tag) : '广告';
+    var bg = isEdit ? (row.bg_color || '') : '';
+    document.getElementById('ad-bg').value = bg;
+    document.getElementById('ad-bg-pick').value = /^#[0-9a-fA-F]{6}$/.test(bg) ? bg : '#fafbfc';
 
     var kind = isEdit ? (row.kind || (row.image && !row.content ? 'image' : 'text')) : 'image';
     form.querySelectorAll('input[name="kind"]').forEach(function (r) {
@@ -377,6 +395,22 @@ var AD_ROWS = {:json_encode($rows, JSON_UNESCAPED_UNICODE | JSON_HEX_TAG | JSON_
     refreshPreview();
   });
   document.getElementById('ad-tag').addEventListener('input', refreshPreview);
+
+  // 背景色：色板选色与手填十六进制互相同步
+  document.getElementById('ad-bg-pick').addEventListener('input', function () {
+    document.getElementById('ad-bg').value = this.value;
+    refreshPreview();
+  });
+  document.getElementById('ad-bg').addEventListener('input', function () {
+    var v = this.value.trim();
+    if (/^#[0-9a-fA-F]{6}$/.test(v)) document.getElementById('ad-bg-pick').value = v;
+    refreshPreview();
+  });
+  document.getElementById('ad-bg-reset').addEventListener('click', function () {
+    document.getElementById('ad-bg').value = '';
+    document.getElementById('ad-bg-pick').value = '#fafbfc';
+    refreshPreview();
+  });
 
   form.querySelector('.ad-pick').addEventListener('click', function () {
     if (!(window.SyrEditor && window.SyrEditor.openMedia)) { alert('图库未加载，请刷新页面重试'); return; }
