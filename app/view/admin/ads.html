@@ -38,6 +38,7 @@
 .ad-modal-body { flex: 1 1 auto; min-height: 0; padding: 14px 20px 18px; overflow-y: auto; overscroll-behavior: contain; }
 .ad-modal-foot { flex: 0 0 auto; display: flex; justify-content: flex-end; gap: 10px; padding: 10px 20px; border-top: 1px solid #f0f0f1; background: #fafafa; }
 .ad-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px 18px; }
+.ad-3 { display: grid; grid-template-columns: 1.3fr 1fr .8fr; gap: 10px 18px; align-items: start; }
 /* 弹窗里的富文本压矮到常规的三分之二，避免弹窗过高 */
 #ad-f-content .rte-body { min-height: 170px; max-height: 300px; }
 #ad-f-content .rte-code { min-height: 170px; }
@@ -65,6 +66,7 @@
 /* 实时预览 */
 .ad-preview { border: 1px dashed #dcdcde; border-radius: 8px; background: #f6f7f9; padding: 14px; }
 .ad-preview-card { position: relative; background: #fff; border: 1px solid #eef1f5; border-radius: 10px; padding: 14px; }
+.ad-preview-card[hidden] { display: none; }
 .ad-preview-img { display: block; width: 100%; height: auto; border-radius: 8px; }
 .ad-preview-img[hidden] { display: none; }
 .ad-preview-img + .ad-preview-rich:not(:empty) { margin-top: 12px; }
@@ -178,7 +180,7 @@
                 <div class="ad-preview-rich"></div>
                 <span class="ad-preview-tag">广告</span>
               </div>
-              <div class="ad-preview-empty" hidden>还没有内容，选择图库图片或填写正文后这里会实时显示。</div>
+              <div class="ad-preview-empty" hidden>暂无内容，选图或填写正文后实时显示</div>
             </div>
           </div>
 
@@ -187,7 +189,7 @@
             <input type="text" name="description" id="ad-description" maxlength="255" placeholder="投放说明、对接人、到期时间等，可留空">
           </div>
 
-          <div class="ad-field">
+          <div class="ad-field full">
             <label class="fl">展示位置（可多选）</label>
             <div class="ad-checks">
               {foreach $slotOpts as $sk => $sv}
@@ -195,23 +197,27 @@
               {/foreach}
             </div>
           </div>
-          <div class="ad-field">
-            <label class="fl">广告类型</label>
-            <div class="ad-radios">
-              <label><input type="radio" name="type" value="0" checked> <span>开放广告<span class="ad-radio-tip">不绑定用户，所有访客都能看到</span></span></label>
-              <label><input type="radio" name="type" value="1"> <span>定向广告<span class="ad-radio-tip">按用户分组平均分配，用户只看到自己绑定的这条</span></span></label>
+          <div class="ad-field full">
+            <div class="ad-3">
+              <div class="ad-field">
+                <label class="fl">广告类型</label>
+                <div class="ad-checks">
+                  <label><input type="radio" name="type" value="0" checked> 开放</label>
+                  <label><input type="radio" name="type" value="1"> 定向</label>
+                </div>
+              </div>
+              <div class="ad-field">
+                <label class="fl">状态</label>
+                <div class="ad-checks">
+                  <label><input type="radio" name="status" value="1" checked> 启用</label>
+                  <label><input type="radio" name="status" value="0"> 停用</label>
+                </div>
+              </div>
+              <div class="ad-field">
+                <label class="fl">排序（越小越靠前）</label>
+                <input type="number" name="sort" id="ad-sort" value="0" min="0">
+              </div>
             </div>
-          </div>
-          <div class="ad-field">
-            <label class="fl">状态</label>
-            <div class="ad-checks">
-              <label><input type="radio" name="status" value="1" checked> 启用</label>
-              <label><input type="radio" name="status" value="0"> 停用</label>
-            </div>
-          </div>
-          <div class="ad-field">
-            <label class="fl">排序（越小越靠前）</label>
-            <input type="number" name="sort" id="ad-sort" value="0" min="0">
           </div>
         </div>
       </div>
@@ -269,6 +275,7 @@ var AD_ROWS = {:json_encode($rows, JSON_UNESCAPED_UNICODE | JSON_HEX_TAG | JSON_
     else { pTag.hidden = true; }
 
     var hasContent = !pImg.hidden || pRich.innerHTML.trim() !== '';
+    document.querySelector('.ad-preview-card').hidden = !hasContent;
     pEmpty.hidden = hasContent;
   }
 
