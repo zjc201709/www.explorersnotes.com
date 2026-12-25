@@ -26,8 +26,8 @@
 .btn-primary { height: 34px; padding: 0 16px; border: 0; border-radius: 4px; background: #2271b1; color: #fff; font-size: 13px; cursor: pointer; }
 .btn-ghost { height: 34px; padding: 0 14px; border: 1px solid #dcdcde; border-radius: 4px; background: #fff; color: #3c434a; font-size: 13px; cursor: pointer; }
 
-/* 弹窗 */
-.ad-modal { position: fixed; inset: 0; z-index: 9990; display: flex; align-items: flex-start; justify-content: center; padding: 40px 16px; }
+/* 弹窗（层级低于附件库 media-modal 的 900，避免选图被盖住） */
+.ad-modal { position: fixed; inset: 0; z-index: 800; display: flex; align-items: flex-start; justify-content: center; padding: 40px 16px; }
 .ad-modal[hidden] { display: none; }
 .ad-modal-mask { position: absolute; inset: 0; background: rgba(16, 24, 40, .45); }
 .ad-modal-card { position: relative; width: 100%; max-width: 960px; max-height: calc(100vh - 80px); background: #fff; border-radius: 8px; box-shadow: 0 18px 50px rgba(0,0,0,.18); display: flex; flex-direction: column; overflow: hidden; }
@@ -122,7 +122,7 @@
             <input type="text" name="link" id="ad-link" maxlength="255" placeholder="https://…，可留空">
           </div>
           <div class="ad-field full">
-            <label class="fl">广告图片（可选，想用图片广告就传图；想用文字广告留空填正文）</label>
+            <label class="fl">广告图片（可选，图片广告从图库选图；文字广告留空填正文）</label>
             <div class="ad-img-row">
               <input type="text" name="image" id="ad-image" class="ad-img-input" maxlength="255" placeholder="图片地址，或点右侧按钮从图库选择">
               <img class="ad-img-preview is-empty" alt="">
@@ -201,6 +201,11 @@ var AD_ROWS = {:json_encode($rows, JSON_UNESCAPED_UNICODE | JSON_HEX_TAG | JSON_
     if (old && old.parentNode) old.parentNode.removeChild(old);
     var ta = document.getElementById('ad-content');
     var fresh = ta.cloneNode(false);
+    // cloneNode 会带上 data-rte-ready，必须清掉，否则 init() 会跳过不重建
+    fresh.removeAttribute('data-rte-ready');
+    fresh.removeAttribute('hidden');
+    fresh.style.display = '';
+    delete fresh.dataset.rteReady;
     fresh.value = html || '';
     ta.parentNode.replaceChild(fresh, ta);
     if (window.SyrEditor) window.SyrEditor.init();
