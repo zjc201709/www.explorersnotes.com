@@ -35,7 +35,7 @@
 .ad-modal-head { flex: 0 0 auto; display: flex; align-items: center; padding: 12px 20px; border-bottom: 1px solid #f0f0f1; }
 .ad-modal-head b { font-size: 15px; color: #1d2327; flex: 1 1 auto; }
 .ad-modal-x { border: 0; background: none; font-size: 20px; line-height: 1; color: #8c8f94; cursor: pointer; }
-.ad-modal-body { flex: 1 1 auto; min-height: 0; padding: 14px 20px; overflow-y: auto; }
+.ad-modal-body { flex: 1 1 auto; min-height: 0; padding: 14px 20px 18px; overflow-y: auto; overscroll-behavior: contain; }
 .ad-modal-foot { flex: 0 0 auto; display: flex; justify-content: flex-end; gap: 10px; padding: 10px 20px; border-top: 1px solid #f0f0f1; background: #fafafa; }
 .ad-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px 18px; }
 /* 弹窗里的富文本压矮到常规的三分之二，避免弹窗过高 */
@@ -144,12 +144,16 @@
             <input type="text" name="link" id="ad-link" maxlength="255" placeholder="https://…，可留空">
           </div>
 
-          <div class="ad-field full">
+          <div class="ad-field">
             <label class="fl">广告形态</label>
             <div class="ad-radios inline">
               <label><input type="radio" name="kind" value="image" checked> <span>图片广告</span></label>
               <label><input type="radio" name="kind" value="text"> <span>文字广告</span></label>
             </div>
+          </div>
+          <div class="ad-field">
+            <label class="fl">角标文字</label>
+            <input type="text" name="tag" id="ad-tag" maxlength="20" value="广告" placeholder="默认“广告”，留空则不显示角标">
           </div>
 
           <div class="ad-field full" id="ad-f-image">
@@ -164,6 +168,18 @@
           <div class="ad-field full" id="ad-f-content" hidden>
             <label class="fl">广告正文（富文本，支持加粗、列表、插图、链接等）</label>
             <textarea name="content" id="ad-content" data-rte rows="5" placeholder="文字广告的内容写在这里"></textarea>
+          </div>
+
+          <div class="ad-field full">
+            <label class="fl">前台实时预览</label>
+            <div class="ad-preview">
+              <div class="ad-preview-card">
+                <img class="ad-preview-img" alt="" hidden>
+                <div class="ad-preview-rich"></div>
+                <span class="ad-preview-tag">广告</span>
+              </div>
+              <div class="ad-preview-empty" hidden>还没有内容，选择图库图片或填写正文后这里会实时显示。</div>
+            </div>
           </div>
 
           <div class="ad-field full">
@@ -194,24 +210,8 @@
             </div>
           </div>
           <div class="ad-field">
-            <label class="fl">角标文字</label>
-            <input type="text" name="tag" id="ad-tag" maxlength="20" value="广告" placeholder="默认“广告”，留空则不显示角标">
-          </div>
-          <div class="ad-field">
             <label class="fl">排序（越小越靠前）</label>
             <input type="number" name="sort" id="ad-sort" value="0" min="0">
-          </div>
-
-          <div class="ad-field full">
-            <label class="fl">前台实时预览</label>
-            <div class="ad-preview">
-              <div class="ad-preview-card">
-                <img class="ad-preview-img" alt="" hidden>
-                <div class="ad-preview-rich"></div>
-                <span class="ad-preview-tag">广告</span>
-              </div>
-              <div class="ad-preview-empty" hidden>还没有内容，选择图库图片或填写正文后这里会实时显示。</div>
-            </div>
           </div>
         </div>
       </div>
