@@ -3806,7 +3806,8 @@ if (!function_exists('render_ads')) {
                 continue;
             }
 
-            $tag = '<span class="ad-tag">广告</span>';
+            $tagText = trim((string) ($a['tag'] ?? '广告'));
+            $tag = $tagText !== '' ? '<span class="ad-tag">' . htmlspecialchars($tagText) . '</span>' : '';
             if ($link !== '') {
                 $cards .= '<a class="ad-card" href="' . htmlspecialchars($link) . '" target="_blank" rel="nofollow noopener">' . $inner . $tag . '</a>';
             } else {

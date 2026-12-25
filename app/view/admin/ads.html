@@ -5,18 +5,43 @@
 {block name="content"}
 <style>
 .ad-wrap { display: flex; flex-direction: column; gap: 16px; }
-.ad-head { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
-.ad-head .ad-note { font-size: 12.5px; color: #8c8f94; }
+.ad-head { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+.ad-head .ad-note { font-size: 12.5px; color: #8c8f94; max-width: 900px; }
 .ad-head .ad-spacer { flex: 1 1 auto; }
-.ad-card { background: #fff; border: 1px solid #dcdcde; border-radius: 6px; padding: 16px 18px; }
-.ad-card.is-new { border-style: dashed; }
-.ad-card h4 { margin: 0 0 12px; font-size: 14px; color: #1d2327; }
+.ad-item { background: #fff; border: 1px solid #dcdcde; border-radius: 6px; }
+.ad-item-head { display: flex; align-items: center; gap: 10px; padding: 12px 18px; }
+.ad-item-head .ad-title { font-size: 13.5px; font-weight: 600; color: #1d2327; max-width: 380px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ad-type { display: inline-block; padding: 1px 9px; border-radius: 10px; font-size: 11.5px; }
+.ad-type.open { background: #eaf4fe; color: #1677ff; }
+.ad-type.target { background: #fff5e6; color: #d97706; }
+.ad-slots { font-size: 12px; color: #8c8f94; }
+.ad-bind { font-size: 12.5px; color: #16a97a; }
+.ad-bind.none { color: #8c8f94; }
+.ad-ops { margin-left: auto; display: flex; align-items: center; gap: 12px; }
+.ad-ops button { border: 0; background: none; cursor: pointer; font-size: 12.5px; padding: 0; }
+.ad-ops .ad-edit { color: #1677ff; }
+.ad-ops .ad-toggle { color: #2271b1; }
+.ad-ops .ad-del { color: #d93026; }
+.ad-empty { padding: 40px 18px; text-align: center; color: #8c8f94; font-size: 13px; background: #fff; border: 1px dashed #dcdcde; border-radius: 6px; }
+.btn-primary { height: 34px; padding: 0 16px; border: 0; border-radius: 4px; background: #2271b1; color: #fff; font-size: 13px; cursor: pointer; }
+.btn-ghost { height: 34px; padding: 0 14px; border: 1px solid #dcdcde; border-radius: 4px; background: #fff; color: #3c434a; font-size: 13px; cursor: pointer; }
+
+/* 弹窗 */
+.ad-modal { position: fixed; inset: 0; z-index: 9990; display: flex; align-items: flex-start; justify-content: center; padding: 40px 16px; }
+.ad-modal[hidden] { display: none; }
+.ad-modal-mask { position: absolute; inset: 0; background: rgba(16, 24, 40, .45); }
+.ad-modal-card { position: relative; width: 100%; max-width: 960px; max-height: calc(100vh - 80px); background: #fff; border-radius: 8px; box-shadow: 0 18px 50px rgba(0,0,0,.18); display: flex; flex-direction: column; overflow: hidden; }
+.ad-modal-head { display: flex; align-items: center; padding: 14px 20px; border-bottom: 1px solid #f0f0f1; }
+.ad-modal-head b { font-size: 15px; color: #1d2327; flex: 1 1 auto; }
+.ad-modal-x { border: 0; background: none; font-size: 20px; line-height: 1; color: #8c8f94; cursor: pointer; }
+.ad-modal-body { padding: 16px 20px; overflow: auto; }
+.ad-modal-foot { display: flex; justify-content: flex-end; gap: 10px; padding: 12px 20px; border-top: 1px solid #f0f0f1; background: #fafafa; }
 .ad-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px 18px; }
 .ad-field { display: flex; flex-direction: column; gap: 6px; }
 .ad-field.full { grid-column: 1 / -1; }
 .ad-field label.fl { font-size: 12.5px; font-weight: 600; color: #1d2327; }
 .ad-field input[type=text], .ad-field input[type=number], .ad-field textarea {
-  height: 34px; padding: 0 10px; border: 1px solid #dcdcde; border-radius: 4px; font-size: 13px; background: #fff;
+  width: 100%; height: 34px; padding: 0 10px; border: 1px solid #dcdcde; border-radius: 4px; font-size: 13px; background: #fff; box-sizing: border-box;
 }
 .ad-field textarea { height: auto; padding: 8px 10px; resize: vertical; }
 .ad-checks { display: flex; flex-wrap: wrap; gap: 14px; padding-top: 6px; }
@@ -25,117 +50,34 @@
 .ad-radios label { display: inline-flex; align-items: flex-start; gap: 8px; font-size: 13px; color: #3c434a; }
 .ad-radios .ad-radio-tip { display: block; font-size: 12px; color: #8c8f94; }
 .ad-img-row { display: flex; align-items: center; gap: 10px; }
+.ad-img-row input[type=text] { flex: 1 1 auto; }
 .ad-img-preview { width: 120px; height: 64px; border: 1px solid #e5e5e5; border-radius: 4px; background: #f6f7f7; object-fit: cover; flex: 0 0 120px; }
 .ad-img-preview.is-empty { display: none; }
-.ad-actions { display: flex; align-items: center; gap: 10px; margin-top: 14px; flex-wrap: wrap; }
-.ad-actions .ad-spacer { flex: 1 1 auto; }
-.ad-bind { font-size: 12.5px; color: #16a97a; }
-.ad-bind.none { color: #8c8f94; }
-.ad-item { background: #fff; border: 1px solid #dcdcde; border-radius: 6px; }
-.ad-item-head { display: flex; align-items: center; gap: 10px; padding: 12px 18px; border-bottom: 1px solid #f0f0f1; }
-.ad-item-head .ad-title { font-size: 13.5px; font-weight: 600; color: #1d2327; flex: 1 1 auto; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.ad-type { display: inline-block; padding: 1px 9px; border-radius: 10px; font-size: 11.5px; }
-.ad-type.open { background: #eaf4fe; color: #1677ff; }
-.ad-type.target { background: #fff5e6; color: #d97706; }
-.ad-slots { font-size: 12px; color: #8c8f94; }
-.ad-item-body { padding: 14px 18px 6px; }
-.ad-item-body[hidden] { display: none; }
-.ad-toggle, .ad-del { border: 0; background: none; cursor: pointer; font-size: 12.5px; }
-.ad-toggle { color: #1677ff; }
-.ad-del { color: #d93026; }
-.ad-empty { padding: 30px 18px; text-align: center; color: #8c8f94; font-size: 13px; }
-.btn-primary { height: 34px; padding: 0 16px; border: 0; border-radius: 4px; background: #2271b1; color: #fff; font-size: 13px; cursor: pointer; }
-.btn-ghost { height: 34px; padding: 0 14px; border: 1px solid #dcdcde; border-radius: 4px; background: #fff; color: #3c434a; font-size: 13px; cursor: pointer; }
-@media (max-width: 860px) { .ad-grid { grid-template-columns: 1fr; } }
+@media (max-width: 860px) { .ad-grid { grid-template-columns: 1fr; } .ad-modal { padding: 16px 8px; } }
 </style>
 
 <div class="ad-wrap">
   <div class="ad-head">
     <div>
-      <h3 style="margin:0;font-size:16px;">广告位管理</h3>
+      <h3 style="margin:0 0 4px;font-size:16px;">广告位管理</h3>
       <div class="ad-note">开放广告不绑定用户，所有人可见；定向广告按用户平均分轮询分配，用户只看到自己绑定的那一条。前台只展示广告正文（文字或图片），不展示广告名称。</div>
     </div>
     <span class="ad-spacer"></span>
     <form method="post" action="/admin/ad/rebalance" onsubmit="return confirm('确定把现有正常用户在启用的定向广告之间重新平均分配吗？水军账号（@explorersnotes.com）会被跳过。')">
       {:csrf_field()}
-      <button type="submit" class="btn-primary">一键分配</button>
+      <button type="submit" class="btn-ghost">一键分配</button>
     </form>
+    <button type="button" class="btn-primary" id="ad-add-btn">添加广告位</button>
   </div>
 
-  <!-- 新增广告 -->
-  <div class="ad-card is-new">
-    <h4>新增广告</h4>
-    <form method="post" action="/admin/ad/save">
-      {:csrf_field()}
-      <input type="hidden" name="id" value="0">
-      <div class="ad-grid">
-        <div class="ad-field">
-          <label class="fl">广告名称（仅后台标识，前台不展示）</label>
-          <input type="text" name="title" maxlength="120" placeholder="例如：限时活动推广" required>
-        </div>
-        <div class="ad-field">
-          <label class="fl">跳转链接</label>
-          <input type="text" name="link" maxlength="255" placeholder="https://…，可留空">
-        </div>
-        <div class="ad-field full">
-          <label class="fl">广告图片（可选）</label>
-          <div class="ad-img-row">
-            <input type="text" name="image" class="ad-img-input" maxlength="255" placeholder="图片地址，或点右侧按钮上传">
-            <img class="ad-img-preview is-empty" alt="">
-            <button type="button" class="btn-ghost ad-upload">上传图片</button>
-            <button type="button" class="ad-del ad-img-clear">清除</button>
-          </div>
-        </div>
-        <div class="ad-field full">
-          <label class="fl">广告正文（文字广告用富文本编辑，前台只显示这里的内容）</label>
-          <textarea name="content" data-rte rows="6" placeholder="可直接写文字、加粗、插图、加链接等；留空则只显示图片"></textarea>
-        </div>
-        <div class="ad-field full">
-          <label class="fl">广告描述（纯文字备用，未填正文时显示）</label>
-          <textarea name="description" maxlength="500" rows="2" placeholder="一句话简介，可留空"></textarea>
-        </div>
-        <div class="ad-field">
-          <label class="fl">展示位置（可多选）</label>
-          <div class="ad-checks">
-            {foreach $slotOpts as $sk => $sv}
-            <label><input type="checkbox" name="slots[]" value="{$sk}"> {$sv}</label>
-            {/foreach}
-          </div>
-        </div>
-        <div class="ad-field">
-          <label class="fl">广告类型</label>
-          <div class="ad-radios">
-            <label><input type="radio" name="type" value="0" checked> <span>开放广告<span class="ad-radio-tip">不绑定用户，所有访客都能看到</span></span></label>
-            <label><input type="radio" name="type" value="1"> <span>定向广告<span class="ad-radio-tip">按用户分组分配，用户只看到自己绑定的这条</span></span></label>
-          </div>
-        </div>
-        <div class="ad-field">
-          <label class="fl">状态</label>
-          <div class="ad-checks">
-            <label><input type="radio" name="status" value="1" checked> 启用</label>
-            <label><input type="radio" name="status" value="0"> 停用</label>
-          </div>
-        </div>
-        <div class="ad-field">
-          <label class="fl">排序（越小越靠前）</label>
-          <input type="number" name="sort" value="0" min="0">
-        </div>
-      </div>
-      <div class="ad-actions">
-        <button type="submit" class="btn-primary">保存广告</button>
-      </div>
-    </form>
-  </div>
-
-  <!-- 已有广告 -->
   {if empty($rows)}
-  <div class="ad-empty">还没有广告，先在上方新增一条。</div>
+  <div class="ad-empty">还没有广告位，点右上角「添加广告位」新建一条。</div>
   {/if}
 
   {foreach $rows as $r}
   <div class="ad-item">
     <div class="ad-item-head">
-      <span class="ad-title">{$r.title|default='（无标题）'}</span>
+      <span class="ad-title">{$r.title|default='（未命名）'}</span>
       <span class="ad-type {if $r.type == 1}target{else /}open{/if}">{if $r.type == 1}定向{else /}开放{/if}</span>
       <span class="ad-slots">
         {foreach $slotOpts as $sk => $sv}
@@ -145,135 +87,187 @@
       {if $r.type == 1}
       <span class="ad-bind {if $r.bind_count == 0}none{/if}">已绑定 {$r.bind_count} 位用户</span>
       {/if}
-      <button type="button" class="ad-toggle" data-toggle="{$r.id}">{if $r.status}停用{else /}启用{/if}</button>
-      <button type="button" class="ad-item-toggle" data-id="{$r.id}">编辑</button>
-      <button type="button" class="ad-del" data-delete="{$r.id}">删除</button>
+      {if !$r.status}
+      <span class="ad-bind none">已停用</span>
+      {/if}
+      <span class="ad-ops">
+        <button type="button" class="ad-edit" data-edit="{$r.id}">编辑</button>
+        <button type="button" class="ad-toggle" data-toggle="{$r.id}">{if $r.status}停用{else /}启用{/if}</button>
+        <button type="button" class="ad-del" data-delete="{$r.id}">删除</button>
+      </span>
     </div>
-    <div class="ad-item-body" hidden>
-      <form method="post" action="/admin/ad/save">
-        {:csrf_field()}
-        <input type="hidden" name="id" value="{$r.id}">
+  </div>
+  {/foreach}
+</div>
+
+<!-- 新增 / 编辑弹窗 -->
+<div class="ad-modal" id="ad-modal" hidden>
+  <div class="ad-modal-mask" data-close></div>
+  <div class="ad-modal-card">
+    <div class="ad-modal-head">
+      <b id="ad-modal-title">添加广告位</b>
+      <button type="button" class="ad-modal-x" data-close>×</button>
+    </div>
+    <form method="post" action="/admin/ad/save" id="ad-form">
+      {:csrf_field()}
+      <input type="hidden" name="id" id="ad-id" value="0">
+      <div class="ad-modal-body">
         <div class="ad-grid">
           <div class="ad-field">
-            <label class="fl">广告名称（仅后台标识）</label>
-            <input type="text" name="title" maxlength="120" value="{$r.title}">
+            <label class="fl">广告名称（仅后台标识，前台不展示）</label>
+            <input type="text" name="title" id="ad-title" maxlength="120" placeholder="例如：限时活动推广" required>
           </div>
           <div class="ad-field">
             <label class="fl">跳转链接</label>
-            <input type="text" name="link" maxlength="255" value="{$r.link}">
+            <input type="text" name="link" id="ad-link" maxlength="255" placeholder="https://…，可留空">
           </div>
           <div class="ad-field full">
-            <label class="fl">广告图片（可选）</label>
+            <label class="fl">广告图片（可选，想用图片广告就传图；想用文字广告留空填正文）</label>
             <div class="ad-img-row">
-              <input type="text" name="image" class="ad-img-input" maxlength="255" value="{$r.image}">
-              <img class="ad-img-preview{if !$r.image} is-empty{/if}" src="{$r.image}" alt="">
-              <button type="button" class="btn-ghost ad-upload">上传图片</button>
-              <button type="button" class="ad-del ad-img-clear">清除</button>
+              <input type="text" name="image" id="ad-image" class="ad-img-input" maxlength="255" placeholder="图片地址，或点右侧按钮从图库选择">
+              <img class="ad-img-preview is-empty" alt="">
+              <button type="button" class="btn-ghost ad-pick">图库选择</button>
+              <button type="button" class="ad-del ad-img-clear" style="border:0;background:none;color:#d93026;cursor:pointer;font-size:12.5px;">清除</button>
             </div>
           </div>
           <div class="ad-field full">
             <label class="fl">广告正文（文字广告用富文本编辑，前台只显示这里的内容）</label>
-            <textarea name="content" data-rte rows="6" placeholder="留空则只显示图片">{$r.content|default=''}</textarea>
+            <textarea name="content" id="ad-content" data-rte rows="8" placeholder="可直接写文字、加粗、插图、加链接等；留空则只显示图片"></textarea>
           </div>
           <div class="ad-field full">
             <label class="fl">广告描述（纯文字备用，未填正文时显示）</label>
-            <textarea name="description" maxlength="500" rows="2">{$r.description}</textarea>
+            <textarea name="description" id="ad-description" maxlength="500" rows="2" placeholder="一句话简介，可留空"></textarea>
           </div>
           <div class="ad-field">
             <label class="fl">展示位置（可多选）</label>
             <div class="ad-checks">
               {foreach $slotOpts as $sk => $sv}
-              <label><input type="checkbox" name="slots[]" value="{$sk}" {if in_array($sk, $r.slot_list)}checked{/if}> {$sv}</label>
+              <label><input type="checkbox" name="slots[]" value="{$sk}"> {$sv}</label>
               {/foreach}
             </div>
           </div>
           <div class="ad-field">
             <label class="fl">广告类型</label>
             <div class="ad-radios">
-              <label><input type="radio" name="type" value="0" {if $r.type == 0}checked{/if}> <span>开放广告<span class="ad-radio-tip">不绑定用户，所有访客可见</span></span></label>
-              <label><input type="radio" name="type" value="1" {if $r.type == 1}checked{/if}> <span>定向广告<span class="ad-radio-tip">按用户分组分配</span></span></label>
+              <label><input type="radio" name="type" value="0" checked> <span>开放广告<span class="ad-radio-tip">不绑定用户，所有访客都能看到</span></span></label>
+              <label><input type="radio" name="type" value="1"> <span>定向广告<span class="ad-radio-tip">按用户分组平均分配，用户只看到自己绑定的这条</span></span></label>
             </div>
           </div>
           <div class="ad-field">
             <label class="fl">状态</label>
             <div class="ad-checks">
-              <label><input type="radio" name="status" value="1" {if $r.status}checked{/if}> 启用</label>
-              <label><input type="radio" name="status" value="0" {if !$r.status}checked{/if}> 停用</label>
+              <label><input type="radio" name="status" value="1" checked> 启用</label>
+              <label><input type="radio" name="status" value="0"> 停用</label>
             </div>
           </div>
           <div class="ad-field">
-            <label class="fl">排序</label>
-            <input type="number" name="sort" value="{$r.sort}" min="0">
+            <label class="fl">角标文字</label>
+            <input type="text" name="tag" id="ad-tag" maxlength="20" value="广告" placeholder="默认“广告”，留空则不显示角标">
+          </div>
+          <div class="ad-field">
+            <label class="fl">排序（越小越靠前）</label>
+            <input type="number" name="sort" id="ad-sort" value="0" min="0">
           </div>
         </div>
-        <div class="ad-actions">
-          <button type="submit" class="btn-primary">保存修改</button>
-          <span class="ad-spacer"></span>
-        </div>
-      </form>
-    </div>
+      </div>
+      <div class="ad-modal-foot">
+        <button type="button" class="btn-ghost" data-close>取消</button>
+        <button type="submit" class="btn-primary">保存</button>
+      </div>
+    </form>
   </div>
-  {/foreach}
 </div>
 
 <script>
+var AD_ROWS = {:json_encode($rows, JSON_UNESCAPED_UNICODE | JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT)};
 (function () {
   var token = document.querySelector('input[name="_token"]');
+  var modal = document.getElementById('ad-modal');
+  var form = document.getElementById('ad-form');
+  var modalTitle = document.getElementById('ad-modal-title');
 
-  function setPreview(input) {
-    var row = input.closest('.ad-img-row');
-    if (!row) return;
-    var img = row.querySelector('.ad-img-preview');
+  function field(name) { return form.elements[name]; }
+  function setPreview() {
+    var input = document.getElementById('ad-image');
+    var img = form.querySelector('.ad-img-preview');
     var v = input.value.trim();
-    if (v && img) { img.src = v; img.classList.remove('is-empty'); }
-    else if (img) { img.classList.add('is-empty'); img.removeAttribute('src'); }
+    if (v) { img.src = v; img.classList.remove('is-empty'); }
+    else { img.classList.add('is-empty'); img.removeAttribute('src'); }
   }
 
-  document.querySelectorAll('.ad-img-input').forEach(function (input) {
-    setPreview(input);
-    input.addEventListener('input', function () { setPreview(input); });
-  });
+  // 重新挂载富文本编辑器，避免旧实例残留
+  function mountRich(html) {
+    var old = form.querySelector('.rte');
+    if (old && old.parentNode) old.parentNode.removeChild(old);
+    var ta = document.getElementById('ad-content');
+    var fresh = ta.cloneNode(false);
+    fresh.value = html || '';
+    ta.parentNode.replaceChild(fresh, ta);
+    if (window.SyrEditor) window.SyrEditor.init();
+  }
 
-  document.querySelectorAll('.ad-upload').forEach(function (btn) {
-    btn.addEventListener('click', function () {
-      var row = btn.closest('.ad-img-row');
-      var input = row.querySelector('.ad-img-input');
-      var file = document.createElement('input');
-      file.type = 'file';
-      file.accept = 'image/*';
-      file.addEventListener('change', function () {
-        var f = file.files && file.files[0];
-        if (!f) return;
-        var fd = new FormData();
-        fd.append('file', f);
-        var xhr = new XMLHttpRequest();
-        xhr.open('POST', '/upload/image');
-        if (token) xhr.setRequestHeader('X-CSRF-Token', token.value);
-        xhr.onload = function () {
-          try {
-            var res = JSON.parse(xhr.responseText);
-            if (res.code === 0 && res.data.url) { input.value = res.data.url; setPreview(input); }
-            else { alert(res.msg || '上传失败'); }
-          } catch (e) { alert('上传失败'); }
-        };
-        xhr.send(fd);
-      });
-      file.click();
+  function openModal(row) {
+    var isEdit = !!row;
+    modalTitle.textContent = isEdit ? '编辑广告位' : '添加广告位';
+    document.getElementById('ad-id').value = isEdit ? row.id : 0;
+    document.getElementById('ad-title').value = isEdit ? (row.title || '') : '';
+    document.getElementById('ad-link').value = isEdit ? (row.link || '') : '';
+    document.getElementById('ad-image').value = isEdit ? (row.image || '') : '';
+    document.getElementById('ad-description').value = isEdit ? (row.description || '') : '';
+    document.getElementById('ad-sort').value = isEdit ? (row.sort || 0) : 0;
+    document.getElementById('ad-tag').value = isEdit ? (row.tag === null || row.tag === undefined ? '广告' : row.tag) : '广告';
+
+    var slots = isEdit ? (row.slot_list || []) : ['article'];
+    form.querySelectorAll('input[name="slots[]"]').forEach(function (cb) {
+      cb.checked = slots.indexOf(cb.value) !== -1;
     });
-  });
-
-  document.querySelectorAll('.ad-img-clear').forEach(function (btn) {
-    btn.addEventListener('click', function () {
-      var row = btn.closest('.ad-img-row');
-      var input = row.querySelector('.ad-img-input');
-      input.value = ''; setPreview(input);
+    form.querySelectorAll('input[name="type"]').forEach(function (r) {
+      r.checked = String(r.value) === String(isEdit ? (row.type || 0) : 0);
     });
+    form.querySelectorAll('input[name="status"]').forEach(function (r) {
+      r.checked = String(r.value) === String(isEdit ? (row.status ? 1 : 0) : 1);
+    });
+
+    setPreview();
+    modal.hidden = false;
+    document.body.style.overflow = 'hidden';
+    mountRich(isEdit ? (row.content || '') : '');
+  }
+
+  function closeModal() {
+    modal.hidden = true;
+    document.body.style.overflow = '';
+  }
+
+  document.getElementById('ad-add-btn').addEventListener('click', function () { openModal(null); });
+  modal.addEventListener('click', function (e) {
+    if (e.target.hasAttribute('data-close')) closeModal();
+  });
+  document.addEventListener('keydown', function (e) {
+    if (e.key === 'Escape' && !modal.hidden) closeModal();
   });
 
-  document.querySelectorAll('.ad-item-toggle').forEach(function (btn) {
+  document.getElementById('ad-image').addEventListener('input', setPreview);
+
+  form.querySelector('.ad-pick').addEventListener('click', function () {
+    if (!(window.SyrEditor && window.SyrEditor.openMedia)) { alert('图库未加载，请刷新页面重试'); return; }
+    window.SyrEditor.openMedia(function (item) {
+      if (!item || !item.url) return;
+      document.getElementById('ad-image').value = item.url;
+      setPreview();
+    }, '点击图片选为广告图');
+  });
+
+  form.querySelector('.ad-img-clear').addEventListener('click', function () {
+    document.getElementById('ad-image').value = '';
+    setPreview();
+  });
+
+  document.querySelectorAll('[data-edit]').forEach(function (btn) {
     btn.addEventListener('click', function () {
-      var body = btn.closest('.ad-item').querySelector('.ad-item-body');
-      body.hidden = !body.hidden;
+      var id = btn.getAttribute('data-edit');
+      var row = (AD_ROWS || []).filter(function (r) { return String(r.id) === String(id); })[0];
+      if (row) openModal(row);
     });
   });
 

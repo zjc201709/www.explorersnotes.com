@@ -3101,6 +3101,7 @@ class Admin extends BaseController
             'link'        => trim((string) $this->request->post('link', '')),
             'description' => mb_substr(trim((string) $this->request->post('description', '')), 0, 500),
             'content'     => trim((string) $this->request->post('content', '')),
+            'tag'         => mb_substr(trim((string) $this->request->post('tag', '广告')), 0, 20),
             'slots'       => implode(',', $slots),
             'type'        => (int) $this->request->post('type', 0) === 1 ? 1 : 0,
             'status'      => (int) $this->request->post('status', 1) ? 1 : 0,
