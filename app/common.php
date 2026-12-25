@@ -3788,23 +3788,33 @@ if (!function_exists('render_ads')) {
         }
         $cards = '';
         foreach ($ads as $a) {
-            $title = htmlspecialchars((string) $a['title']);
-            $desc  = htmlspecialchars((string) $a['description']);
             $img   = trim((string) $a['image']);
             $link  = trim((string) $a['link']);
-            $imgHtml = $img !== '' ? '<img class="ad-card-img" src="' . htmlspecialchars($img) . '" alt="' . $title . '" loading="lazy">' : '';
-            $body  = '<div class="ad-card-body">';
-            $body .= '<div class="ad-card-title">' . $title . '</div>';
-            if ($desc !== '') {
-                $body .= '<div class="ad-card-desc">' . $desc . '</div>';
+            $rich  = trim((string) ($a['content'] ?? ''));
+            $desc  = trim((string) $a['description']);
+
+            $inner = '';
+            if ($img !== '') {
+                $inner .= '<img class="ad-card-img" src="' . htmlspecialchars($img) . '" alt="" loading="lazy">';
             }
-            $body .= '</div>';
+            if ($rich !== '') {
+                $inner .= '<div class="ad-card-rich">' . $rich . '</div>';
+            } elseif ($desc !== '') {
+                $inner .= '<div class="ad-card-rich ad-card-plain">' . nl2br(htmlspecialchars($desc)) . '</div>';
+            }
+            if ($inner === '') {
+                continue;
+            }
+
             $tag = '<span class="ad-tag">广告</span>';
             if ($link !== '') {
-                $cards .= '<a class="ad-card" href="' . htmlspecialchars($link) . '" target="_blank" rel="nofollow noopener">' . $imgHtml . $body . $tag . '</a>';
+                $cards .= '<a class="ad-card" href="' . htmlspecialchars($link) . '" target="_blank" rel="nofollow noopener">' . $inner . $tag . '</a>';
             } else {
-                $cards .= '<div class="ad-card">' . $imgHtml . $body . $tag . '</div>';
+                $cards .= '<div class="ad-card">' . $inner . $tag . '</div>';
             }
+        }
+        if ($cards === '') {
+            return '';
         }
         return '<div class="ad-block ad-block-' . htmlspecialchars($slot) . '">' . $cards . '</div>';
     }
@@ -3858,28 +3868,49 @@ if (!function_exists('ad_assign_user')) {
 }
 
 if (!function_exists('ad_rebalance')) {
-    /** 把全部正常用户在启用的定向广告之间平均分轮询分配，内部账号不参与，返回每条广告绑定人数 */
+    /**
+     * 一键分配：把全部正常用户在启用的定向广告之间平均分，水军账号（@explorersnotes.com）与停用账号不参与
+     * @return array ['ads' => 定向广告数, 'users' => 参与用户数, 'counts' => [adId => 绑定人数]]
+     */
     function ad_rebalance(): array
     {
-        $targeted = Db::name('ads')->where('type', 1)->where('status', 1)->column('id');
-        if (!$targeted) {
-            Db::name('ad_bindings')->whereNotIn('ad_id', Db::name('ads')->where('type', 1)->column('id'))->delete();
-            return [];
+        $allTargeted = array_map('intval', Db::name('ads')->where('type', 1)->column('id'));
+        $targeted    = array_map('intval', Db::name('ads')->where('type', 1)->where('status', 1)
+            ->order('sort asc,id asc')->column('id'));
+
+        // 清掉非定向广告、以及已停用定向广告上的历史绑定
+        if ($allTargeted) {
+            Db::name('ad_bindings')->whereNotIn('ad_id', $allTargeted)->delete();
+        } else {
+            Db::name('ad_bindings')->where('id', '>', 0)->delete();
         }
-        Db::name('ad_bindings')->whereIn('ad_id', $targeted)->delete();
+        $staleAds = array_values(array_diff($allTargeted, $targeted));
+        if ($staleAds) {
+            Db::name('ad_bindings')->whereIn('ad_id', $staleAds)->delete();
+        }
+
+        // 正常用户：启用状态 + 非内部（水军）邮箱
         $userIds = Db::name('users')->where('status', 1)
             ->whereNotLike('email', '%@explorersnotes.com')
             ->order('id asc')->column('id');
-        $counts  = array_fill_keys($targeted, 0);
+        $userIds = array_map('intval', $userIds);
+
+        if (!$targeted) {
+            return ['ads' => 0, 'users' => 0, 'counts' => []];
+        }
+
+        // 清掉当前定向广告上的全部绑定，再按顺序平均分
+        Db::name('ad_bindings')->whereIn('ad_id', $targeted)->delete();
+        $counts = array_fill_keys($targeted, 0);
         $n = count($targeted);
         $i = 0;
         foreach ($userIds as $uid) {
-            $aid = (int) $targeted[$i % $n];
-            Db::name('ad_bindings')->insert(['ad_id' => $aid, 'user_id' => (int) $uid]);
+            $aid = $targeted[$i % $n];
+            Db::name('ad_bindings')->insert(['ad_id' => $aid, 'user_id' => $uid]);
             $counts[$aid]++;
             $i++;
         }
-        return $counts;
+        return ['ads' => $n, 'users' => count($userIds), 'counts' => $counts];
     }
 }
 

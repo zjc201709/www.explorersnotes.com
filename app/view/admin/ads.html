@@ -53,12 +53,12 @@
   <div class="ad-head">
     <div>
       <h3 style="margin:0;font-size:16px;">广告位管理</h3>
-      <div class="ad-note">开放广告不绑定用户，所有人可见；定向广告按用户平均分轮询分配，用户只看到自己绑定的那一条。</div>
+      <div class="ad-note">开放广告不绑定用户，所有人可见；定向广告按用户平均分轮询分配，用户只看到自己绑定的那一条。前台只展示广告正文（文字或图片），不展示广告名称。</div>
     </div>
     <span class="ad-spacer"></span>
-    <form method="post" action="/admin/ad/rebalance" onsubmit="return confirm('确定把全部正常用户在定向广告之间重新平均分吗？')">
+    <form method="post" action="/admin/ad/rebalance" onsubmit="return confirm('确定把现有正常用户在启用的定向广告之间重新平均分配吗？水军账号（@explorersnotes.com）会被跳过。')">
       {:csrf_field()}
-      <button type="submit" class="btn-ghost">重新平均分配用户</button>
+      <button type="submit" class="btn-primary">一键分配</button>
     </form>
   </div>
 
@@ -70,7 +70,7 @@
       <input type="hidden" name="id" value="0">
       <div class="ad-grid">
         <div class="ad-field">
-          <label class="fl">广告标题</label>
+          <label class="fl">广告名称（仅后台标识，前台不展示）</label>
           <input type="text" name="title" maxlength="120" placeholder="例如：限时活动推广" required>
         </div>
         <div class="ad-field">
@@ -87,8 +87,12 @@
           </div>
         </div>
         <div class="ad-field full">
-          <label class="fl">广告描述（可选）</label>
-          <textarea name="description" maxlength="500" rows="2" placeholder="一句话简介，显示在标题下方"></textarea>
+          <label class="fl">广告正文（文字广告用富文本编辑，前台只显示这里的内容）</label>
+          <textarea name="content" data-rte rows="6" placeholder="可直接写文字、加粗、插图、加链接等；留空则只显示图片"></textarea>
+        </div>
+        <div class="ad-field full">
+          <label class="fl">广告描述（纯文字备用，未填正文时显示）</label>
+          <textarea name="description" maxlength="500" rows="2" placeholder="一句话简介，可留空"></textarea>
         </div>
         <div class="ad-field">
           <label class="fl">展示位置（可多选）</label>
@@ -151,7 +155,7 @@
         <input type="hidden" name="id" value="{$r.id}">
         <div class="ad-grid">
           <div class="ad-field">
-            <label class="fl">广告标题</label>
+            <label class="fl">广告名称（仅后台标识）</label>
             <input type="text" name="title" maxlength="120" value="{$r.title}">
           </div>
           <div class="ad-field">
@@ -168,7 +172,11 @@
             </div>
           </div>
           <div class="ad-field full">
-            <label class="fl">广告描述（可选）</label>
+            <label class="fl">广告正文（文字广告用富文本编辑，前台只显示这里的内容）</label>
+            <textarea name="content" data-rte rows="6" placeholder="留空则只显示图片">{$r.content|default=''}</textarea>
+          </div>
+          <div class="ad-field full">
+            <label class="fl">广告描述（纯文字备用，未填正文时显示）</label>
             <textarea name="description" maxlength="500" rows="2">{$r.description}</textarea>
           </div>
           <div class="ad-field">

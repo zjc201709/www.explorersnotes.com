@@ -3100,6 +3100,7 @@ class Admin extends BaseController
             'image'       => trim((string) $this->request->post('image', '')),
             'link'        => trim((string) $this->request->post('link', '')),
             'description' => mb_substr(trim((string) $this->request->post('description', '')), 0, 500),
+            'content'     => trim((string) $this->request->post('content', '')),
             'slots'       => implode(',', $slots),
             'type'        => (int) $this->request->post('type', 0) === 1 ? 1 : 0,
             'status'      => (int) $this->request->post('status', 1) ? 1 : 0,
@@ -3139,12 +3140,19 @@ class Admin extends BaseController
         return redirect('/admin/ads')->with('success', '已删除');
     }
 
-    /** 重新把全部用户在定向广告之间平均分轮询分配 */
+    /** 一键分配：把全部正常用户平均分配到启用的定向广告（水军账号忽略） */
     public function adRebalance()
     {
-        ad_rebalance();
+        $res = ad_rebalance();
+        if (empty($res['ads'])) {
+            return redirect('/admin/ads')->with('error', '还没有启用的定向广告，先新增或启用一条定向广告再分配');
+        }
+        if (empty($res['users'])) {
+            return redirect('/admin/ads')->with('error', '没有可参与分配的正常用户');
+        }
 
-        return redirect('/admin/ads')->with('success', '已按平均分重新分配用户');
+        $msg = '已把 ' . $res['users'] . ' 位正常用户平均分配到 ' . $res['ads'] . ' 条定向广告（水军账号已忽略）';
+        return redirect('/admin/ads')->with('success', $msg);
     }
 
     // ---------------- 角色 ----------------

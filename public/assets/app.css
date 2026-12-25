@@ -5569,14 +5569,21 @@ html[data-theme="dark"] .head-search-inner input { background: #232b33; border-c
 
 /* ===== 广告位卡片 ===== */
 .ad-block { margin: 16px 0; display: flex; flex-direction: column; gap: 12px; }
-.ad-card { position: relative; display: flex; gap: 14px; padding: 14px; border: 1px solid #eef1f5; border-radius: 10px; background: #fafbfc; color: inherit; transition: border-color .15s, background .15s; }
+.ad-card { position: relative; display: block; padding: 14px; border: 1px solid #eef1f5; border-radius: 10px; background: #fafbfc; color: inherit; transition: border-color .15s, background .15s; }
 a.ad-card:hover { border-color: #cfe0fb; background: #fff; }
-.ad-card-img { width: 120px; height: 80px; object-fit: cover; border-radius: 8px; flex: 0 0 120px; background: #f0f0f1; }
-.ad-card-body { flex: 1 1 auto; min-width: 0; }
-.ad-card-title { font-size: 14px; font-weight: 600; color: #1d2327; margin-bottom: 4px; padding-right: 44px; }
-.ad-card-desc { font-size: 12.5px; color: #6b7280; line-height: 1.6; }
-.ad-tag { position: absolute; top: 10px; right: 10px; font-size: 10.5px; color: #9aa4b2; border: 1px solid #e5e7eb; border-radius: 8px; padding: 0 6px; line-height: 16px; }
+.ad-card-img { display: block; width: 100%; height: auto; border-radius: 8px; background: #f0f0f1; }
+.ad-card-img + .ad-card-rich { margin-top: 12px; }
+.ad-card-rich { font-size: 14px; line-height: 1.75; color: #333; word-break: break-word; }
+.ad-card-rich > :first-child { margin-top: 0; }
+.ad-card-rich > :last-child { margin-bottom: 0; }
+.ad-card-rich p { margin: 0 0 8px; }
+.ad-card-rich img { max-width: 100%; height: auto; border-radius: 8px; display: block; }
+.ad-card-rich h1, .ad-card-rich h2, .ad-card-rich h3, .ad-card-rich h4 { font-size: 15px; margin: 0 0 8px; color: #1d2327; }
+.ad-card-rich ul, .ad-card-rich ol { margin: 0 0 8px; padding-left: 20px; }
+.ad-card-rich a { color: #2271b1; }
+.ad-card-plain { font-size: 13px; color: #4b5563; }
+.ad-tag { position: absolute; top: 10px; right: 10px; font-size: 10.5px; color: #9aa4b2; border: 1px solid #e5e7eb; border-radius: 8px; padding: 0 6px; line-height: 16px; background: #fff; }
 @media (max-width: 600px) {
-  .ad-card { gap: 10px; padding: 12px; }
-  .ad-card-img { width: 96px; flex-basis: 96px; height: 64px; }
+  .ad-card { padding: 12px; }
+  .ad-card-rich { font-size: 13.5px; }
 }
