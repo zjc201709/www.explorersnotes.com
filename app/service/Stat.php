@@ -1210,6 +1210,17 @@ class Stat
 
         // 补齐没有数据的日期，折线图不断档
         $series = [];
+        $loginByDate = [];
+        try {
+            foreach (Db::query(
+                'SELECT `stat_date`, COUNT(DISTINCT `user_id`) AS c FROM `stat_visits`
+                 WHERE `stat_date` BETWEEN ? AND ? AND `user_id` > 0 GROUP BY `stat_date`',
+                [$from, $to]
+            ) as $r) {
+                $loginByDate[(string) $r['stat_date']] = (int) $r['c'];
+            }
+        } catch (\Throwable $e) {
+        }
         $cursor = strtotime($from);
         $end = strtotime($to);
         while ($cursor <= $end) {
@@ -1227,6 +1238,7 @@ class Stat
                 'bounce'     => $vv > 0 ? round($bounced / $vv * 100, 2) : 0,
                 'avg_time'   => $vv > 0 ? (int) round(((int) ($row['duration_sum'] ?? 0)) / $vv) : 0,
                 'events'     => (int) ($row['events'] ?? 0),
+                'login'      => $loginByDate[$d] ?? 0,
             ];
             $cursor = strtotime('+1 day', $cursor);
         }
@@ -1246,10 +1258,18 @@ class Stat
         }
         // UV 区间不能简单相加，单独算去重
         $uv = 0;
+        $loginUsers = 0;
         try {
             $uv = (int) Db::name('stat_visits')->whereBetween('stat_date', [$from, $to])->count('DISTINCT visitor_id');
             $bounced = (int) Db::name('stat_sessions')->whereBetween('stat_date', [$from, $to])->where('bounced', 1)->count();
             $sum['bounced'] = $bounced;
+            // 已登录用户数：同一账号在区间内只算一次
+            $lu = Db::query(
+                'SELECT COUNT(DISTINCT `user_id`) AS c FROM `stat_visits`
+                 WHERE `stat_date` BETWEEN ? AND ? AND `user_id` > 0',
+                [$from, $to]
+            )[0] ?? [];
+            $loginUsers = (int) ($lu['c'] ?? 0);
         } catch (\Throwable $e) {
         }
         $totals = [
@@ -1261,6 +1281,7 @@ class Stat
             'avg_time' => $sum['vv'] > 0 ? (int) round($sum['duration'] / $sum['vv']) : 0,
             'events'   => $sum['events'],
             'depth'    => $sum['vv'] > 0 ? round($sum['pv'] / $sum['vv'], 2) : 0,
+            'login_users' => $loginUsers,
         ];
 
         // 访问深度分布：一次访问看了几个页面
@@ -1534,7 +1555,7 @@ class Stat
                 'date' => $label,
                 'label' => $label,
                 'pv' => 0, 'uv' => 0, 'vv' => 0, 'new' => 0,
-                'bounce' => 0, 'avg_time' => 0, 'events' => 0,
+                'bounce' => 0, 'avg_time' => 0, 'events' => 0, 'login' => 0,
                 '_bounced' => 0, '_dur' => 0,
             ];
         }
@@ -1568,6 +1589,13 @@ class Stat
                 [$date]
             ) as $r) {
                 $hours[(int) $r['h']]['events'] = (int) $r['c'];
+            }
+            foreach (Db::query(
+                'SELECT HOUR(`created_at`) AS h, COUNT(DISTINCT `user_id`) AS c FROM `stat_visits`
+                 WHERE `stat_date` = ? AND `user_id` > 0 GROUP BY HOUR(`created_at`)',
+                [$date]
+            ) as $r) {
+                $hours[(int) $r['h']]['login'] = (int) $r['c'];
             }
         } catch (\Throwable $e) {
         }
