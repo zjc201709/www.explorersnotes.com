@@ -1089,7 +1089,7 @@ class Admin extends BaseController
         $sort = (string) $this->request->param('sort', 'created_at');
         $dir  = strtolower((string) $this->request->param('order', 'desc'));
         $dir  = in_array($dir, ['asc', 'desc'], true) ? $dir : 'desc';
-        $allowSort = ['created_at', 'n_articles', 'n_comments', 'n_topics', 'n_replies'];
+        $allowSort = ['created_at', 'last_active_at', 'n_articles', 'n_comments', 'n_topics', 'n_replies'];
         if (!in_array($sort, $allowSort, true)) {
             $sort = 'created_at';
         }
@@ -1127,7 +1127,7 @@ class Admin extends BaseController
         } else {
             $q->order($sort, $dir);
         }
-        $list = $q->field('id,username,nickname,email,email_verified,avatar,role,role_id,status,created_at')
+        $list = $q->field('id,username,nickname,email,email_verified,avatar,role,role_id,status,created_at,last_active_at,last_login_at')
             ->page($page, $limit)->select()->toArray();
 
         $roleMap = [];
@@ -1147,6 +1147,8 @@ class Admin extends BaseController
             $u['email_verified'] = (int) $u['email_verified'];
             $u['status']         = (int) $u['status'];
             $u['created_at']     = substr((string) $u['created_at'], 0, 10);
+            $u['last_active_at'] = (string) ($u['last_active_at'] ?? '');
+            $u['last_login_at']  = (string) ($u['last_login_at'] ?? '');
         }
         unset($u);
 

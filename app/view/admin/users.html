@@ -131,6 +131,20 @@ syrOnReady(function (UI) {
     return '<span class="syr-num ' + (Number(v) === 0 ? 'zero' : '') + '">' + (v == null ? 0 : v) + '</span>';
   }
 
+  // 「3 分钟前」这类相对时间
+  function agoText(s) {
+    if (!s) return '';
+    var t = new Date(String(s).replace(/-/g, '/')).getTime();
+    if (!t) return '';
+    var d = Math.floor((Date.now() - t) / 1000);
+    if (d < 0) return '';
+    if (d < 60) return '刚刚';
+    if (d < 3600) return Math.floor(d / 60) + ' 分钟前';
+    if (d < 86400) return Math.floor(d / 3600) + ' 小时前';
+    if (d < 2592000) return Math.floor(d / 86400) + ' 天前';
+    return '';
+  }
+
   table.render({
     elem: '#user-table',
     url: '/admin/users/data',
@@ -173,6 +187,16 @@ syrOnReady(function (UI) {
       { field: 'n_topics', title: '帖子', width: 80, align: 'center', sort: true, templet: function (d) { return numTpl(d.n_topics); } },
       { field: 'n_replies', title: '回帖', width: 80, align: 'center', sort: true, templet: function (d) { return numTpl(d.n_replies); } },
       { field: 'created_at', title: '注册时间', width: 115, sort: true, },
+      {
+        field: 'last_active_at', title: '最近访问', width: 150, sort: true,
+        templet: function (d) {
+          var v = d.last_active_at || '';
+          if (!v) return '<span class="syr-num zero">从未访问</span>';
+          var rel = agoText(v);
+          return '<span title="最近登录 ' + esc(d.last_login_at || '—') + '">' + esc(v.substr(5, 11)) +
+            (rel ? '<span class="syr-num zero" style="margin-left:4px;">' + rel + '</span>' : '') + '</span>';
+        }
+      },
       {
         title: '操作', width: 168, align: 'center',
         templet: function (d) {
