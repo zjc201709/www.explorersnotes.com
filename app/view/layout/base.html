@@ -11,6 +11,7 @@
     <meta name="csrf-token" content="{:csrf_token()}">
     <link rel="stylesheet" href="/assets/app.min.css?v={:substr(md5((string) @filemtime(public_path() . 'assets/app.min.css')), 0, 8)}">
     <link rel="stylesheet" href="/assets/ad.css?v={:substr(md5((string) @filemtime(public_path() . 'assets/ad.css')), 0, 8)}">
+    <link rel="stylesheet" href="/assets/newyear/site.css?v={:substr(md5((string) @filemtime(public_path() . 'assets/newyear/site.css')), 0, 8)}">
     <script>
     (function () {
         try {
@@ -20,6 +21,12 @@
     </script>
 </head>
 <body class="page-{$active|default='blog'}">
+{php}
+$__nyVisitorKey = view_visitor_key();
+$__nyVisitorId = preg_match('/^v(.+)$/', $__nyVisitorKey, $__nyVm) ? $__nyVm[1] : '';
+$__ny = \app\service\NewYear::frontendState(current_user(), $__nyVisitorId);
+{/php}
+<script>window.__NY_STATE__ = {:json_encode($__ny, JSON_UNESCAPED_UNICODE | JSON_HEX_TAG | JSON_HEX_AMP)};</script>
 
 {if $active == 'forum'}
 <header class="forum-header">
@@ -135,6 +142,14 @@
 </header>
 {/if}
 
+{if !empty($__ny['config']['enabled']) && !empty($__ny['config']['banner_enabled'])}
+<div class="ny-banner" id="ny-banner" style="background:{$__ny.config.banner_bg};color:{$__ny.config.banner_color};" hidden>
+    <div class="wrap">
+        <span class="ny-banner-text" id="ny-banner-text"></span>
+    </div>
+</div>
+{/if}
+
 {if $flash.error}<div class="flash is-error">{$flash.error}</div>{/if}
 {if $flash.success}<div class="flash">{$flash.success}</div>{/if}
 
@@ -197,6 +212,21 @@
 </div>
 {/if}
 
+{if !empty($__ny['config']['enabled']) && !empty($__ny['config']['popup_enabled'])}
+<div class="ny-overlay" id="ny-pending" hidden>
+    <div class="ny-pending-card" role="dialog" aria-modal="true" aria-labelledby="ny-pending-title">
+        <div class="ny-pending-icon">🎁</div>
+        <h3 class="ny-pending-title" id="ny-pending-title">{$__ny.config.pending_title}</h3>
+        <p class="ny-pending-desc" id="ny-pending-desc"{if $__ny.config.pending_desc === ''} hidden{/if}>{$__ny.config.pending_desc}</p>
+        <button class="ny-pending-btn" id="ny-receive" type="button">{$__ny.config.receive_text}</button>
+    </div>
+</div>
+<div class="ny-stage" id="ny-stage" hidden>
+    <button class="ny-stage-close" id="ny-stage-close" type="button" aria-label="关闭祝福">×</button>
+    <iframe id="ny-frame" title="新年祝福" allow="autoplay; fullscreen" allowfullscreen></iframe>
+</div>
+{/if}
+
 <button type="button" class="to-top" id="to-top" aria-label="回到顶部">
     <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 15l6-6 6 6"/></svg>
 </button>
@@ -206,6 +236,7 @@
 <script src="/assets/app.js?v={:substr(md5((string) @filemtime(public_path() . 'assets/app.js')), 0, 8)}"></script>
 <script src="/assets/load-more.js?v={:substr(md5((string) @filemtime(public_path() . 'assets/load-more.js')), 0, 8)}" defer></script>
 <script src="/assets/stat.js?v={:substr(md5((string) @filemtime(public_path() . 'assets/stat.js')), 0, 8)}" defer></script>
+<script src="/assets/newyear/site.js?v={:substr(md5((string) @filemtime(public_path() . 'assets/newyear/site.js')), 0, 8)}" defer></script>
 {if $active == 'forum'}
 <script src="/assets/composer.js?v={:substr(md5((string) @filemtime(public_path() . 'assets/composer.js')), 0, 8)}" defer></script>
 {/if}

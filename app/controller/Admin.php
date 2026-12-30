@@ -5,6 +5,7 @@ namespace app\controller;
 
 use app\BaseController;
 use app\service\Stat as StatService;
+use app\service\NewYear as NewYearService;
 use think\facade\Db;
 
 class Admin extends BaseController
@@ -3180,6 +3181,28 @@ class Admin extends BaseController
 
         $msg = '已把 ' . $res['users'] . ' 位正常用户平均分配到 ' . $res['ads'] . ' 条定向广告（水军账号已忽略）';
         return redirect('/admin/ads')->with('success', $msg);
+    }
+
+    /** 新年专题：横栏、倒计时、待接收弹窗与 3D 祝福内容 */
+    public function newYear()
+    {
+        $cfg = NewYearService::config();
+        $cfg['target_input'] = str_replace(' ', 'T', (string) $cfg['target']);
+
+        return view('admin/newyear', [
+            'cfg'  => $cfg,
+            'menu' => 'newyear',
+        ]);
+    }
+
+    public function newYearSave()
+    {
+        try {
+            NewYearService::save($this->request->post());
+            return redirect('/admin/newyear')->with('success', '新年专题配置已保存');
+        } catch (\Throwable $e) {
+            return redirect('/admin/newyear')->with('error', $e->getMessage());
+        }
     }
 
     // ---------------- 角色 ----------------

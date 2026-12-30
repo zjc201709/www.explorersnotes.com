@@ -86,6 +86,9 @@ Route::post('upload/image', 'Upload/image');
 // ------------------ 举报 ------------------
 Route::post('report', 'Report/submit');
 
+// ------------------ 新年专题 ------------------
+Route::post('newyear/receive', 'NewYear/receive');
+
 // 邮件任务内部执行端点（secret 校验，免登录，供链式自触发）
 Route::post('mailtask/tick', 'MailTick/tick');
     Route::get('mailtask/auto', 'MailTick/auto');
@@ -179,6 +182,10 @@ Route::post('mail/test', 'Admin/mailTest');
     Route::post('ad/toggle', 'Admin/adToggle');
     Route::post('ad/delete', 'Admin/adDelete');
     Route::post('ad/rebalance', 'Admin/adRebalance');
+
+    // 新年专题
+    Route::get('newyear', 'Admin/newYear');
+    Route::post('newyear/save', 'Admin/newYearSave');
 
     Route::get('roles', 'Admin/roles');
     Route::post('role/save', 'Admin/roleSave');

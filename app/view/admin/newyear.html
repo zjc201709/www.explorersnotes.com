@@ -1,0 +1,275 @@
+{extend name="admin/layout" /}
+
+{block name="title"}新年专题{/block}
+
+{block name="content"}
+{php}
+$__photos = array_pad((array) $cfg['photos'], 4, '');
+$__p0 = (string) $__photos[0];
+$__p1 = (string) $__photos[1];
+$__p2 = (string) $__photos[2];
+$__p3 = (string) $__photos[3];
+$__cloudText = implode("\n", (array) $cfg['cloud_list']);
+{/php}
+<div class="admin-head">
+    <div>
+        <h1>新年专题</h1>
+        <p>配置全站倒计时横栏、零点后的祝福接收弹窗，以及 3D 跨年祝福页内容</p>
+    </div>
+</div>
+
+<form class="panel admin-form" action="/admin/newyear/save" method="post" id="ny-form">
+    {:csrf_field()}
+    <div class="panel-body">
+        <div class="setting-group">
+            <div class="setting-group-head">显示与倒计时</div>
+            <div class="form-row">
+                <label class="switch-row">
+                    <input type="hidden" name="enabled" value="0">
+                    <input type="checkbox" name="enabled" value="1" {if $cfg.enabled}checked{/if}>
+                    <span>开启新年专题 <em>关闭后横栏、倒计时和祝福弹窗全部不显示</em></span>
+                </label>
+            </div>
+            <div class="form-row">
+                <label class="switch-row">
+                    <input type="hidden" name="banner_enabled" value="0">
+                    <input type="checkbox" name="banner_enabled" value="1" {if $cfg.banner_enabled}checked{/if}>
+                    <span>在全站菜单栏下方显示倒计时横栏</span>
+                </label>
+            </div>
+            <div class="form-row ny-grid-2">
+                <div>
+                    <label>倒计时目标时间</label>
+                    <input class="input" type="datetime-local" name="target" value="{$cfg.target_input}" required>
+                    <div class="tip">到达该时间后，横栏切换为“目标后文案”；零点后首次进入的用户显示待接收弹窗。</div>
+                </div>
+                <div>
+                    <label>横栏文案</label>
+                    <input class="input" type="text" name="banner_text" value="{$cfg.banner_text}" maxlength="120">
+                    <div class="tip">可用变量：<code>{year}</code> 年份、<code>{time}</code> 剩余倒计时。</div>
+                </div>
+            </div>
+            <div class="form-row">
+                <label>目标时间到达后的横栏文案</label>
+                <input class="input" type="text" name="after_text" value="{$cfg.after_text}" maxlength="120">
+            </div>
+            <div class="form-row ny-grid-2">
+                <div>
+                    <label>横栏背景色</label>
+                    <div class="ny-color-row">
+                        <input class="ny-color" type="color" name="banner_bg_picker" value="{$cfg.banner_bg}">
+                        <input class="input" type="text" name="banner_bg" value="{$cfg.banner_bg}" maxlength="20">
+                    </div>
+                </div>
+                <div>
+                    <label>横栏文字色</label>
+                    <div class="ny-color-row">
+                        <input class="ny-color" type="color" name="banner_color_picker" value="{$cfg.banner_color}">
+                        <input class="input" type="text" name="banner_color" value="{$cfg.banner_color}" maxlength="20">
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <div class="setting-group">
+            <div class="setting-group-head">祝福接收弹窗</div>
+            <div class="form-row">
+                <label class="switch-row">
+                    <input type="hidden" name="popup_enabled" value="0">
+                    <input type="checkbox" name="popup_enabled" value="1" {if $cfg.popup_enabled}checked{/if}>
+                    <span>启用祝福弹窗 <em>倒计时结束时自动播放；零点后进入的用户显示“待接收”，点击接收后播放</em></span>
+                </label>
+            </div>
+            <div class="form-row">
+                <label class="switch-row">
+                    <input type="hidden" name="auto_open" value="0">
+                    <input type="checkbox" name="auto_open" value="1" {if $cfg.auto_open}checked{/if}>
+                    <span>倒计时结束的瞬间自动打开祝福页</span>
+                </label>
+            </div>
+            <div class="form-row ny-grid-2">
+                <div>
+                    <label>待接收标题</label>
+                    <input class="input" type="text" name="pending_title" value="{$cfg.pending_title}" maxlength="60">
+                </div>
+                <div>
+                    <label>接收按钮文字</label>
+                    <input class="input" type="text" name="receive_text" value="{$cfg.receive_text}" maxlength="20">
+                </div>
+            </div>
+            <div class="form-row">
+                <label>待接收说明（可留空）</label>
+                <textarea class="input" name="pending_desc" rows="2" maxlength="200">{$cfg.pending_desc}</textarea>
+            </div>
+        </div>
+
+        <div class="setting-group">
+            <div class="setting-group-head">3D 跨年祝福文字</div>
+            <div class="form-row ny-grid-2">
+                <div>
+                    <label>起始年份</label>
+                    <input class="input" type="text" name="year_from" value="{$cfg.year_from}" maxlength="8">
+                </div>
+                <div>
+                    <label>迈向新年</label>
+                    <input class="input" type="text" name="year_to" value="{$cfg.year_to}" maxlength="8">
+                </div>
+            </div>
+            <div class="form-row ny-grid-2">
+                <div>
+                    <label>主视觉四字吉言</label>
+                    <input class="input" type="text" name="grand_chars" value="{$cfg.grand_chars}" maxlength="4">
+                </div>
+                <div>
+                    <label>篆刻印章文字</label>
+                    <input class="input" type="text" name="seal_chars" value="{$cfg.seal_chars}" maxlength="4">
+                </div>
+            </div>
+            <div class="form-row">
+                <label>盛典副标题寄语</label>
+                <input class="input" type="text" name="sub_banner" value="{$cfg.sub_banner}" maxlength="32">
+            </div>
+            <div class="form-row">
+                <label>中央英文徽标（用 / 分隔 4 个短词）</label>
+                <input class="input" type="text" name="badge_words" value="{$cfg.badge_words}" maxlength="32">
+            </div>
+            <div class="form-row ny-grid-2">
+                <div>
+                    <label>词云顶部祝福语</label>
+                    <input class="input" type="text" name="cloud_top" value="{$cfg.cloud_top}" maxlength="10">
+                </div>
+                <div>
+                    <label>词云底部祝福语</label>
+                    <input class="input" type="text" name="cloud_bottom" value="{$cfg.cloud_bottom}" maxlength="14">
+                </div>
+            </div>
+            <div class="form-row ny-grid-2">
+                <div>
+                    <label>中央大字第一行</label>
+                    <input class="input" type="text" name="hero_line1" value="{$cfg.hero_line1}" maxlength="6">
+                </div>
+                <div>
+                    <label>中央大字第二行</label>
+                    <input class="input" type="text" name="hero_line2" value="{$cfg.hero_line2}" maxlength="6">
+                </div>
+            </div>
+            <div class="form-row">
+                <label>漫天祝福短句（每行一条）</label>
+                <textarea class="input ny-cloud" name="cloud_list" rows="12">{$__cloudText}</textarea>
+            </div>
+            <div class="form-row">
+                <label>尾声祈福主标题</label>
+                <input class="input" type="text" name="finale_caption" value="{$cfg.finale_caption}" maxlength="20">
+            </div>
+        </div>
+
+        <div class="setting-group">
+            <div class="setting-group-head">祝福照片（最多 4 张）</div>
+            <div class="ny-photos">
+                <div class="ny-photo" data-index="0">
+                    <div class="ny-photo-img"><img src="{$__p0}" alt="" {if $__p0 === ''}hidden{/if}></div>
+                    <input type="hidden" name="photos[]" value="{$__p0}">
+                    <div class="ny-photo-actions">
+                        <button class="btn btn-primary ny-pick" type="button">从图库选择</button>
+                        <button class="btn btn-ghost ny-clear" type="button">清除</button>
+                    </div>
+                </div>
+                <div class="ny-photo" data-index="1">
+                    <div class="ny-photo-img"><img src="{$__p1}" alt="" {if $__p1 === ''}hidden{/if}></div>
+                    <input type="hidden" name="photos[]" value="{$__p1}">
+                    <div class="ny-photo-actions">
+                        <button class="btn btn-primary ny-pick" type="button">从图库选择</button>
+                        <button class="btn btn-ghost ny-clear" type="button">清除</button>
+                    </div>
+                </div>
+                <div class="ny-photo" data-index="2">
+                    <div class="ny-photo-img"><img src="{$__p2}" alt="" {if $__p2 === ''}hidden{/if}></div>
+                    <input type="hidden" name="photos[]" value="{$__p2}">
+                    <div class="ny-photo-actions">
+                        <button class="btn btn-primary ny-pick" type="button">从图库选择</button>
+                        <button class="btn btn-ghost ny-clear" type="button">清除</button>
+                    </div>
+                </div>
+                <div class="ny-photo" data-index="3">
+                    <div class="ny-photo-img"><img src="{$__p3}" alt="" {if $__p3 === ''}hidden{/if}></div>
+                    <input type="hidden" name="photos[]" value="{$__p3}">
+                    <div class="ny-photo-actions">
+                        <button class="btn btn-primary ny-pick" type="button">从图库选择</button>
+                        <button class="btn btn-ghost ny-clear" type="button">清除</button>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <div class="setting-group">
+            <div class="setting-group-head">兼容设置</div>
+            <div class="form-row">
+                <label class="switch-row">
+                    <input type="hidden" name="mobile_block" value="0">
+                    <input type="checkbox" name="mobile_block" value="1" {if $cfg.mobile_block}checked{/if}>
+                    <span>手机端显示“请使用电脑访问”提示 <em>默认关闭；该 3D 动画在部分手机上性能消耗较高，开启后手机用户无法打开祝福页</em></span>
+                </label>
+            </div>
+        </div>
+    </div>
+    <div class="admin-form-foot">
+        <button class="btn btn-primary" type="submit">保存新年专题配置</button>
+        <a class="btn btn-ghost" href="/" target="_blank">查看前台</a>
+    </div>
+</form>
+
+<style>
+.ny-grid-2{display:grid;grid-template-columns:1fr 1fr;gap:18px;}
+.ny-color-row{display:flex;align-items:center;gap:10px;}
+.ny-color{width:44px;height:38px;padding:2px;border:1px solid #d8d2c4;border-radius:8px;background:#fff;cursor:pointer;flex:0 0 auto;}
+.ny-color-row .input{flex:1;}
+.ny-cloud{line-height:1.8;}
+.ny-photos{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:14px;}
+.ny-photo{border:1px solid var(--line,#e7e1d5);border-radius:12px;padding:10px;background:var(--panel-soft,#faf8f3);}
+.ny-photo-img{height:118px;border-radius:9px;overflow:hidden;background:#eee7da;display:flex;align-items:center;justify-content:center;margin-bottom:9px;}
+.ny-photo-img img{width:100%;height:100%;object-fit:cover;display:block;}
+.ny-photo-actions{display:flex;gap:7px;}
+.ny-photo-actions .btn{flex:1;padding:6px 8px;white-space:nowrap;}
+@media(max-width:900px){.ny-grid-2,.ny-photos{grid-template-columns:1fr 1fr;}}
+@media(max-width:600px){.ny-grid-2,.ny-photos{grid-template-columns:1fr;}}
+</style>
+
+<script>
+(function () {
+  function syncColor(picker, text) {
+    picker.addEventListener('input', function () { text.value = picker.value; });
+    text.addEventListener('input', function () {
+      if (/^#[0-9a-f]{3,8}$/i.test(text.value.trim())) picker.value = text.value.trim();
+    });
+  }
+  document.querySelectorAll('.ny-color-row').forEach(function (row) {
+    var picker = row.querySelector('.ny-color');
+    var text = row.querySelector('input[type="text"]');
+    if (picker && text) syncColor(picker, text);
+  });
+
+  document.querySelectorAll('.ny-photo').forEach(function (box) {
+    var img = box.querySelector('img');
+    var input = box.querySelector('input[type="hidden"]');
+    box.querySelector('.ny-pick').addEventListener('click', function () {
+      if (!window.SyrEditor || typeof window.SyrEditor.openMedia !== 'function') {
+        alert('素材库尚未加载，请刷新后重试');
+        return;
+      }
+      window.SyrEditor.openMedia(function (media) {
+        var url = media && (media.url || media.src || media.path);
+        if (!url) return;
+        input.value = url;
+        img.src = url;
+        img.hidden = false;
+      }, '选择新年祝福照片');
+    });
+    box.querySelector('.ny-clear').addEventListener('click', function () {
+      input.value = '';
+      img.removeAttribute('src');
+      img.hidden = true;
+    });
+  });
+})();
+</script>
+{/block}
