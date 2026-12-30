@@ -46,6 +46,14 @@
     bannerText.textContent = text;
     var hasReplay = replayBtn && !replayBtn.hidden;
     banner.hidden = !text && !hasReplay;
+    document.body.classList.toggle('ny-banner-on', !banner.hidden);
+    syncBannerHeight();
+  }
+
+  function syncBannerHeight() {
+    if (!banner) return;
+    var height = banner.hidden ? 0 : banner.offsetHeight;
+    document.documentElement.style.setProperty('--ny-banner-h', height + 'px');
   }
 
   function setReplayVisible(visible) {
@@ -143,15 +151,29 @@
   });
 
   syncHeaderOffset();
-  window.addEventListener('resize', syncHeaderOffset, { passive: true });
-  window.addEventListener('load', syncHeaderOffset);
+  syncBannerHeight();
+  window.addEventListener('resize', function () {
+    syncHeaderOffset();
+    syncBannerHeight();
+  }, { passive: true });
+  window.addEventListener('load', function () {
+    syncHeaderOffset();
+    syncBannerHeight();
+  });
   if ('ResizeObserver' in window) {
     var headerObserver = new ResizeObserver(syncHeaderOffset);
     var headerEl = document.querySelector('.site-header,.forum-header');
     if (headerEl) headerObserver.observe(headerEl);
+    if (banner) {
+      var bannerObserver = new ResizeObserver(syncBannerHeight);
+      bannerObserver.observe(banner);
+    }
   }
   if (document.fonts && document.fonts.ready) {
-    document.fonts.ready.then(syncHeaderOffset).catch(function () {});
+    document.fonts.ready.then(function () {
+      syncHeaderOffset();
+      syncBannerHeight();
+    }).catch(function () {});
   }
 
   renderBanner();

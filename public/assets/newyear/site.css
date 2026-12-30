@@ -1,4 +1,5 @@
 .ny-banner{
+  position:-webkit-sticky;
   position:sticky;
   top:var(--ny-header-h,66px);
   z-index:80;
@@ -107,6 +108,21 @@
 }
 .ny-stage-close:hover{background:rgba(70,18,31,.86);}
 body.ny-lock{overflow:hidden;}
+
+@media(max-width:760px){
+  body.page-forum.ny-banner-on{
+    padding-top:calc(var(--ny-header-h,52px) + var(--ny-banner-h,34px));
+  }
+  body.page-forum .ny-banner{
+    position:fixed;
+    top:var(--ny-header-h,52px);
+    left:0;
+    right:0;
+  }
+  body.page-forum.ny-banner-on .toolbar{
+    top:calc(var(--ny-header-h,52px) + var(--ny-banner-h,34px));
+  }
+}
 
 @media(max-width:600px){
   .ny-banner{font-size:12px;}
