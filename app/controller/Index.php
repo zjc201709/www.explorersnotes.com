@@ -47,22 +47,11 @@ class Index extends BaseController
             ]);
         }
 
-        $catNames = (array) Db::name('categories')->order('sort asc,id asc')->limit(5)->column('name');
-        // 首页描述：以后台「站点设置 → 网站描述」为主，太短时补上栏目与篇数，避免被 SEO 工具判为“描述过短”
+        // 首页描述完全采用后台填写的「网站描述」，不自动追加栏目、篇数、分页等任何文案
         $seoDesc = trim((string) setting('site_desc', ''));
-        $extra   = ($catNames ? '栏目涵盖' . implode('、', $catNames) . '，' : '')
-            . '共收录 ' . $total . ' 篇原创文章与实操教程，并提供论坛问答讨论'
-            . ($page > 1 ? '；当前是第 ' . $page . ' 页' : '');
         if ($seoDesc === '') {
-            $seoDesc = seo_desc(
-                setting('site_name', '探索者笔记') . '（explorersnotes.com）'
-                . (setting('site_slogan', '') !== '' ? '，' . setting('site_slogan', '') : '')
-                . '。' . $extra,
-                ['网站内容持续更新，欢迎参与讨论与投稿'],
-                110
-            );
-        } elseif (mb_strlen($seoDesc) < 90) {
-            $seoDesc = rtrim($seoDesc, '。，, ') . '。' . $extra . '。';
+            $slogan = trim((string) setting('site_slogan', ''));
+            $seoDesc = $slogan !== '' ? $slogan : (string) setting('site_name', '探索者笔记');
         }
 
         $pageTitle = $page > 1 ? '第 ' . $page . ' 页' : '';
