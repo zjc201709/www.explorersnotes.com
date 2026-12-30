@@ -3205,6 +3205,30 @@ class Admin extends BaseController
         }
     }
 
+    public function newYearPreview()
+    {
+        $cfg = NewYearService::preview($this->request->post());
+        $path = public_path() . 'assets/newyear/greeting.html';
+        if (!is_file($path)) {
+            throw new \think\exception\HttpException(404, '祝福页面不存在');
+        }
+
+        $html = (string) file_get_contents($path);
+        $json = json_encode($cfg, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT);
+        $marker = '(function(){try{var m=location.search.match';
+        if ($json === false || strpos($html, $marker) === false) {
+            throw new \RuntimeException('祝福预览生成失败');
+        }
+
+        $html = str_replace(
+            $marker,
+            '(function(){window.__NY_CFG__=' . $json . ';try{var m=location.search.match',
+            $html
+        );
+
+        return response($html)->contentType('text/html; charset=utf-8');
+    }
+
     // ---------------- 角色 ----------------
 
     /** 权限清单（分组用于后台展示） */

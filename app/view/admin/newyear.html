@@ -214,6 +214,7 @@ $__cloudText = implode("\n", (array) $cfg['cloud_list']);
     </div>
     <div class="admin-form-foot">
         <button class="btn btn-primary" type="submit">保存新年专题配置</button>
+        <button class="btn btn-ghost" id="ny-preview" type="button">预览祝福</button>
         <a class="btn btn-ghost" href="/" target="_blank">查看前台</a>
     </div>
 </form>
@@ -236,6 +237,31 @@ $__cloudText = implode("\n", (array) $cfg['cloud_list']);
 
 <script>
 (function () {
+  var previewBtn = document.getElementById('ny-preview');
+  var form = document.getElementById('ny-form');
+  if (previewBtn && form) {
+    previewBtn.addEventListener('click', function () {
+      var data = new FormData(form);
+      var previewForm = document.createElement('form');
+      previewForm.method = 'POST';
+      previewForm.action = '/admin/newyear/preview';
+      previewForm.target = '_blank';
+      previewForm.rel = 'noopener';
+
+      data.forEach(function (value, key) {
+        var input = document.createElement('input');
+        input.type = 'hidden';
+        input.name = key;
+        input.value = value;
+        previewForm.appendChild(input);
+      });
+
+      document.body.appendChild(previewForm);
+      previewForm.submit();
+      previewForm.remove();
+    });
+  }
+
   function syncColor(picker, text) {
     picker.addEventListener('input', function () { text.value = picker.value; });
     text.addEventListener('input', function () {

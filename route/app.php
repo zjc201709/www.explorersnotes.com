@@ -186,6 +186,7 @@ Route::post('mail/test', 'Admin/mailTest');
     // 新年专题
     Route::get('newyear', 'Admin/newYear');
     Route::post('newyear/save', 'Admin/newYearSave');
+    Route::post('newyear/preview', 'Admin/newYearPreview');
 
     Route::get('roles', 'Admin/roles');
     Route::post('role/save', 'Admin/roleSave');

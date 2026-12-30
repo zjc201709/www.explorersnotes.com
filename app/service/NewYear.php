@@ -80,7 +80,34 @@ class NewYear
 
     public static function save(array $input): array
     {
-        $old = self::config();
+        $data = self::prepare($input);
+        $json = json_encode($data, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
+        if ($json === false) {
+            throw new \RuntimeException('配置保存失败');
+        }
+
+        $exists = Db::name('settings')->where('name', self::SETTING_KEY)->find();
+        if ($exists) {
+            Db::name('settings')->where('name', self::SETTING_KEY)->update(['value' => $json]);
+        } else {
+            Db::name('settings')->insert(['name' => self::SETTING_KEY, 'value' => $json]);
+        }
+
+        return $data;
+    }
+
+    public static function preview(array $input): array
+    {
+        try {
+            return self::prepare($input);
+        } catch (\InvalidArgumentException $e) {
+            return self::config();
+        }
+    }
+
+    public static function prepare(array $input, ?array $old = null): array
+    {
+        $old = $old ?? self::config();
         $stringFields = [
             'banner_text', 'after_text', 'pending_title', 'pending_desc', 'receive_text',
             'year_from', 'year_to', 'grand_chars', 'seal_chars', 'sub_banner', 'badge_words',
@@ -116,18 +143,6 @@ class NewYear
             $photos = preg_split('/[\r\n,;]+/', $photos) ?: [];
         }
         $data['photos'] = self::imageList($photos, 4);
-
-        $json = json_encode($data, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
-        if ($json === false) {
-            throw new \RuntimeException('配置保存失败');
-        }
-
-        $exists = Db::name('settings')->where('name', self::SETTING_KEY)->find();
-        if ($exists) {
-            Db::name('settings')->where('name', self::SETTING_KEY)->update(['value' => $json]);
-        } else {
-            Db::name('settings')->insert(['name' => self::SETTING_KEY, 'value' => $json]);
-        }
 
         return $data;
     }
