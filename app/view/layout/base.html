@@ -146,6 +146,7 @@ $__ny = \app\service\NewYear::frontendState(current_user(), $__nyVisitorId);
 <div class="ny-banner" id="ny-banner" style="background:{$__ny.config.banner_bg};color:{$__ny.config.banner_color};" hidden>
     <div class="wrap">
         <span class="ny-banner-text" id="ny-banner-text"></span>
+        <button class="ny-replay-btn" id="ny-replay" type="button" hidden>{$__ny.config.replay_text}</button>
     </div>
 </div>
 {/if}

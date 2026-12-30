@@ -1,6 +1,7 @@
 .ny-banner{
-  position:relative;
-  z-index:40;
+  position:sticky;
+  top:var(--ny-header-h,66px);
+  z-index:80;
   color:#fff3d1;
   background:#8c1f2e;
   font-size:14px;
@@ -12,13 +13,29 @@
   display:flex;
   align-items:center;
   justify-content:center;
-  gap:10px;
+  flex-wrap:wrap;
+  gap:8px 10px;
   padding-top:7px;
   padding-bottom:7px;
   text-align:center;
 }
 .ny-banner-text{font-weight:600;letter-spacing:.4px;}
 .ny-banner-time{font-variant-numeric:tabular-nums;font-weight:800;}
+.ny-replay-btn{
+  flex:0 0 auto;
+  padding:3px 12px;
+  border:1px solid rgba(255,243,209,.58);
+  border-radius:999px;
+  color:inherit;
+  background:rgba(255,255,255,.12);
+  font-size:12px;
+  font-weight:700;
+  line-height:1.6;
+  cursor:pointer;
+  white-space:nowrap;
+}
+.ny-replay-btn:hover{background:rgba(255,255,255,.22);}
+.ny-replay-btn[hidden]{display:none !important;}
 .ny-banner[hidden]{display:none !important;}
 
 .ny-overlay{

@@ -49,9 +49,15 @@ $__cloudText = implode("\n", (array) $cfg['cloud_list']);
                     <div class="tip">可用变量：<code>{year}</code> 年份、<code>{time}</code> 剩余倒计时。</div>
                 </div>
             </div>
-            <div class="form-row">
-                <label>目标时间到达后的横栏文案</label>
-                <input class="input" type="text" name="after_text" value="{$cfg.after_text}" maxlength="120">
+            <div class="form-row ny-grid-2">
+                <div>
+                    <label>目标时间到达后的横栏文案</label>
+                    <input class="input" type="text" name="after_text" value="{$cfg.after_text}" maxlength="120">
+                </div>
+                <div>
+                    <label>复看按钮文字</label>
+                    <input class="input" type="text" name="replay_text" value="{$cfg.replay_text}" maxlength="20">
+                </div>
             </div>
             <div class="form-row ny-grid-2">
                 <div>

@@ -8,6 +8,7 @@
 
   var banner = document.getElementById('ny-banner');
   var bannerText = document.getElementById('ny-banner-text');
+  var replayBtn = document.getElementById('ny-replay');
   var pending = document.getElementById('ny-pending');
   var pendingTitle = document.getElementById('ny-pending-title');
   var pendingDesc = document.getElementById('ny-pending-desc');
@@ -43,7 +44,25 @@
       text = String(cfg.after_text || '');
     }
     bannerText.textContent = text;
-    banner.hidden = !text;
+    var hasReplay = replayBtn && !replayBtn.hidden;
+    banner.hidden = !text && !hasReplay;
+  }
+
+  function setReplayVisible(visible) {
+    if (!replayBtn) return;
+    if (visible) {
+      replayBtn.textContent = cfg.replay_text || '复看祝福';
+    }
+    replayBtn.hidden = !visible;
+    renderBanner();
+  }
+
+  function syncHeaderOffset() {
+    var header = document.querySelector('.site-header,.forum-header');
+    if (!header) return;
+    var position = window.getComputedStyle(header).position;
+    var fixed = position === 'sticky' || position === 'fixed';
+    document.documentElement.style.setProperty('--ny-header-h', fixed ? header.offsetHeight + 'px' : '0px');
   }
 
   function lockBody(on) {
@@ -68,6 +87,7 @@
     stage.hidden = true;
     if (frame) frame.src = 'about:blank';
     lockBody(false);
+    setReplayVisible(true);
   }
 
   function showPending() {
@@ -117,9 +137,22 @@
 
   if (receiveBtn) receiveBtn.addEventListener('click', receive);
   if (closeBtn) closeBtn.addEventListener('click', closeBlessing);
+  if (replayBtn) replayBtn.addEventListener('click', openBlessing);
   document.addEventListener('keydown', function (e) {
     if (e.key === 'Escape' && stage && !stage.hidden) closeBlessing();
   });
+
+  syncHeaderOffset();
+  window.addEventListener('resize', syncHeaderOffset, { passive: true });
+  window.addEventListener('load', syncHeaderOffset);
+  if ('ResizeObserver' in window) {
+    var headerObserver = new ResizeObserver(syncHeaderOffset);
+    var headerEl = document.querySelector('.site-header,.forum-header');
+    if (headerEl) headerObserver.observe(headerEl);
+  }
+  if (document.fonts && document.fonts.ready) {
+    document.fonts.ready.then(syncHeaderOffset).catch(function () {});
+  }
 
   renderBanner();
   setInterval(renderBanner, 1000);

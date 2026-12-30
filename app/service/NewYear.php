@@ -21,6 +21,7 @@ class NewYear
             'banner_enabled' => 1,
             'banner_text'    => '{year} 新年倒计时 {time}',
             'after_text'     => '新年快乐，点击接收新年祝福',
+            'replay_text'    => '复看祝福',
             'target'         => '2027-01-01 00:00:00',
             'banner_bg'      => '#8c1f2e',
             'banner_color'   => '#fff3d1',
@@ -109,7 +110,7 @@ class NewYear
     {
         $old = $old ?? self::config();
         $stringFields = [
-            'banner_text', 'after_text', 'pending_title', 'pending_desc', 'receive_text',
+            'banner_text', 'after_text', 'replay_text', 'pending_title', 'pending_desc', 'receive_text',
             'year_from', 'year_to', 'grand_chars', 'seal_chars', 'sub_banner', 'badge_words',
             'cloud_top', 'hero_line1', 'hero_line2', 'cloud_bottom', 'finale_caption',
         ];
