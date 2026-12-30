@@ -55,6 +55,7 @@
   /* ---------- 按当前标签的页面地址同步顶栏 / 侧栏（标签切换、刷新时用） ---------- */
   var URL_GROUPS = [
     [/^\/admin\/(ads|ad)(\/|$)/, 'ads'],
+    [/^\/admin\/newyear(\/|$)/, 'newyear'],
     [/^\/admin\/(articles|article|categories|category|comments|comment)(\/|$)/, 'content'],
     [/^\/admin\/(topics|topic|replies|reply|reports|report|boards|board|tags|tag)(\/|$)/, 'community'],
     [/^\/admin\/(users|user|roles|role|identities|identity|audits|audit)(\/|$)/, 'people'],
@@ -65,20 +66,32 @@
   /** 按地址精确高亮左侧菜单项（切标签时主框架的 HTML 不会重绘，必须自己改） */
   function markActive(path) {
     var links = side.querySelectorAll('a[href^="/admin"]');
+    var activeGroup = '';
     for (var i = 0; i < links.length; i++) {
       var h = (links[i].getAttribute('href') || '').split('?')[0].replace(/\/+$/, '') || '/admin';
-      links[i].classList.toggle('is-active', h === path);
+      var on = h === path;
+      links[i].classList.toggle('is-active', on);
+      if (on) {
+        var group = links[i].closest('.fa-side-group');
+        activeGroup = group ? group.getAttribute('data-group') || '' : '';
+      }
     }
+    return activeGroup;
   }
 
   function applyByUrl(url) {
     var path = '/admin';
     try { path = new URL(url, location.origin).pathname.replace(/\/+$/, '') || '/admin'; } catch (e) { path = '/admin'; }
     path = path.replace(/^\/admin\/+/, '/admin/');
-    markActive(path);
+    var exactGroup = markActive(path);
     if (/^\/admin$/.test(path)) {
       apply('');
       try { localStorage.setItem(NAV_KEY, ''); } catch (e) {}
+      return;
+    }
+    if (exactGroup) {
+      apply(exactGroup);
+      try { localStorage.setItem(NAV_KEY, exactGroup); } catch (e) {}
       return;
     }
     for (var i = 0; i < URL_GROUPS.length; i++) {
