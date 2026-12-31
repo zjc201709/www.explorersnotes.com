@@ -81,7 +81,8 @@
     if (!stage || !frame) return;
     var query = '';
     try {
-      query = '?cfg=' + encodeURIComponent(JSON.stringify(cfg));
+      var separator = (state.asset_url || '').indexOf('?') === -1 ? '?' : '&';
+      query = separator + 'cfg=' + encodeURIComponent(JSON.stringify(cfg));
     } catch (e) {
       query = '';
     }

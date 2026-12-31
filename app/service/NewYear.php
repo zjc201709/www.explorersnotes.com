@@ -259,7 +259,7 @@ class NewYear
             'received' => $received,
             'cookie_name' => self::cookieName($year),
             'receive_url' => '/newyear/receive',
-            'asset_url' => '/assets/newyear/greeting.html',
+            'asset_url' => '/assets/newyear/greeting.html?v=' . substr(md5((string) @filemtime(public_path() . 'assets/newyear/greeting.html')), 0, 8),
         ];
     }
 
