@@ -207,16 +207,6 @@ $__cloudText = implode("\n", (array) $cfg['cloud_list']);
             </div>
         </div>
 
-        <div class="setting-group">
-            <div class="setting-group-head">兼容设置</div>
-            <div class="form-row">
-                <label class="switch-row">
-                    <input type="hidden" name="mobile_block" value="0">
-                    <input type="checkbox" name="mobile_block" value="1" {if $cfg.mobile_block}checked{/if}>
-                    <span>手机端显示“请使用电脑访问”提示 <em>默认关闭；该 3D 动画在部分手机上性能消耗较高，开启后手机用户无法打开祝福页</em></span>
-                </label>
-            </div>
-        </div>
     </div>
     <div class="admin-form-foot">
         <button class="btn btn-primary" type="submit">保存新年专题配置</button>

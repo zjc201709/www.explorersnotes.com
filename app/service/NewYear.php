@@ -70,7 +70,7 @@ class NewYear
         $cfg['banner_enabled'] = (int) !empty($cfg['banner_enabled']);
         $cfg['popup_enabled'] = (int) !empty($cfg['popup_enabled']);
         $cfg['auto_open'] = (int) !empty($cfg['auto_open']);
-        $cfg['mobile_block'] = (int) !empty($cfg['mobile_block']);
+        $cfg['mobile_block'] = 0;
         $cfg['cloud_list'] = self::stringList($cfg['cloud_list'] ?? []);
         $cfg['photos'] = self::imageList($cfg['photos'] ?? []);
         $cfg['target'] = self::normalizeTarget((string) ($cfg['target'] ?? ''));
@@ -131,7 +131,7 @@ class NewYear
         $data['banner_enabled'] = !empty($input['banner_enabled']) ? 1 : 0;
         $data['popup_enabled'] = !empty($input['popup_enabled']) ? 1 : 0;
         $data['auto_open'] = !empty($input['auto_open']) ? 1 : 0;
-        $data['mobile_block'] = !empty($input['mobile_block']) ? 1 : 0;
+        $data['mobile_block'] = 0;
 
         $cloudRaw = $input['cloud_list'] ?? ($old['cloud_list'] ?? []);
         if (is_string($cloudRaw)) {
