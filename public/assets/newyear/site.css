@@ -92,8 +92,8 @@
 .ny-stage iframe{width:100%;height:100%;border:0;display:block;background:#040106;}
 .ny-stage-close{
   position:fixed;
-  top:16px;
-  right:18px;
+  top:max(16px,env(safe-area-inset-top));
+  right:max(18px,env(safe-area-inset-right));
   z-index:2;
   width:40px;
   height:40px;
@@ -127,7 +127,8 @@ body.ny-lock{overflow:hidden;}
 @media(max-width:600px){
   .ny-banner{font-size:12px;}
   .ny-banner .wrap{min-height:34px;padding:6px 12px;}
-  .ny-overlay{padding:18px;}
+  .ny-overlay{padding:max(18px,env(safe-area-inset-top)) max(14px,env(safe-area-inset-right)) max(18px,env(safe-area-inset-bottom)) max(14px,env(safe-area-inset-left));}
   .ny-pending-card{padding:26px 20px 22px;border-radius:18px;}
   .ny-pending-title{font-size:18px;}
+  .ny-stage-close{width:44px;height:44px;font-size:27px;}
 }
